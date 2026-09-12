@@ -42,6 +42,49 @@
         }
       ],
       "created": "2026-09-12T01:53:34.764066"
+    },
+    "proj_2": {
+      "name": "Granny Square Blanket",
+      "owner": "alice_designer",
+      "description": "Modern granny square blanket pattern",
+      "collaborators": [
+        "alice_designer",
+        "bob_tester",
+        "carol_editor"
+      ],
+      "versions": [
+        {
+          "content": "",
+          "author": "alice_designer",
+          "timestamp": "2026-09-12T01:56:16.658287",
+          "comment": "Initial version"
+        },
+        {
+          "content": "Row 1: Ch 20, sc across",
+          "author": "alice_designer",
+          "timestamp": "2026-09-12T01:56:16.663028",
+          "comment": "Initial pattern"
+        },
+        {
+          "content": "Row 1: Ch 25, sc across\nRow 2: Ch 1, turn, sc across",
+          "author": "bob_tester",
+          "timestamp": "2026-09-12T01:56:16.664155",
+          "comment": "Added row 2"
+        }
+      ],
+      "comments": [
+        {
+          "author": "carol_editor",
+          "text": "Love the pattern! Maybe add a border?",
+          "timestamp": "2026-09-12T01:56:16.664724"
+        },
+        {
+          "author": "alice_designer",
+          "text": "Good idea! Working on it.",
+          "timestamp": "2026-09-12T01:56:16.666327"
+        }
+      ],
+      "created": "2026-09-12T01:56:16.658299"
     }
   },
   "users": {}
