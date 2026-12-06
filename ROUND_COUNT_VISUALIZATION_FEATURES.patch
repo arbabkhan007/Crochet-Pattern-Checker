@@ -1,6 +1,6 @@
 diff --git a/docs/ROUND_COUNT_VISUALIZATIONS.md b/docs/ROUND_COUNT_VISUALIZATIONS.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..c23b48e2a744994e14c4cbc1ddb9d16f899bde23
+index 0000000000000000000000000000000000000000..67d422f15288a82a3bf9142027faf0071279e75c
 --- /dev/null
 +++ b/docs/ROUND_COUNT_VISUALIZATIONS.md
 @@ -0,0 +1,37 @@
@@ -22,7 +22,7 @@ index 0000000000000000000000000000000000000000..c23b48e2a744994e14c4cbc1ddb9d16f
 +python pattern_2d_visualizer.py examples/mini_sphere.txt --format ascii
 +```
 +
-+The parser recognizes lines such as `Round 3: ... (18)`, `R3: ... (18)`, and Markdown tables with a `Sts`/`Count` column. A range such as `Rounds 4-6: sc around (24)` is expanded because the stated count applies to each round in the range. Lines with no explicit end count are omitted; gaps are not interpolated. A numbering reset starts another plotted series.
++The parser recognizes lines such as `Round 3: ... (18)`, `R3: ... (18)`, and Markdown tables with a `Sts`/`Count` column. A range such as `Rounds 4-6: sc around (24)` is expanded because the stated count applies to each round in the range. Lines with no explicit end count are omitted; gaps are not interpolated. A numbering reset starts another plotted series. Flat `Row` instructions are intentionally outside the round model and are ignored.
 +
 +## Rotatable wireframe
 +
@@ -34,7 +34,7 @@ index 0000000000000000000000000000000000000000..c23b48e2a744994e14c4cbc1ddb9d16f
 +
 +Open the generated HTML in a browser. Drag the wireframe, use its rotation/tilt buttons, or use the arrow keys. The viewer uses inline SVG, CSS, and JavaScript; it does not load a 3D library or other external assets.
 +
-+**Interpretation limit:** the rotatable 3D wireframes show hypothetical circular profiles derived from stated round counts, not finished crochet pieces. Ring and component positions are assumed, not derived from construction instructions. The models omit stitch topology, seams, stuffing, and assembly; they do not simulate fabric or assembled finished objects. The normalized coordinates have no physical units and do not model gauge, dimensions, fit, or fabric behavior. The visualizations do not verify pattern safety or correctness and are not construction previews or product validation.
++**Interpretation limit:** the 3D output is a partial stitch-count-anchor diagram—a hypothetical circular profile, not a simulation of a complete finished object. Ring and component positions are assumed. Sixteen numerical table sequences remain unsupported. Flat rows, assembly instructions, and attachments are outside the modeler's scope. The diagram does not model individual stitch topology, seams, fabric, stuffing, or a fully assembled object. Its normalized coordinates have no physical units and do not represent gauge, dimensions, fit, or fabric behavior. The visualizations do not verify pattern safety or correctness and are not construction previews or product validation.
 +
 +## Tests
 +
@@ -42,10 +42,10 @@ index 0000000000000000000000000000000000000000..c23b48e2a744994e14c4cbc1ddb9d16f
 +python -m pytest tests/test_pattern_visualizers.py -q
 +```
 diff --git a/pattern_2d_visualizer.py b/pattern_2d_visualizer.py
-index 70dfbf835492c017605ee346fa74af7f48a017b3..e83cd4a17a8b14d76b27eb7b31bac8cd5bfac78e 100644
+index 70dfbf835492c017605ee346fa74af7f48a017b3..3bdbb255074bda53d767b897c186f890f9771301 100644
 --- a/pattern_2d_visualizer.py
 +++ b/pattern_2d_visualizer.py
-@@ -1,28 +1,427 @@
+@@ -1,28 +1,429 @@
 +"""Plot only round/stitch counts explicitly stated in crochet pattern text.
 +
 +The SVG chart is descriptive only, not a pattern validator. It does not infer
@@ -77,15 +77,15 @@ index 70dfbf835492c017605ee346fa74af7f48a017b3..e83cd4a17a8b14d76b27eb7b31bac8cd
 +
 +
 +_ROUND_PREFIX_RE = re.compile(
-+    r"^\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)"
++    r"^\s*(?:(?:rounds?|rnds?)\s*|r\s*)"
 +    r"(?P<start>\d+)"
-+    r"(?:\s*[-–—]\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)?(?P<end>\d+))?"
++    r"(?:\s*[-–—]\s*(?:(?:rounds?|rnds?)\s*|r\s*)?(?P<end>\d+))?"
 +    r"(?!\w)",
 +    re.IGNORECASE,
 +)
 +_TRAILING_COUNT_RE = re.compile(r"\(\s*(\d+)\s*\)\s*[.,;:]?\s*$")
 +_NUMERIC_CELL_RE = re.compile(r"\s*(?:\(\s*(\d+)\s*\)|(\d+))\s*")
-+_HEADER_ROUND_WORDS = {"round", "rounds", "rnd", "rnds", "row", "rows"}
++_HEADER_ROUND_WORDS = {"round", "rounds", "rnd", "rnds"}
 +_HEADER_COUNT_WORDS = {"st", "sts", "stitch", "stitches", "count", "counts", "total"}
 +_MAX_EXPANDED_ROUNDS = 5000
 +_MAX_PARSED_POINTS = 10000
@@ -154,9 +154,11 @@ index 70dfbf835492c017605ee346fa74af7f48a017b3..e83cd4a17a8b14d76b27eb7b31bac8cd
 +
 +    Supported examples include ``Round 3: ... (18)``, ``R3: ... (18)``, and
 +    Markdown rows such as ``| R3 | ... | 18 |`` when the header names a count
-+    column. A stated range such as ``Rounds 4-6: sc around (24)`` is expanded
-+    to three plotted points, all carrying the stated count. Lines without an
-+    explicit count are ignored; missing values are never extrapolated.
++    column. Flat ``Row`` instructions are intentionally outside this round
++    model and are ignored. A stated range such as ``Rounds 4-6: sc around
++    (24)`` is expanded to three plotted points, all carrying the stated count.
++    Lines without an explicit count are ignored; missing values are never
++    extrapolated.
 +    """
 +
 +    if not isinstance(pattern_text, str):
@@ -491,10 +493,10 @@ index 70dfbf835492c017605ee346fa74af7f48a017b3..e83cd4a17a8b14d76b27eb7b31bac8cd
 -    print("✨ Pattern 2D Visualizer complete!")
 +    raise SystemExit(main())
 diff --git a/pattern_3d_viewer.py b/pattern_3d_viewer.py
-index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c4612fea0 100644
+index defc1d8049c126fc8f4f122a0eb020f71a767785..0b1053a5d673985dbf3719ef14f5dd1ac9815415 100644
 --- a/pattern_3d_viewer.py
 +++ b/pattern_3d_viewer.py
-@@ -1,14 +1,396 @@
+@@ -1,14 +1,398 @@
 -"""Text positions are not a measured size."""
 +"""Build a draggable 3D wireframe from explicitly stated round counts.
 +
@@ -518,12 +520,14 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c
 +
 +
 +DISCLAIMER = (
-+    "Hypothetical circular profiles only — not finished crochet pieces. "
-+    "Ring and component positions are assumed. The wireframe omits stitch "
-+    "topology, seams, stuffing, and assembly; it does not simulate fabric or "
-+    "assembled finished objects. It does not verify pattern safety or correctness. "
-+    "It uses stated stitch counts in normalized, unitless scale and does not "
-+    "represent gauge, dimensions, fit, or fabric behaviour."
++    "Partial stitch-count-anchor diagram only — a hypothetical circular "
++    "profile, not a simulation of a complete finished object. Ring and "
++    "component positions are assumed. Sixteen numerical table sequences "
++    "remain unsupported. Flat rows, assembly instructions, and attachments "
++    "are outside the modeler's scope. The diagram does not model individual "
++    "stitch topology, seams, fabric, stuffing, or a fully assembled object, "
++    "and it does not verify pattern safety or correctness. Coordinates are "
++    "normalized and unitless; gauge, dimensions, and fit are not represented."
 +)
 +DEFAULT_DEMO_PATTERN = "\n".join(
 +    (
@@ -685,7 +689,7 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c
 +<head>
 +<meta charset="utf-8">
 +<meta name="viewport" content="width=device-width, initial-scale=1">
-+<title>Hypothetical crochet round-count wireframe</title>
++<title>Partial hypothetical crochet round-count anchor diagram</title>
 +<style>
 +  :root {{ color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }}
 +  * {{ box-sizing: border-box; }}
@@ -712,8 +716,8 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c
 +</head>
 +<body>
 +<main>
-+  <h1>Rotatable 3D wireframe of stated round counts</h1>
-+  <p class="intro">Each ring radius is proportional to an explicitly stated stitch count; round progression is shown on a unitless vertical axis. Ring placement and spacing are assumed, not derived from construction instructions. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
++  <h1>Rotatable partial stitch-count-anchor diagram</h1>
++  <p class="intro">This schematic wireframe uses explicit round counts to suggest a hypothetical circular profile. Ring placement, anchor locations, and spacing are assumed—not taken from construction instructions. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
 +  <aside class="disclaimer" role="note"><strong>Hypothetical only:</strong> {DISCLAIMER}</aside>
 +  <section class="viewer" aria-label="Interactive hypothetical circular profile viewer">
 +    <div class="controls" aria-label="Wireframe rotation controls">
@@ -724,13 +728,13 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c
 +      <button type="button" id="reset-view">Reset view</button>
 +      <button type="button" id="auto-rotate">Start slow rotation</button>
 +    </div>
-+    <svg id="wireframe" viewBox="0 0 900 620" role="img" tabindex="0" aria-label="Rotatable wireframe made from hypothetical circular profiles derived from stated round counts">
++    <svg id="wireframe" viewBox="0 0 900 620" role="img" tabindex="0" aria-label="Rotatable partial stitch-count-anchor diagram derived from stated round counts">
 +      <g id="geometry"></g>
 +      <text id="empty-message" class="empty" x="450" y="310" text-anchor="middle" hidden>No explicit round counts found; no profile was inferred.</text>
 +    </svg>
 +    <p class="status" id="viewer-status" aria-live="polite">Drag to rotate. Arrow keys also rotate the wireframe.</p>
 +  </section>
-+  <p class="footnote">These models are schematic and incomplete: ring and component positions are assumed. They do not simulate fabric, stuffing, or assembled finished objects; stitch topology, seams, and assembly are not represented. They do not verify pattern safety or correctness, and they are not construction previews, fit checks, or product validation.</p>
++  <p class="footnote">Sixteen numerical table sequences remain unsupported. Flat rows, assembly instructions, and attachments are outside this modeler's scope. This partial diagram does not show actual stitch anchors or a complete finished object; it is not a construction preview, fit check, pattern-safety check, or correctness validation.</p>
 +</main>
 +<script>
 +"use strict";
@@ -900,10 +904,10 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c
 +    raise SystemExit(main())
 diff --git a/tests/test_pattern_visualizers.py b/tests/test_pattern_visualizers.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..8f1c67a6fb53b00a8c37ffd7ceee6457ac1437e8
+index 0000000000000000000000000000000000000000..e343a530a559c74da5c40204fa71d9da6ecc6a1b
 --- /dev/null
 +++ b/tests/test_pattern_visualizers.py
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,150 @@
 +from __future__ import annotations
 +
 +import math
@@ -967,6 +971,16 @@ index 0000000000000000000000000000000000000000..8f1c67a6fb53b00a8c37ffd7ceee6457
 +    assert "stitch count" in chart
 +
 +
++def test_flat_rows_are_outside_the_round_count_model():
++    text = """Row 1: sc in each stitch across (12)
++Rows 2-4: ch 1, turn, sc across (12)
++| Row | Instruction | Sts |
++|---|---|---:|
++| 1 | sc across | 12 |
++"""
++    assert parse_stated_round_counts(text) == []
++
++
 +def test_chart_has_round_and_stitch_axes_and_tooltips():
 +    chart = Pattern2DVisualizer().create_svg_chart(PLAIN_ROUNDS)
 +    assert '<svg xmlns="http://www.w3.org/2000/svg"' in chart
@@ -1021,9 +1035,10 @@ index 0000000000000000000000000000000000000000..8f1c67a6fb53b00a8c37ffd7ceee6457
 +    assert "pointerdown" in html and "pointermove" in html
 +    assert "ArrowLeft" in html
 +    assert "Start slow rotation" in html
-+    assert "stitch topology, seams, stuffing, and assembly" in html
++    assert "Partial stitch-count-anchor diagram only" in html
 +    assert "positions are assumed" in html
-+    assert "does not simulate fabric or assembled finished objects" in html
++    assert "Sixteen numerical table sequences remain unsupported" in html
++    assert "Flat rows, assembly instructions, and attachments" in html
 +    assert "does not verify pattern safety or correctness" in html
 +    assert "Hypothetical only" in html
 +    assert "<script src=" not in html
@@ -1033,7 +1048,8 @@ index 0000000000000000000000000000000000000000..8f1c67a6fb53b00a8c37ffd7ceee6457
 +def test_empty_wireframe_reports_no_inferred_profile():
 +    html = Pattern3DViewer().create_rotation_animation("A finished piece might be 10 cm tall.")
 +    assert "No explicit round counts found" in html
-+    assert "stitch topology, seams, stuffing, and assembly" in html
++    assert "Sixteen numerical table sequences remain unsupported" in html
++    assert "Flat rows, assembly instructions, and attachments" in html
 +    assert DISCLAIMER in html
 +
 +
