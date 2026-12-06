@@ -1,0 +1,1037 @@
+diff --git a/docs/ROUND_COUNT_VISUALIZATIONS.md b/docs/ROUND_COUNT_VISUALIZATIONS.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce64c8d1226aeb2de3efc67064f992ad4be17625
+--- /dev/null
++++ b/docs/ROUND_COUNT_VISUALIZATIONS.md
+@@ -0,0 +1,37 @@
++# Round-count visualizations
++
++The repository's lightweight visualizers use only round numbers and stitch counts explicitly stated in pattern text.
++
++## 2D count chart
++
++Create a standalone SVG chart:
++
++```bash
++python pattern_2d_visualizer.py examples/mini_sphere.txt --output /tmp/mini-sphere-counts.svg
++```
++
++For a terminal plot instead:
++
++```bash
++python pattern_2d_visualizer.py examples/mini_sphere.txt --format ascii
++```
++
++The parser recognizes lines such as `Round 3: ... (18)`, `R3: ... (18)`, and Markdown tables with a `Sts`/`Count` column. A range such as `Rounds 4-6: sc around (24)` is expanded because the stated count applies to each round in the range. Lines with no explicit end count are omitted; gaps are not interpolated. A numbering reset starts another plotted series.
++
++## Rotatable wireframe
++
++Create a self-contained HTML viewer:
++
++```bash
++python pattern_3d_viewer.py examples/mini_sphere.txt --output /tmp/mini-sphere-wireframe.html
++```
++
++Open the generated HTML in a browser. Drag the wireframe, use its rotation/tilt buttons, or use the arrow keys. The viewer uses inline SVG, CSS, and JavaScript; it does not load a 3D library or other external assets.
++
++**Interpretation limit:** the rotatable 3D wireframes show hypothetical circular profiles derived from stated round counts, not finished crochet pieces. They omit stitch topology, seams, stuffing, and assembly. The normalized coordinates have no physical units and do not model gauge, dimensions, fit, or fabric behavior. These views are orientation aids, not pattern or product validation.
++
++## Tests
++
++```bash
++python -m pytest tests/test_pattern_visualizers.py -q
++```
+diff --git a/pattern_2d_visualizer.py b/pattern_2d_visualizer.py
+index 70dfbf835492c017605ee346fa74af7f48a017b3..6c04b9bce56eb7f27ce7841480c21ae4bc6cb0d5 100644
+--- a/pattern_2d_visualizer.py
++++ b/pattern_2d_visualizer.py
+@@ -1,28 +1,426 @@
++"""Plot only round/stitch counts explicitly stated in crochet pattern text.
++
++The SVG chart is a descriptive plot, not a pattern validator. It does not infer
++missing counts, gauge, finished dimensions, or physical shaping.
+ """
+-Pattern 2D Visualizer - Create 2D visual representations
+-"""
++
++from __future__ import annotations
++
++import argparse
++import html
++import math
++import re
++from dataclasses import dataclass
++from pathlib import Path
++from typing import Iterable
++
++
++@dataclass(frozen=True)
++class RoundCount:
++    """One explicitly stated end-of-round stitch count."""
++
++    round_number: int
++    stitch_count: int
++    source_line: int
++    series: int
++
++
++_ROUND_PREFIX_RE = re.compile(
++    r"^\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)"
++    r"(?P<start>\d+)"
++    r"(?:\s*[-–—]\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)?(?P<end>\d+))?"
++    r"(?!\w)",
++    re.IGNORECASE,
++)
++_TRAILING_COUNT_RE = re.compile(r"\(\s*(\d+)\s*\)\s*[.,;:]?\s*$")
++_NUMERIC_CELL_RE = re.compile(r"\s*(?:\(\s*(\d+)\s*\)|(\d+))\s*")
++_HEADER_ROUND_WORDS = {"round", "rounds", "rnd", "rnds", "row", "rows"}
++_HEADER_COUNT_WORDS = {"st", "sts", "stitch", "stitches", "count", "counts", "total"}
++_MAX_EXPANDED_ROUNDS = 5000
++_MAX_PARSED_POINTS = 10000
++
++
++def _clean_round_label(value: str) -> str:
++    value = value.strip()
++    value = re.sub(r"^\s*#{1,6}\s*", "", value)
++    value = re.sub(r"^\s*>\s*", "", value)
++    value = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", value)
++    value = re.sub(r"^\s*\[\s*[xX ]?\s*\]\s*", "", value)
++    return value.strip()
++
++
++def _parse_round_prefix(value: str) -> tuple[int, int] | None:
++    match = _ROUND_PREFIX_RE.match(_clean_round_label(value))
++    if not match:
++        return None
++    start = int(match.group("start"))
++    end = int(match.group("end") or start)
++    if start < 1 or end < start:
++        return None
++    return start, end
++
++
++def _table_count_column(cells: list[str]) -> int | None:
++    if not cells:
++        return None
++    first_words = set(re.findall(r"[a-z]+", cells[0].casefold()))
++    if not first_words.intersection(_HEADER_ROUND_WORDS):
++        return None
++    for index, cell in enumerate(cells[1:], start=1):
++        words = set(re.findall(r"[a-z]+", cell.casefold()))
++        if words.intersection(_HEADER_COUNT_WORDS):
++            return index
++    return None
++
++
++def _numeric_cell(value: str) -> int | None:
++    match = _NUMERIC_CELL_RE.fullmatch(value)
++    if not match:
++        return None
++    return int(match.group(1) or match.group(2))
++
++
++def _stated_count(line: str, cells: list[str] | None, count_column: int | None) -> int | None:
++    if cells is not None:
++        if count_column is not None and count_column < len(cells):
++            parsed = _numeric_cell(cells[count_column])
++            if parsed is not None:
++                return parsed
++        # Parenthesized count cells are unambiguous even when a table omits a
++        # recognizable "Sts" or "Count" heading.
++        for cell in reversed(cells[1:]):
++            match = re.fullmatch(r"\s*\(\s*(\d+)\s*\)\s*", cell)
++            if match:
++                return int(match.group(1))
++        return None
++
++    match = _TRAILING_COUNT_RE.search(line)
++    return int(match.group(1)) if match else None
++
++
++def parse_stated_round_counts(pattern_text: str) -> list[RoundCount]:
++    """Extract explicit round labels and end counts from plain text or tables.
++
++    Supported examples include ``Round 3: ... (18)``, ``R3: ... (18)``, and
++    Markdown rows such as ``| R3 | ... | 18 |`` when the header names a count
++    column. A stated range such as ``Rounds 4-6: sc around (24)`` is expanded
++    to three plotted points, all carrying the stated count. Lines without an
++    explicit count are ignored; missing values are never extrapolated.
++    """
++
++    if not isinstance(pattern_text, str):
++        raise TypeError("pattern_text must be a string")
++
++    parsed: list[tuple[int, int, int]] = []
++    count_column: int | None = None
++
++    for line_number, raw_line in enumerate(pattern_text.splitlines(), start=1):
++        line = raw_line.strip()
++        if not line:
++            count_column = None
++            continue
++
++        if "|" in line:
++            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
++            header_column = _table_count_column(cells)
++            if header_column is not None:
++                count_column = header_column
++                continue
++            if all(re.fullmatch(r"\s*:?-{2,}:?\s*", cell) for cell in cells):
++                continue
++            round_range = _parse_round_prefix(cells[0]) if cells else None
++            if not round_range:
++                continue
++            stitch_count = _stated_count(line, cells, count_column)
++        else:
++            count_column = None
++            round_range = _parse_round_prefix(line)
++            if not round_range:
++                continue
++            stitch_count = _stated_count(line, None, None)
++
++        if stitch_count is None:
++            continue
++        start, end = round_range
++        span = end - start + 1
++        if span > _MAX_EXPANDED_ROUNDS:
++            raise ValueError(
++                f"round range on line {line_number} expands to {span} rounds "
++                f"(maximum {_MAX_EXPANDED_ROUNDS})"
++            )
++        if len(parsed) + span > _MAX_PARSED_POINTS:
++            raise ValueError(
++                f"pattern expands to more than {_MAX_PARSED_POINTS} stated round counts"
++            )
++        parsed.extend((round_number, stitch_count, line_number) for round_number in range(start, end + 1))
++
++    results: list[RoundCount] = []
++    series = 1
++    previous_round: int | None = None
++    for round_number, stitch_count, source_line in parsed:
++        # Round numbering that restarts is treated as another piece/series.
++        if previous_round is not None and round_number <= previous_round:
++            series += 1
++        results.append(RoundCount(round_number, stitch_count, source_line, series))
++        previous_round = round_number
++    return results
++
++
++def _nice_tick_step(maximum: int, target_ticks: int = 5) -> int:
++    if maximum <= 0:
++        return 1
++    raw = maximum / max(1, target_ticks)
++    power = 10 ** math.floor(math.log10(raw))
++    normalized = raw / power
++    if normalized <= 1:
++        factor = 1
++    elif normalized <= 2:
++        factor = 2
++    elif normalized <= 5:
++        factor = 5
++    else:
++        factor = 10
++    return max(1, int(factor * power))
++
++
++def _consecutive_segments(records: Iterable[RoundCount]):
++    ordered = list(records)
++    for left, right in zip(ordered, ordered[1:]):
++        if right.round_number == left.round_number + 1:
++            yield left, right
++
+ 
+ class Pattern2DVisualizer:
++    """Create lightweight charts without third-party plotting dependencies."""
++
+     def __init__(self):
+         self.visualization_types = ["ascii", "grid", "chart"]
+-    
++
++    @staticmethod
++    def parse_round_counts(pattern_text: str) -> list[RoundCount]:
++        return parse_stated_round_counts(pattern_text)
++
+     def create_ascii_chart(self, pattern_text: str) -> str:
+-        lines = pattern_text.split('\n')
+-        chart = "PATTERN CHART\n" + "=" * 40 + "\n"
+-        for i, line in enumerate(lines, 1):
+-            chart += f"Row {i:2d}: {line[:30]}\n"
+-        return chart
+-    
++        """Return an ASCII scatter plot of explicit count annotations."""
++
++        records = parse_stated_round_counts(pattern_text)
++        if not records:
++            return "STATED ROUND-COUNT CHART\nNo explicit round counts found; no data inferred.\n"
++
++        first_round = min(record.round_number for record in records)
++        last_round = max(record.round_number for record in records)
++        max_count = max(record.stitch_count for record in records)
++        plot_width = min(60, max(1, last_round - first_round + 1))
++        plot_height = 10
++        grid = [[" " for _ in range(plot_width)] for _ in range(plot_height)]
++
++        def x_position(round_number: int) -> int:
++            span = last_round - first_round
++            if span == 0:
++                return 0
++            return round((round_number - first_round) * (plot_width - 1) / span)
++
++        def y_position(stitch_count: int) -> int:
++            if max_count == 0:
++                return plot_height - 1
++            return plot_height - 1 - round(stitch_count * (plot_height - 1) / max_count)
++
++        for record in records:
++            x = x_position(record.round_number)
++            y = y_position(record.stitch_count)
++            grid[y][x] = "●" if grid[y][x] == " " else "◎"
++
++        y_step = _nice_tick_step(max_count, target_ticks=4)
++        lines = ["STATED ROUND-COUNT CHART", "Count is in stitches; only explicit counts are plotted."]
++        for row_index, row in enumerate(grid):
++            value = max_count * (plot_height - 1 - row_index) / (plot_height - 1)
++            label = int(round(value / y_step) * y_step)
++            lines.append(f"{label:>5} |" + "".join(row))
++        lines.append("      +" + "-" * plot_width)
++
++        tick_chars = [" " for _ in range(plot_width)]
++        tick_step = max(1, math.ceil((last_round - first_round) / 8))
++        for round_number in range(first_round, last_round + 1, tick_step):
++            label = str(round_number)
++            position = x_position(round_number)
++            start = max(0, min(plot_width - len(label), position - len(label) // 2))
++            for offset, char in enumerate(label):
++                tick_chars[start + offset] = char
++        lines.append("       " + "".join(tick_chars))
++        lines.append("       Round number")
++        if max(record.series for record in records) > 1:
++            lines.append("Each series is a run of round numbering; resets begin a new series.")
++        return "\n".join(lines) + "\n"
++
++    def create_svg_chart(
++        self,
++        pattern_text: str,
++        *,
++        title: str = "Stated crochet round counts",
++        width: int = 960,
++        height: int = 560,
++    ) -> str:
++        """Return an accessible, standalone SVG chart of stated stitch counts."""
++
++        if width < 480 or height < 320:
++            raise ValueError("SVG chart dimensions must be at least 480 by 320 pixels")
++        records = parse_stated_round_counts(pattern_text)
++        safe_title = html.escape(title, quote=True)
++        margin_left, margin_right, margin_bottom = 82, 34, 86
++        series_ids = sorted({record.series for record in records})
++        legend_columns = max(1, min(3, (width - margin_left - margin_right) // 185))
++        legend_rows = math.ceil(len(series_ids) / legend_columns) if len(series_ids) > 1 else 0
++        margin_top = 86 + legend_rows * 18
++        plot_width = width - margin_left - margin_right
++        plot_height = height - margin_top - margin_bottom
++        if plot_height < 100:
++            raise ValueError("SVG chart is too short for the number of round-count series")
++        colors = ("#176B68", "#B65032", "#5D63A8", "#8A5B93", "#587A37", "#A56B16")
++        elements = [
++            f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
++            f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="chart-title chart-desc">',
++            f"<title id=\"chart-title\">{safe_title}</title>",
++            '<desc id="chart-desc">Round number on the horizontal axis and explicitly stated stitch count on the vertical axis. Missing counts are not inferred.</desc>',
++            '<rect width="100%" height="100%" fill="#FFFFFF"/>',
++            f'<text x="{margin_left}" y="34" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#1F2933">{safe_title}</text>',
++            f'<text x="{margin_left}" y="59" font-family="system-ui, sans-serif" font-size="13" fill="#4B5563">Only written end-of-round counts are shown; missing values are not inferred.</text>',
++        ]
++
++        if not records:
++            elements.extend(
++                [
++                    f'<text x="{width / 2:.1f}" y="{height / 2:.1f}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" fill="#4B5563">No explicit round counts found</text>',
++                    "</svg>",
++                ]
++            )
++            return "\n".join(elements)
++
++        min_round = min(record.round_number for record in records)
++        max_round = max(record.round_number for record in records)
++        max_count = max(record.stitch_count for record in records)
++        y_step = _nice_tick_step(max_count, target_ticks=5)
++        y_max = max(y_step, math.ceil(max_count / y_step) * y_step)
++
++        def x_coord(round_number: int) -> float:
++            if max_round == min_round:
++                return margin_left + plot_width / 2
++            return margin_left + (round_number - min_round) * plot_width / (max_round - min_round)
++
++        def y_coord(stitch_count: int) -> float:
++            return margin_top + plot_height - stitch_count * plot_height / y_max
++
++        for tick in range(0, y_max + 1, y_step):
++            y = y_coord(tick)
++            elements.append(
++                f'<line x1="{margin_left}" y1="{y:.2f}" x2="{margin_left + plot_width}" y2="{y:.2f}" stroke="#D8DEE5" stroke-width="1"/>',
++            )
++            elements.append(
++                f'<text x="{margin_left - 12}" y="{y + 4:.2f}" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#374151">{tick}</text>',
++            )
++
++        round_span = max_round - min_round
++        x_step = max(1, math.ceil(round_span / 9))
++        x_ticks = list(range(min_round, max_round + 1, x_step))
++        if max_round not in x_ticks:
++            x_ticks.append(max_round)
++        for tick in x_ticks:
++            x = x_coord(tick)
++            elements.extend(
++                [
++                    f'<line x1="{x:.2f}" y1="{margin_top + plot_height}" x2="{x:.2f}" y2="{margin_top + plot_height + 5}" stroke="#374151" stroke-width="1"/>',
++                    f'<text x="{x:.2f}" y="{margin_top + plot_height + 23}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#374151">{tick}</text>',
++                ]
++            )
++
++        elements.extend(
++            [
++                f'<line x1="{margin_left}" y1="{margin_top}" x2="{margin_left}" y2="{margin_top + plot_height}" stroke="#374151" stroke-width="1.4"/>',
++                f'<line x1="{margin_left}" y1="{margin_top + plot_height}" x2="{margin_left + plot_width}" y2="{margin_top + plot_height}" stroke="#374151" stroke-width="1.4"/>',
++                f'<text x="{margin_left + plot_width / 2:.2f}" y="{height - 34}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1F2933">Round number</text>',
++                f'<text x="22" y="{margin_top + plot_height / 2:.2f}" text-anchor="middle" transform="rotate(-90 22 {margin_top + plot_height / 2:.2f})" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1F2933">Stated stitch count</text>',
++            ]
++        )
++
++        by_series = {series: [record for record in records if record.series == series] for series in series_ids}
++        for series_index, series in enumerate(series_ids):
++            color = colors[series_index % len(colors)]
++            for left, right in _consecutive_segments(by_series[series]):
++                elements.append(
++                    f'<line x1="{x_coord(left.round_number):.2f}" y1="{y_coord(left.stitch_count):.2f}" x2="{x_coord(right.round_number):.2f}" y2="{y_coord(right.stitch_count):.2f}" stroke="{color}" stroke-width="2.5" stroke-linecap="round"/>',
++                )
++            for record in by_series[series]:
++                elements.extend(
++                    [
++                        f'<circle cx="{x_coord(record.round_number):.2f}" cy="{y_coord(record.stitch_count):.2f}" r="5.5" fill="{color}" stroke="#FFFFFF" stroke-width="1.5" aria-label="Series {series}, round {record.round_number}, stated count {record.stitch_count}">',
++                        f'<title>Series {series} · round {record.round_number} · {record.stitch_count} stitches · source line {record.source_line}</title>',
++                        "</circle>",
++                    ]
++                )
++            if len(series_ids) > 1:
++                legend_x = margin_left + 18 + ((series_index % legend_columns) * 185)
++                legend_y = 77 + ((series_index // legend_columns) * 18)
++                elements.extend(
++                    [
++                        f'<line x1="{legend_x}" y1="{legend_y - 4}" x2="{legend_x + 20}" y2="{legend_y - 4}" stroke="{color}" stroke-width="3"/>',
++                        f'<text x="{legend_x + 27}" y="{legend_y}" font-family="system-ui, sans-serif" font-size="12" fill="#374151">Series {series}</text>',
++                    ]
++                )
++
++        elements.append("</svg>")
++        return "\n".join(elements)
++
++    def save_svg_chart(
++        self,
++        pattern_text: str,
++        output_path: str | Path,
++        *,
++        title: str = "Stated crochet round counts",
++        width: int = 960,
++        height: int = 560,
++    ) -> Path:
++        path = Path(output_path)
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text(
++            self.create_svg_chart(pattern_text, title=title, width=width, height=height),
++            encoding="utf-8",
++        )
++        return path
++
+     def create_grid_visualization(self, rows: int, cols: int) -> str:
++        if rows < 0 or cols < 0:
++            raise ValueError("rows and cols must be non-negative")
+         grid = "  " + " ".join(str(i) for i in range(cols)) + "\n"
+-        for r in range(rows):
+-            grid += f"{r+1:2d} " + " ".join(["□" for _ in range(cols)]) + "\n"
++        for row in range(rows):
++            grid += f"{row + 1:2d} " + " ".join(["□" for _ in range(cols)]) + "\n"
+         return grid
+ 
++
++def main() -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("pattern", nargs="?", type=Path, help="pattern text/Markdown file")
++    parser.add_argument("--output", "-o", type=Path, default=Path("round-count-chart.svg"))
++    parser.add_argument("--format", choices=("svg", "ascii"), default="svg")
++    args = parser.parse_args()
++
++    if args.pattern:
++        pattern_text = args.pattern.read_text(encoding="utf-8")
++    else:
++        pattern_text = (
++            "Round 1: 6 sc into magic ring (6)\n"
++            "Round 2: inc x 6 (12)\n"
++            "Round 3: (sc, inc) x 6 (18)\n"
++            "Round 4: (2 sc, inc) x 6 (24)\n"
++        )
++
++    visualizer = Pattern2DVisualizer()
++    if args.format == "ascii":
++        print(visualizer.create_ascii_chart(pattern_text), end="")
++        return 0
++
++    output_path = visualizer.save_svg_chart(pattern_text, args.output)
++    print(f"Wrote stated-count chart: {output_path}")
++    return 0
++
++
+ if __name__ == "__main__":
+-    print("📊 Pattern 2D Visualizer")
+-    print("=" * 60)
+-    viz = Pattern2DVisualizer()
+-    chart = viz.create_ascii_chart("sc in next 5 sts\nch 1, turn\nsc across")
+-    print("\n" + chart)
+-    print("✨ Pattern 2D Visualizer complete!")
++    raise SystemExit(main())
+diff --git a/pattern_3d_viewer.py b/pattern_3d_viewer.py
+index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf167990260b 100644
+--- a/pattern_3d_viewer.py
++++ b/pattern_3d_viewer.py
+@@ -1,14 +1,394 @@
+-"""Text positions are not a measured size."""
++"""Build a draggable 3D wireframe from explicitly stated round counts.
++
++The model is a unitless, rotationally symmetric profile derived from count
++annotations only. It is not a representation of a finished crochet piece.
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import math
++from collections import defaultdict
++from pathlib import Path
++from typing import Any
++
++try:  # direct script/import from repository root
++    from pattern_2d_visualizer import RoundCount, parse_stated_round_counts
++except ImportError:  # pragma: no cover - allows package-style execution too
++    from .pattern_2d_visualizer import RoundCount, parse_stated_round_counts
++
++
++DISCLAIMER = (
++    "Hypothetical circular profile only — not a finished crochet piece. "
++    "The wireframe omits stitch topology, seams, stuffing, and assembly. "
++    "It uses stated stitch counts in normalized, unitless scale; it does not "
++    "represent gauge, dimensions, fit, fabric behaviour, or tested construction."
++)
++DEFAULT_DEMO_PATTERN = "\n".join(
++    (
++        "Round 1: 6 sc into magic ring (6)",
++        "Round 2: inc x 6 (12)",
++        "Round 3: (sc, inc) x 6 (18)",
++        "Round 4: (2 sc, inc) x 6 (24)",
++        "Round 5: sc in each stitch around (24)",
++        "Round 6: (2 sc, dec) x 6 (18)",
++    )
++)
++
++_PALETTE = ("#137C8B", "#C65D3B", "#6259A7", "#70923D", "#9C4F7C", "#B17B19")
++_MIN_SEGMENTS = 12
++_MAX_SEGMENTS = 128
++
++
++def _validate_segments(segments: int) -> None:
++    if isinstance(segments, bool) or not isinstance(segments, int):
++        raise TypeError("segments must be an integer")
++    if not _MIN_SEGMENTS <= segments <= _MAX_SEGMENTS:
++        raise ValueError(f"segments must be between {_MIN_SEGMENTS} and {_MAX_SEGMENTS}")
++
++
++def _round_groups(records: list[RoundCount]) -> dict[int, list[RoundCount]]:
++    groups: dict[int, list[RoundCount]] = defaultdict(list)
++    for record in records:
++        groups[record.series].append(record)
++    return dict(sorted(groups.items()))
++
++
++def _build_rings(pattern_text: str, segments: int) -> list[dict[str, Any]]:
++    _validate_segments(segments)
++    records = parse_stated_round_counts(pattern_text)
++    if not records:
++        return []
++
++    groups = _round_groups(records)
++    maximum_count = max(record.stitch_count for record in records)
++    maximum_span = max(
++        max(group_record.round_number for group_record in group)
++        - min(group_record.round_number for group_record in group)
++        for group in groups.values()
++    )
++    maximum_span = max(maximum_span, 1)
++    series_count = len(groups)
++    rings: list[dict[str, Any]] = []
++
++    for series_index, (series, group) in enumerate(groups.items()):
++        min_round = min(record.round_number for record in group)
++        center_x = (series_index - (series_count - 1) / 2) * 2.6
++        for record in group:
++            radius = record.stitch_count / maximum_count if maximum_count else 0.0
++            height = (record.round_number - min_round) / maximum_span
++            vertices = []
++            for vertex_index in range(segments):
++                angle = 2 * math.pi * vertex_index / segments
++                vertices.append(
++                    {
++                        "x": round(center_x + radius * math.cos(angle), 8),
++                        "y": round(height, 8),
++                        "z": round(radius * math.sin(angle), 8),
++                    }
++                )
++            rings.append(
++                {
++                    "series": series,
++                    "round_number": record.round_number,
++                    "stitch_count": record.stitch_count,
++                    "source_line": record.source_line,
++                    "vertices": vertices,
++                }
++            )
++    return rings
++
+ 
+ class Pattern3DViewer:
++    """Create a self-contained interactive SVG wireframe viewer."""
++
+     def __init__(self):
+-        self.render_modes = ["wireframe", "solid", "textured"]
++        # Only wireframe rendering is implemented; solid/textured modes would
++        # imply material or stitch-surface detail this model does not contain.
++        self.render_modes = ["wireframe"]
+ 
+-    def generate_3d_coordinates(self, pattern_text: str) -> list:
+-        return []
++    def generate_3d_coordinates(self, pattern_text: str, segments: int = 32) -> list[dict[str, float | int]]:
++        """Return normalized vertices for each stated round-count ring.
++
++        Each vertex includes the source series, round number, and stated stitch
++        count. Coordinates are dimensionless and must not be treated as mm or
++        as measurements of a crocheted object.
++        """
++
++        rings = _build_rings(pattern_text, segments)
++        coordinates: list[dict[str, float | int]] = []
++        for ring in rings:
++            for vertex_index, vertex in enumerate(ring["vertices"]):
++                coordinates.append(
++                    {
++                        **vertex,
++                        "series": ring["series"],
++                        "round_number": ring["round_number"],
++                        "stitch_count": ring["stitch_count"],
++                        "source_line": ring["source_line"],
++                        "vertex_index": vertex_index,
++                    }
++                )
++        return coordinates
++
++    def create_rotation_animation(
++        self,
++        pattern_text: str = DEFAULT_DEMO_PATTERN,
++        segments: int = 32,
++    ) -> str:
++        """Return a standalone HTML page with a mouse/touch-rotatable wireframe.
++
++        The historical method name is kept for compatibility; the output is an
++        interactive viewer, not a pre-rendered animation or crochet simulation.
++        """
++
++        rings = _build_rings(pattern_text, segments)
++        payload = json.dumps(
++            {"rings": rings, "segments": segments, "palette": _PALETTE},
++            separators=(",", ":"),
++            ensure_ascii=True,
++            allow_nan=False,
++        ).replace("</", "<\\/")
++        return _viewer_html(payload)
++
++    def create_interactive_html(
++        self,
++        pattern_text: str,
++        segments: int = 32,
++    ) -> str:
++        """Clearer alias for :meth:`create_rotation_animation`."""
++
++        return self.create_rotation_animation(pattern_text, segments=segments)
++
++    def save_html(
++        self,
++        pattern_text: str,
++        output_path: str | Path,
++        segments: int = 32,
++    ) -> Path:
++        path = Path(output_path)
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text(
++            self.create_rotation_animation(pattern_text, segments=segments),
++            encoding="utf-8",
++        )
++        return path
++
++
++def _viewer_html(payload: str) -> str:
++    return f'''<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Hypothetical crochet round-count wireframe</title>
++<style>
++  :root {{ color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }}
++  * {{ box-sizing: border-box; }}
++  body {{ margin: 0; background: #f3f6f7; color: #17242b; }}
++  main {{ width: min(100% - 24px, 1040px); margin: 22px auto; }}
++  h1 {{ margin: 0 0 8px; font-size: clamp(1.45rem, 4vw, 2rem); }}
++  .intro {{ margin: 0 0 16px; color: #43545d; line-height: 1.5; }}
++  .disclaimer {{ margin: 0 0 16px; border-left: 5px solid #b94f37; border-radius: 6px; padding: 12px 14px; background: #fff1eb; line-height: 1.5; }}
++  .viewer {{ overflow: hidden; border: 1px solid #cbd5db; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(20, 42, 55, .08); }}
++  .controls {{ display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid #e0e6e9; }}
++  button {{ min-height: 40px; border: 1px solid #9daeb7; border-radius: 7px; padding: 7px 12px; background: #f8fafb; color: #17242b; font: inherit; cursor: pointer; }}
++  button:hover {{ background: #e9f1f3; }}
++  button:focus-visible, svg:focus-visible {{ outline: 3px solid #176b9b; outline-offset: 2px; }}
++  button:disabled {{ opacity: .48; cursor: not-allowed; }}
++  svg {{ display: block; width: 100%; height: auto; min-height: 280px; background: linear-gradient(#fff, #f9fbfc); touch-action: none; cursor: grab; }}
++  svg.dragging {{ cursor: grabbing; }}
++  .edge {{ fill: none; stroke-linecap: round; }}
++  .axis-label {{ font-size: 13px; fill: #41545d; }}
++  .empty {{ fill: #4b5960; font-size: 18px; }}
++  .status {{ margin: 0; padding: 0 14px 12px; color: #4b5960; font-size: .92rem; }}
++  .footnote {{ margin: 12px 2px 0; color: #53636b; font-size: .9rem; line-height: 1.5; }}
++  @media (max-width: 560px) {{ main {{ width: min(100% - 12px, 1040px); margin: 10px auto; }} .controls {{ gap: 6px; }} button {{ flex: 1 1 42%; }} svg {{ min-height: 220px; }} }}
++</style>
++</head>
++<body>
++<main>
++  <h1>Rotatable 3D wireframe of stated round counts</h1>
++  <p class="intro">Each ring radius is proportional to an explicitly stated stitch count; round progression is shown on a unitless vertical axis. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
++  <aside class="disclaimer" role="note"><strong>Hypothetical only:</strong> {DISCLAIMER}</aside>
++  <section class="viewer" aria-label="Interactive hypothetical circular profile viewer">
++    <div class="controls" aria-label="Wireframe rotation controls">
++      <button type="button" data-yaw="-0.22" aria-label="Rotate left">⟲ Rotate left</button>
++      <button type="button" data-yaw="0.22" aria-label="Rotate right">⟳ Rotate right</button>
++      <button type="button" data-pitch="-0.16" aria-label="Tilt up">↑ Tilt up</button>
++      <button type="button" data-pitch="0.16" aria-label="Tilt down">↓ Tilt down</button>
++      <button type="button" id="reset-view">Reset view</button>
++      <button type="button" id="auto-rotate">Start slow rotation</button>
++    </div>
++    <svg id="wireframe" viewBox="0 0 900 620" role="img" tabindex="0" aria-label="Rotatable wireframe made from hypothetical circular profiles derived from stated round counts">
++      <g id="geometry"></g>
++      <text id="empty-message" class="empty" x="450" y="310" text-anchor="middle" hidden>No explicit round counts found; no profile was inferred.</text>
++    </svg>
++    <p class="status" id="viewer-status" aria-live="polite">Drag to rotate. Arrow keys also rotate the wireframe.</p>
++  </section>
++  <p class="footnote">The wireframe is a count-profile visualization only. It does not represent stitch topology, seams, stuffing, assembly, gauge, scale, or finished-object dimensions. It is not a construction preview, fit check, or validation of the pattern.</p>
++</main>
++<script>
++"use strict";
++const MODEL = {payload};
++const svg = document.getElementById("wireframe");
++const geometry = document.getElementById("geometry");
++const emptyMessage = document.getElementById("empty-message");
++const status = document.getElementById("viewer-status");
++const width = 900, height = 620;
++let yaw = -0.62, pitch = 0.35, dragging = false, lastX = 0, lastY = 0, autoRotate = false;
++const initialView = {{ yaw, pitch }};
++const rings = MODEL.rings;
++const palette = MODEL.palette;
++
++function rotatePoint(point) {{
++  const cy = Math.cos(yaw), sy = Math.sin(yaw);
++  const cp = Math.cos(pitch), sp = Math.sin(pitch);
++  const x = point.x * cy - point.z * sy;
++  const z1 = point.x * sy + point.z * cy;
++  const y = point.y * cp - z1 * sp;
++  const z = point.y * sp + z1 * cp;
++  return {{ x, y, z }};
++}}
++function element(name, attrs) {{
++  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
++  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
++  return node;
++}}
++function render() {{
++  while (geometry.firstChild) geometry.removeChild(geometry.firstChild);
++  emptyMessage.hidden = rings.length !== 0;
++  if (!rings.length) {{
++    document.querySelectorAll(".controls button").forEach(button => button.disabled = true);
++    status.textContent = "No explicit round counts were found. No profile was generated.";
++    return;
++  }}
++  const transformed = rings.map(ring => ({{
++    ...ring,
++    points: ring.vertices.map(rotatePoint)
++  }}));
++  const allPoints = transformed.flatMap(ring => ring.points);
++  const minX = Math.min(...allPoints.map(point => point.x));
++  const maxX = Math.max(...allPoints.map(point => point.x));
++  const minY = Math.min(...allPoints.map(point => point.y));
++  const maxY = Math.max(...allPoints.map(point => point.y));
++  const spanX = Math.max(maxX - minX, 0.25), spanY = Math.max(maxY - minY, 0.25);
++  const scale = Math.min(350 / spanX, 285 / spanY);
++  const centerX = width / 2 - ((minX + maxX) / 2) * scale;
++  const centerY = height / 2 + ((minY + maxY) / 2) * scale;
++  const screen = point => ({{ x: centerX + point.x * scale, y: centerY - point.y * scale }});
++  const edges = [];
++  for (const ring of transformed) {{
++    const ringColor = palette[(ring.series - 1) % palette.length];
++    for (let i = 0; i < ring.points.length; i += 1) {{
++      const a = ring.points[i], b = ring.points[(i + 1) % ring.points.length];
++      edges.push({{ a, b, color: ringColor, kind: "ring", depth: (a.z + b.z) / 2,
++        label: `Series ${{ring.series}}, round ${{ring.round_number}}, ${{ring.stitch_count}} stated stitches` }});
++    }}
++  }}
++  const bySeries = new Map();
++  for (const ring of transformed) {{
++    if (!bySeries.has(ring.series)) bySeries.set(ring.series, []);
++    bySeries.get(ring.series).push(ring);
++  }}
++  for (const group of bySeries.values()) {{
++    group.sort((a, b) => a.round_number - b.round_number);
++    for (let r = 1; r < group.length; r += 1) {{
++      const previous = group[r - 1], current = group[r];
++      if (current.round_number !== previous.round_number + 1) continue;
++      const color = palette[(current.series - 1) % palette.length];
++      for (let i = 0; i < MODEL.segments; i += 4) {{
++        const a = previous.points[i], b = current.points[i];
++        edges.push({{ a, b, color, kind: "rail", depth: (a.z + b.z) / 2,
++          label: `Rounds ${{previous.round_number}}–${{current.round_number}}, series ${{current.series}}` }});
++      }}
++    }}
++  }}
++  edges.sort((a, b) => a.depth - b.depth);
++  for (const edge of edges) {{
++    const a = screen(edge.a), b = screen(edge.b);
++    const opacity = Math.max(0.24, Math.min(0.92, 0.42 + edge.depth * 0.42));
++    const line = element("line", {{
++      x1: a.x.toFixed(2), y1: a.y.toFixed(2), x2: b.x.toFixed(2), y2: b.y.toFixed(2),
++      stroke: edge.color, "stroke-width": edge.kind === "ring" ? 1.5 : 1.1,
++      "stroke-opacity": opacity, class: "edge"
++    }});
++    const title = element("title", {{}});
++    title.textContent = edge.label;
++    line.appendChild(title);
++    geometry.appendChild(line);
++  }}
++  // Label a sparse subset of rings to keep long patterns readable.
++  const labelEvery = Math.max(1, Math.ceil(transformed.length / 12));
++  transformed.forEach((ring, index) => {{
++    if (index % labelEvery !== 0 && index !== transformed.length - 1) return;
++    const point = screen(ring.points[0]);
++    const label = element("text", {{ x: (point.x + 5).toFixed(2), y: (point.y - 5).toFixed(2),
++      fill: "#263740", "font-size": "10", "font-family": "system-ui, sans-serif" }});
++    label.textContent = `R${{ring.round_number}} · ${{ring.stitch_count}}`;
++    geometry.appendChild(label);
++  }});
++  status.textContent = `${{rings.length}} stated round-count ring(s) · normalized, unitless profile · drag or use controls to rotate`;
++}}
++
++document.querySelectorAll("button[data-yaw]").forEach(button => button.addEventListener("click", () => {{
++  yaw += Number(button.dataset.yaw); render();
++}}));
++document.querySelectorAll("button[data-pitch]").forEach(button => button.addEventListener("click", () => {{
++  pitch = Math.max(-1.25, Math.min(1.25, pitch + Number(button.dataset.pitch))); render();
++}}));
++document.getElementById("reset-view").addEventListener("click", () => {{ yaw = initialView.yaw; pitch = initialView.pitch; render(); }});
++const autoButton = document.getElementById("auto-rotate");
++autoButton.addEventListener("click", () => {{
++  autoRotate = !autoRotate;
++  autoButton.textContent = autoRotate ? "Pause rotation" : "Start slow rotation";
++  if (autoRotate) requestAnimationFrame(animate);
++}});
++function animate() {{
++  if (!autoRotate) return;
++  yaw += 0.006;
++  render();
++  requestAnimationFrame(animate);
++}}
++svg.addEventListener("pointerdown", event => {{ dragging = true; lastX = event.clientX; lastY = event.clientY; svg.classList.add("dragging"); svg.setPointerCapture(event.pointerId); }});
++svg.addEventListener("pointermove", event => {{
++  if (!dragging) return;
++  yaw += (event.clientX - lastX) * 0.012;
++  pitch = Math.max(-1.25, Math.min(1.25, pitch + (event.clientY - lastY) * 0.009));
++  lastX = event.clientX; lastY = event.clientY; render();
++}});
++function stopDrag() {{ dragging = false; svg.classList.remove("dragging"); }}
++svg.addEventListener("pointerup", stopDrag);
++svg.addEventListener("pointercancel", stopDrag);
++svg.addEventListener("keydown", event => {{
++  const step = 0.14;
++  if (event.key === "ArrowLeft") yaw -= step;
++  else if (event.key === "ArrowRight") yaw += step;
++  else if (event.key === "ArrowUp") pitch = Math.min(1.25, pitch + step);
++  else if (event.key === "ArrowDown") pitch = Math.max(-1.25, pitch - step);
++  else return;
++  event.preventDefault(); render();
++}});
++render();
++</script>
++<noscript><p>JavaScript is needed to rotate this inline SVG wireframe. The disclaimer above still applies: this is not a finished-piece model.</p></noscript>
++</body>
++</html>'''
++
++
++def main() -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("pattern", nargs="?", type=Path, help="pattern text/Markdown file")
++    parser.add_argument("--output", "-o", type=Path, default=Path("crochet-3d-wireframe.html"))
++    parser.add_argument("--segments", type=int, default=32, help="vertices per circular ring (12–128)")
++    args = parser.parse_args()
++
++    pattern_text = args.pattern.read_text(encoding="utf-8") if args.pattern else DEFAULT_DEMO_PATTERN
++    output_path = Pattern3DViewer().save_html(pattern_text, args.output, segments=args.segments)
++    print(f"Wrote hypothetical circular-profile viewer: {output_path}")
++    return 0
+ 
+-    def create_rotation_animation(self) -> str:
+-        return "No animation was made. Coordinates are not millimetres."
+ 
+ if __name__ == "__main__":
+-    print(Pattern3DViewer().create_rotation_animation())
++    raise SystemExit(main())
+diff --git a/tests/test_pattern_visualizers.py b/tests/test_pattern_visualizers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ebf2f7063b231d047e3fe8e18814bc1e13f79b5e
+--- /dev/null
++++ b/tests/test_pattern_visualizers.py
+@@ -0,0 +1,134 @@
++from __future__ import annotations
++
++import math
++
++import pytest
++
++from pattern_2d_visualizer import Pattern2DVisualizer, parse_stated_round_counts
++from pattern_3d_viewer import DISCLAIMER, Pattern3DViewer
++
++
++PLAIN_ROUNDS = """Round 1: 6 sc into magic ring (6)
++Round 2: inc x 6 (12)
++Rounds 3-4: sc in each stitch around (12)
++Round 5: sc around, count not stated
++"""
++
++
++TABLE_ROUNDS = """| Rnd | Instruction | Sts | Note |
++|---|---|---:|---|
++| R1 | 6 sc in MR | (6) | tighten ring |
++| R2 | inc in each stitch | 12 | - |
++| R3 | sc around | - | not stated |
++"""
++
++
++def test_plain_rounds_and_explicit_ranges_are_plotted_only():
++    records = parse_stated_round_counts(PLAIN_ROUNDS)
++    assert [(row.round_number, row.stitch_count) for row in records] == [
++        (1, 6),
++        (2, 12),
++        (3, 12),
++        (4, 12),
++    ]
++    assert [row.series for row in records] == [1, 1, 1, 1]
++    assert records[2].source_line == 3
++
++
++def test_markdown_table_uses_sts_column_and_parenthesized_counts():
++    records = parse_stated_round_counts(TABLE_ROUNDS)
++    assert [(row.round_number, row.stitch_count) for row in records] == [(1, 6), (2, 12)]
++    assert records[1].source_line == 4
++
++
++def test_round_number_reset_starts_a_new_series():
++    records = parse_stated_round_counts(
++        "Round 1: sc around (6)\nRound 2: sc around (12)\n\n"
++        "Round 1: sc around (8)\nRound 2: sc around (16)"
++    )
++    assert [record.series for record in records] == [1, 1, 2, 2]
++
++
++def test_non_round_lines_and_missing_counts_are_not_guessed():
++    text = """The finished object is 12 cm tall.
++Round 1: 6 sc into MR
++The pattern uses 5 colours.
++This note mentions (18) stitches but is not a round.
++"""
++    assert parse_stated_round_counts(text) == []
++    chart = Pattern2DVisualizer().create_svg_chart(text)
++    assert "No explicit round counts found" in chart
++    assert "stitch count" in chart
++
++
++def test_chart_has_round_and_stitch_axes_and_tooltips():
++    chart = Pattern2DVisualizer().create_svg_chart(PLAIN_ROUNDS)
++    assert '<svg xmlns="http://www.w3.org/2000/svg"' in chart
++    assert "Round number" in chart
++    assert "Stated stitch count" in chart
++    assert "round 3" in chart
++    assert "12 stitches" in chart
++    assert "missing values are not inferred" in chart
++
++
++def test_ascii_chart_uses_stated_counts_not_source_line_ordinals():
++    chart = Pattern2DVisualizer().create_ascii_chart(PLAIN_ROUNDS)
++    assert "STATED ROUND-COUNT CHART" in chart
++    assert "Round number" in chart
++    assert "No explicit round counts" not in chart
++
++
++def test_grid_rejects_negative_dimensions():
++    with pytest.raises(ValueError):
++        Pattern2DVisualizer().create_grid_visualization(-1, 4)
++
++
++def test_svg_chart_validates_dimensions():
++    with pytest.raises(ValueError):
++        Pattern2DVisualizer().create_svg_chart(PLAIN_ROUNDS, width=300)
++
++
++def test_wireframe_coordinates_are_finite_and_normalized_by_stated_counts():
++    viewer = Pattern3DViewer()
++    vertices = viewer.generate_3d_coordinates(PLAIN_ROUNDS, segments=16)
++    assert len(vertices) == 4 * 16
++    assert {vertex["round_number"] for vertex in vertices} == {1, 2, 3, 4}
++    assert {vertex["stitch_count"] for vertex in vertices} == {6, 12}
++    assert max(math.hypot(vertex["x"], vertex["z"]) for vertex in vertices) == pytest.approx(1.0)
++    assert all(math.isfinite(vertex[axis]) for vertex in vertices for axis in ("x", "y", "z"))
++    assert all("source_line" in vertex for vertex in vertices)
++
++
++def test_wireframe_uses_separate_series_when_round_numbers_reset():
++    viewer = Pattern3DViewer()
++    vertices = viewer.generate_3d_coordinates(
++        "Round 1: sc around (6)\nRound 2: sc around (12)\n"
++        "Round 1: sc around (8)",
++        segments=12,
++    )
++    assert {vertex["series"] for vertex in vertices} == {1, 2}
++
++
++def test_interactive_html_is_self_contained_rotatable_and_disclaimed():
++    html = Pattern3DViewer().create_rotation_animation(PLAIN_ROUNDS, segments=16)
++    assert "pointerdown" in html and "pointermove" in html
++    assert "ArrowLeft" in html
++    assert "Start slow rotation" in html
++    assert "stitch topology, seams, stuffing, and assembly" in html
++    assert "Hypothetical only" in html
++    assert "<script src=" not in html
++    assert "normalized, unitless profile" in html
++
++
++def test_empty_wireframe_reports_no_inferred_profile():
++    html = Pattern3DViewer().create_rotation_animation("A finished piece might be 10 cm tall.")
++    assert "No explicit round counts found" in html
++    assert "stitch topology, seams, stuffing, and assembly" in html
++    assert DISCLAIMER in html
++
++
++def test_segments_are_validated():
++    with pytest.raises(ValueError):
++        Pattern3DViewer().generate_3d_coordinates(PLAIN_ROUNDS, segments=4)
++    with pytest.raises(TypeError):
++        Pattern3DViewer().generate_3d_coordinates(PLAIN_ROUNDS, segments=True)
