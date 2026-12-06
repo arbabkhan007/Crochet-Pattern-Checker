@@ -1,12 +1,12 @@
 diff --git a/docs/ROUND_COUNT_VISUALIZATIONS.md b/docs/ROUND_COUNT_VISUALIZATIONS.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..ce64c8d1226aeb2de3efc67064f992ad4be17625
+index 0000000000000000000000000000000000000000..c23b48e2a744994e14c4cbc1ddb9d16f899bde23
 --- /dev/null
 +++ b/docs/ROUND_COUNT_VISUALIZATIONS.md
 @@ -0,0 +1,37 @@
 +# Round-count visualizations
 +
-+The repository's lightweight visualizers use only round numbers and stitch counts explicitly stated in pattern text.
++The repository's lightweight visualizers use only round numbers and stitch counts explicitly stated in pattern text. They are descriptive aids and do not verify pattern safety or correctness.
 +
 +## 2D count chart
 +
@@ -34,7 +34,7 @@ index 0000000000000000000000000000000000000000..ce64c8d1226aeb2de3efc67064f992ad
 +
 +Open the generated HTML in a browser. Drag the wireframe, use its rotation/tilt buttons, or use the arrow keys. The viewer uses inline SVG, CSS, and JavaScript; it does not load a 3D library or other external assets.
 +
-+**Interpretation limit:** the rotatable 3D wireframes show hypothetical circular profiles derived from stated round counts, not finished crochet pieces. They omit stitch topology, seams, stuffing, and assembly. The normalized coordinates have no physical units and do not model gauge, dimensions, fit, or fabric behavior. These views are orientation aids, not pattern or product validation.
++**Interpretation limit:** the rotatable 3D wireframes show hypothetical circular profiles derived from stated round counts, not finished crochet pieces. Ring and component positions are assumed, not derived from construction instructions. The models omit stitch topology, seams, stuffing, and assembly; they do not simulate fabric or assembled finished objects. The normalized coordinates have no physical units and do not model gauge, dimensions, fit, or fabric behavior. The visualizations do not verify pattern safety or correctness and are not construction previews or product validation.
 +
 +## Tests
 +
@@ -42,14 +42,15 @@ index 0000000000000000000000000000000000000000..ce64c8d1226aeb2de3efc67064f992ad
 +python -m pytest tests/test_pattern_visualizers.py -q
 +```
 diff --git a/pattern_2d_visualizer.py b/pattern_2d_visualizer.py
-index 70dfbf835492c017605ee346fa74af7f48a017b3..6c04b9bce56eb7f27ce7841480c21ae4bc6cb0d5 100644
+index 70dfbf835492c017605ee346fa74af7f48a017b3..e83cd4a17a8b14d76b27eb7b31bac8cd5bfac78e 100644
 --- a/pattern_2d_visualizer.py
 +++ b/pattern_2d_visualizer.py
-@@ -1,28 +1,426 @@
+@@ -1,28 +1,427 @@
 +"""Plot only round/stitch counts explicitly stated in crochet pattern text.
 +
-+The SVG chart is a descriptive plot, not a pattern validator. It does not infer
-+missing counts, gauge, finished dimensions, or physical shaping.
++The SVG chart is descriptive only, not a pattern validator. It does not infer
++missing counts, gauge, finished dimensions, or physical shaping, and it does not
++verify pattern safety or correctness.
  """
 -Pattern 2D Visualizer - Create 2D visual representations
 -"""
@@ -337,10 +338,10 @@ index 70dfbf835492c017605ee346fa74af7f48a017b3..6c04b9bce56eb7f27ce7841480c21ae4
 +            f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
 +            f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="chart-title chart-desc">',
 +            f"<title id=\"chart-title\">{safe_title}</title>",
-+            '<desc id="chart-desc">Round number on the horizontal axis and explicitly stated stitch count on the vertical axis. Missing counts are not inferred.</desc>',
++            '<desc id="chart-desc">Round number on the horizontal axis and explicitly stated stitch count on the vertical axis. Missing counts are not inferred; pattern safety and correctness are not checked.</desc>',
 +            '<rect width="100%" height="100%" fill="#FFFFFF"/>',
 +            f'<text x="{margin_left}" y="34" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#1F2933">{safe_title}</text>',
-+            f'<text x="{margin_left}" y="59" font-family="system-ui, sans-serif" font-size="13" fill="#4B5563">Only written end-of-round counts are shown; missing values are not inferred.</text>',
++            f'<text x="{margin_left}" y="59" font-family="system-ui, sans-serif" font-size="13" fill="#4B5563">Only written counts are plotted; no safety or correctness checks are performed.</text>',
 +        ]
 +
 +        if not records:
@@ -490,10 +491,10 @@ index 70dfbf835492c017605ee346fa74af7f48a017b3..6c04b9bce56eb7f27ce7841480c21ae4
 -    print("✨ Pattern 2D Visualizer complete!")
 +    raise SystemExit(main())
 diff --git a/pattern_3d_viewer.py b/pattern_3d_viewer.py
-index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf167990260b 100644
+index defc1d8049c126fc8f4f122a0eb020f71a767785..a76cc2f8e483f94dca6a042b38b2013c4612fea0 100644
 --- a/pattern_3d_viewer.py
 +++ b/pattern_3d_viewer.py
-@@ -1,14 +1,394 @@
+@@ -1,14 +1,396 @@
 -"""Text positions are not a measured size."""
 +"""Build a draggable 3D wireframe from explicitly stated round counts.
 +
@@ -517,10 +518,12 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf16
 +
 +
 +DISCLAIMER = (
-+    "Hypothetical circular profile only — not a finished crochet piece. "
-+    "The wireframe omits stitch topology, seams, stuffing, and assembly. "
-+    "It uses stated stitch counts in normalized, unitless scale; it does not "
-+    "represent gauge, dimensions, fit, fabric behaviour, or tested construction."
++    "Hypothetical circular profiles only — not finished crochet pieces. "
++    "Ring and component positions are assumed. The wireframe omits stitch "
++    "topology, seams, stuffing, and assembly; it does not simulate fabric or "
++    "assembled finished objects. It does not verify pattern safety or correctness. "
++    "It uses stated stitch counts in normalized, unitless scale and does not "
++    "represent gauge, dimensions, fit, or fabric behaviour."
 +)
 +DEFAULT_DEMO_PATTERN = "\n".join(
 +    (
@@ -710,7 +713,7 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf16
 +<body>
 +<main>
 +  <h1>Rotatable 3D wireframe of stated round counts</h1>
-+  <p class="intro">Each ring radius is proportional to an explicitly stated stitch count; round progression is shown on a unitless vertical axis. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
++  <p class="intro">Each ring radius is proportional to an explicitly stated stitch count; round progression is shown on a unitless vertical axis. Ring placement and spacing are assumed, not derived from construction instructions. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
 +  <aside class="disclaimer" role="note"><strong>Hypothetical only:</strong> {DISCLAIMER}</aside>
 +  <section class="viewer" aria-label="Interactive hypothetical circular profile viewer">
 +    <div class="controls" aria-label="Wireframe rotation controls">
@@ -727,7 +730,7 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf16
 +    </svg>
 +    <p class="status" id="viewer-status" aria-live="polite">Drag to rotate. Arrow keys also rotate the wireframe.</p>
 +  </section>
-+  <p class="footnote">The wireframe is a count-profile visualization only. It does not represent stitch topology, seams, stuffing, assembly, gauge, scale, or finished-object dimensions. It is not a construction preview, fit check, or validation of the pattern.</p>
++  <p class="footnote">These models are schematic and incomplete: ring and component positions are assumed. They do not simulate fabric, stuffing, or assembled finished objects; stitch topology, seams, and assembly are not represented. They do not verify pattern safety or correctness, and they are not construction previews, fit checks, or product validation.</p>
 +</main>
 +<script>
 +"use strict";
@@ -897,10 +900,10 @@ index defc1d8049c126fc8f4f122a0eb020f71a767785..a37ebae117a7f06b7d42d2f3d46aaf16
 +    raise SystemExit(main())
 diff --git a/tests/test_pattern_visualizers.py b/tests/test_pattern_visualizers.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..ebf2f7063b231d047e3fe8e18814bc1e13f79b5e
+index 0000000000000000000000000000000000000000..8f1c67a6fb53b00a8c37ffd7ceee6457ac1437e8
 --- /dev/null
 +++ b/tests/test_pattern_visualizers.py
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,138 @@
 +from __future__ import annotations
 +
 +import math
@@ -971,7 +974,8 @@ index 0000000000000000000000000000000000000000..ebf2f7063b231d047e3fe8e18814bc1e
 +    assert "Stated stitch count" in chart
 +    assert "round 3" in chart
 +    assert "12 stitches" in chart
-+    assert "missing values are not inferred" in chart
++    assert "Missing counts are not inferred" in chart
++    assert "pattern safety and correctness are not checked" in chart
 +
 +
 +def test_ascii_chart_uses_stated_counts_not_source_line_ordinals():
@@ -1018,6 +1022,9 @@ index 0000000000000000000000000000000000000000..ebf2f7063b231d047e3fe8e18814bc1e
 +    assert "ArrowLeft" in html
 +    assert "Start slow rotation" in html
 +    assert "stitch topology, seams, stuffing, and assembly" in html
++    assert "positions are assumed" in html
++    assert "does not simulate fabric or assembled finished objects" in html
++    assert "does not verify pattern safety or correctness" in html
 +    assert "Hypothetical only" in html
 +    assert "<script src=" not in html
 +    assert "normalized, unitless profile" in html
