@@ -20,10 +20,14 @@ except ImportError:  # pragma: no cover - allows package-style execution too
 
 
 DISCLAIMER = (
-    "Hypothetical circular profile only — not a finished crochet piece. "
-    "The wireframe omits stitch topology, seams, stuffing, and assembly. "
-    "It uses stated stitch counts in normalized, unitless scale; it does not "
-    "represent gauge, dimensions, fit, fabric behaviour, or tested construction."
+    "Partial stitch-count-anchor diagram only — a hypothetical circular "
+    "profile, not a simulation of a complete finished object. Ring and "
+    "component positions are assumed. Sixteen numerical table sequences "
+    "remain unsupported. Flat rows, assembly instructions, and attachments "
+    "are outside the modeler's scope. The diagram does not model individual "
+    "stitch topology, seams, fabric, stuffing, or a fully assembled object, "
+    "and it does not verify pattern safety or correctness. Coordinates are "
+    "normalized and unitless; gauge, dimensions, and fit are not represented."
 )
 DEFAULT_DEMO_PATTERN = "\n".join(
     (
@@ -182,7 +186,7 @@ def _viewer_html(payload: str) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hypothetical crochet round-count wireframe</title>
+<title>Partial hypothetical crochet round-count anchor diagram</title>
 <style>
   :root {{ color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }}
   * {{ box-sizing: border-box; }}
@@ -209,8 +213,8 @@ def _viewer_html(payload: str) -> str:
 </head>
 <body>
 <main>
-  <h1>Rotatable 3D wireframe of stated round counts</h1>
-  <p class="intro">Each ring radius is proportional to an explicitly stated stitch count; round progression is shown on a unitless vertical axis. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
+  <h1>Rotatable partial stitch-count-anchor diagram</h1>
+  <p class="intro">This schematic wireframe uses explicit round counts to suggest a hypothetical circular profile. Ring placement, anchor locations, and spacing are assumed—not taken from construction instructions. Drag the drawing, use the rotation buttons, or use the arrow keys.</p>
   <aside class="disclaimer" role="note"><strong>Hypothetical only:</strong> {DISCLAIMER}</aside>
   <section class="viewer" aria-label="Interactive hypothetical circular profile viewer">
     <div class="controls" aria-label="Wireframe rotation controls">
@@ -221,13 +225,13 @@ def _viewer_html(payload: str) -> str:
       <button type="button" id="reset-view">Reset view</button>
       <button type="button" id="auto-rotate">Start slow rotation</button>
     </div>
-    <svg id="wireframe" viewBox="0 0 900 620" role="img" tabindex="0" aria-label="Rotatable wireframe made from hypothetical circular profiles derived from stated round counts">
+    <svg id="wireframe" viewBox="0 0 900 620" role="img" tabindex="0" aria-label="Rotatable partial stitch-count-anchor diagram derived from stated round counts">
       <g id="geometry"></g>
       <text id="empty-message" class="empty" x="450" y="310" text-anchor="middle" hidden>No explicit round counts found; no profile was inferred.</text>
     </svg>
     <p class="status" id="viewer-status" aria-live="polite">Drag to rotate. Arrow keys also rotate the wireframe.</p>
   </section>
-  <p class="footnote">The wireframe is a count-profile visualization only. It does not represent stitch topology, seams, stuffing, assembly, gauge, scale, or finished-object dimensions. It is not a construction preview, fit check, or validation of the pattern.</p>
+  <p class="footnote">Sixteen numerical table sequences remain unsupported. Flat rows, assembly instructions, and attachments are outside this modeler's scope. This partial diagram does not show actual stitch anchors or a complete finished object; it is not a construction preview, fit check, pattern-safety check, or correctness validation.</p>
 </main>
 <script>
 "use strict";

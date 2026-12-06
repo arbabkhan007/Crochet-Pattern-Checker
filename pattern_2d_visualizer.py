@@ -1,7 +1,8 @@
 """Plot only round/stitch counts explicitly stated in crochet pattern text.
 
-The SVG chart is a descriptive plot, not a pattern validator. It does not infer
-missing counts, gauge, finished dimensions, or physical shaping.
+The SVG chart is descriptive only, not a pattern validator. It does not infer
+missing counts, gauge, finished dimensions, or physical shaping, and it does not
+verify pattern safety or correctness.
 """
 
 from __future__ import annotations
@@ -26,15 +27,15 @@ class RoundCount:
 
 
 _ROUND_PREFIX_RE = re.compile(
-    r"^\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)"
+    r"^\s*(?:(?:rounds?|rnds?)\s*|r\s*)"
     r"(?P<start>\d+)"
-    r"(?:\s*[-–—]\s*(?:(?:rounds?|rnds?|rows?)\s*|r\s*)?(?P<end>\d+))?"
+    r"(?:\s*[-–—]\s*(?:(?:rounds?|rnds?)\s*|r\s*)?(?P<end>\d+))?"
     r"(?!\w)",
     re.IGNORECASE,
 )
 _TRAILING_COUNT_RE = re.compile(r"\(\s*(\d+)\s*\)\s*[.,;:]?\s*$")
 _NUMERIC_CELL_RE = re.compile(r"\s*(?:\(\s*(\d+)\s*\)|(\d+))\s*")
-_HEADER_ROUND_WORDS = {"round", "rounds", "rnd", "rnds", "row", "rows"}
+_HEADER_ROUND_WORDS = {"round", "rounds", "rnd", "rnds"}
 _HEADER_COUNT_WORDS = {"st", "sts", "stitch", "stitches", "count", "counts", "total"}
 _MAX_EXPANDED_ROUNDS = 5000
 _MAX_PARSED_POINTS = 10000
@@ -103,9 +104,11 @@ def parse_stated_round_counts(pattern_text: str) -> list[RoundCount]:
 
     Supported examples include ``Round 3: ... (18)``, ``R3: ... (18)``, and
     Markdown rows such as ``| R3 | ... | 18 |`` when the header names a count
-    column. A stated range such as ``Rounds 4-6: sc around (24)`` is expanded
-    to three plotted points, all carrying the stated count. Lines without an
-    explicit count are ignored; missing values are never extrapolated.
+    column. Flat ``Row`` instructions are intentionally outside this round
+    model and are ignored. A stated range such as ``Rounds 4-6: sc around
+    (24)`` is expanded to three plotted points, all carrying the stated count.
+    Lines without an explicit count are ignored; missing values are never
+    extrapolated.
     """
 
     if not isinstance(pattern_text, str):
@@ -280,10 +283,10 @@ class Pattern2DVisualizer:
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
             f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="chart-title chart-desc">',
             f"<title id=\"chart-title\">{safe_title}</title>",
-            '<desc id="chart-desc">Round number on the horizontal axis and explicitly stated stitch count on the vertical axis. Missing counts are not inferred.</desc>',
+            '<desc id="chart-desc">Round number on the horizontal axis and explicitly stated stitch count on the vertical axis. Missing counts are not inferred; pattern safety and correctness are not checked.</desc>',
             '<rect width="100%" height="100%" fill="#FFFFFF"/>',
             f'<text x="{margin_left}" y="34" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#1F2933">{safe_title}</text>',
-            f'<text x="{margin_left}" y="59" font-family="system-ui, sans-serif" font-size="13" fill="#4B5563">Only written end-of-round counts are shown; missing values are not inferred.</text>',
+            f'<text x="{margin_left}" y="59" font-family="system-ui, sans-serif" font-size="13" fill="#4B5563">Only written counts are plotted; no safety or correctness checks are performed.</text>',
         ]
 
         if not records:

@@ -61,6 +61,16 @@ This note mentions (18) stitches but is not a round.
     assert "stitch count" in chart
 
 
+def test_flat_rows_are_outside_the_round_count_model():
+    text = """Row 1: sc in each stitch across (12)
+Rows 2-4: ch 1, turn, sc across (12)
+| Row | Instruction | Sts |
+|---|---|---:|
+| 1 | sc across | 12 |
+"""
+    assert parse_stated_round_counts(text) == []
+
+
 def test_chart_has_round_and_stitch_axes_and_tooltips():
     chart = Pattern2DVisualizer().create_svg_chart(PLAIN_ROUNDS)
     assert '<svg xmlns="http://www.w3.org/2000/svg"' in chart
@@ -68,7 +78,8 @@ def test_chart_has_round_and_stitch_axes_and_tooltips():
     assert "Stated stitch count" in chart
     assert "round 3" in chart
     assert "12 stitches" in chart
-    assert "missing values are not inferred" in chart
+    assert "Missing counts are not inferred" in chart
+    assert "pattern safety and correctness are not checked" in chart
 
 
 def test_ascii_chart_uses_stated_counts_not_source_line_ordinals():
@@ -114,7 +125,11 @@ def test_interactive_html_is_self_contained_rotatable_and_disclaimed():
     assert "pointerdown" in html and "pointermove" in html
     assert "ArrowLeft" in html
     assert "Start slow rotation" in html
-    assert "stitch topology, seams, stuffing, and assembly" in html
+    assert "Partial stitch-count-anchor diagram only" in html
+    assert "positions are assumed" in html
+    assert "Sixteen numerical table sequences remain unsupported" in html
+    assert "Flat rows, assembly instructions, and attachments" in html
+    assert "does not verify pattern safety or correctness" in html
     assert "Hypothetical only" in html
     assert "<script src=" not in html
     assert "normalized, unitless profile" in html
@@ -123,7 +138,8 @@ def test_interactive_html_is_self_contained_rotatable_and_disclaimed():
 def test_empty_wireframe_reports_no_inferred_profile():
     html = Pattern3DViewer().create_rotation_animation("A finished piece might be 10 cm tall.")
     assert "No explicit round counts found" in html
-    assert "stitch topology, seams, stuffing, and assembly" in html
+    assert "Sixteen numerical table sequences remain unsupported" in html
+    assert "Flat rows, assembly instructions, and attachments" in html
     assert DISCLAIMER in html
 
 
