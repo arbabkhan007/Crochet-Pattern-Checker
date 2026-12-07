@@ -25,3 +25,12 @@ from .surface import (
     analyze_pattern_shape,
     simulate_surface,
 )
+from .calibration import (
+    CalibrationSample,
+    MeasurementMode,
+    SimulationEstimate,
+    SimulationInputs,
+    SimulationReadiness,
+    assess_simulation_readiness,
+    estimate_pattern,
+)
