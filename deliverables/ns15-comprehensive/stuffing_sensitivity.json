@@ -1,0 +1,23 @@
+{
+  "assumption": "Imposed local deformation, no physical or load model",
+  "L_cm": 91.5,
+  "R_cm": 14.562677292908424,
+  "nominal_r_cm": 0.8594366926962349,
+  "cases": [
+    {
+      "name": "reference",
+      "imposed_local_radius_factor": 1.0,
+      "imposed_seam_drop_cm": 0.0
+    },
+    {
+      "name": "hypothetical compressed seam",
+      "imposed_local_radius_factor": 0.8,
+      "imposed_seam_drop_cm": 0.42971834634811745
+    },
+    {
+      "name": "hypothetical overfilled",
+      "imposed_local_radius_factor": 1.25,
+      "imposed_seam_drop_cm": 0.0
+    }
+  ]
+}

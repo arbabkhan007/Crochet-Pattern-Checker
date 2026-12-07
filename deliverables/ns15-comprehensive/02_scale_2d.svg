@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1050" viewBox="0 0 1200 1050">
+<rect width="1200" height="1050" fill="#faf7f1"/>
+<text x="20.00" y="28.00" font-family="sans-serif" font-size="20" fill="#26372e">Scale scenarios: estimated motifs on midpoint wreaths</text>
+<text x="20.00" y="51.00" font-family="sans-serif" font-size="13" fill="#26372e">Centimetres, exact-to-assumption scale within each panel; square boxes are proxies, not motif outlines.</text>
+<circle cx="180.00" cy="270.00" r="52.86" fill="#dcece1" stroke="#427455" stroke-width="2"/>
+<circle cx="180.00" cy="270.00" r="40.92" fill="#faf7f1" stroke="#427455" stroke-width="2"/>
+<rect x="167.36" y="210.47" width="119.06" height="119.06" fill="#ba4040" fill-opacity=".32" stroke="#ba4040"/>
+<rect x="71.36" y="178.52" width="136.07" height="136.07" fill="#d5e5e6" fill-opacity=".32" stroke="#d5e5e6"/>
+<rect x="120.47" y="257.36" width="119.06" height="119.06" fill="#b94a47" fill-opacity=".32" stroke="#b94a47"/>
+<text x="25.00" y="95.00" font-family="sans-serif" font-size="17" fill="#26372e">Mini  L=22.0 cm</text>
+<text x="25.00" y="445.00" font-family="sans-serif" font-size="13" fill="#26372e">D centre 7.00 cm; r 0.45 cm*</text>
+<text x="25.00" y="465.00" font-family="sans-serif" font-size="13" fill="#26372e">D outer 7.89 cm*</text>
+<circle cx="580.00" cy="270.00" r="105.35" fill="#dcece1" stroke="#427455" stroke-width="2"/>
+<circle cx="580.00" cy="270.00" r="93.61" fill="#faf7f1" stroke="#427455" stroke-width="2"/>
+<rect x="649.12" y="239.64" width="60.73" height="60.73" fill="#ba4040" fill-opacity=".32" stroke="#ba4040"/>
+<rect x="459.15" y="185.56" width="69.40" height="69.40" fill="#d5e5e6" fill-opacity=".32" stroke="#d5e5e6"/>
+<rect x="549.64" y="339.12" width="60.73" height="60.73" fill="#b94a47" fill-opacity=".32" stroke="#b94a47"/>
+<text x="425.00" y="95.00" font-family="sans-serif" font-size="17" fill="#26372e">Standard  L=91.5 cm</text>
+<text x="425.00" y="445.00" font-family="sans-serif" font-size="13" fill="#26372e">D centre 29.13 cm; r 0.86 cm*</text>
+<text x="425.00" y="465.00" font-family="sans-serif" font-size="13" fill="#26372e">D outer 30.84 cm*</text>
+<circle cx="980.00" cy="270.00" r="115.61" fill="#dcece1" stroke="#427455" stroke-width="2"/>
+<circle cx="980.00" cy="270.00" r="106.07" fill="#faf7f1" stroke="#427455" stroke-width="2"/>
+<rect x="1066.17" y="245.33" width="49.33" height="49.33" fill="#ba4040" fill-opacity=".32" stroke="#ba4040"/>
+<rect x="855.82" y="186.39" width="56.38" height="56.38" fill="#d5e5e6" fill-opacity=".32" stroke="#d5e5e6"/>
+<rect x="955.33" y="356.17" width="49.33" height="49.33" fill="#b94a47" fill-opacity=".32" stroke="#b94a47"/>
+<text x="825.00" y="95.00" font-family="sans-serif" font-size="17" fill="#26372e">Large  L=125.5 cm</text>
+<text x="825.00" y="445.00" font-family="sans-serif" font-size="13" fill="#26372e">D centre 39.95 cm; r 0.86 cm*</text>
+<text x="825.00" y="465.00" font-family="sans-serif" font-size="13" fill="#26372e">D outer 41.67 cm*</text>
+<text x="25.00" y="550.00" font-family="sans-serif" font-size="14" fill="#26372e">* Tube radius assumes 0.35 cm per mini stitch or 0.45 cm per worsted stitch, not measured gauge.</text>
+<text x="25.00" y="578.00" font-family="sans-serif" font-size="14" fill="#26372e">Decoration squares represent maximum bounding boxes; overlap is conservative and not proof of physical collision.</text>
+<text x="25.00" y="606.00" font-family="sans-serif" font-size="14" fill="#26372e">Different panels use different scales. Shaded motifs are not instructions, stitch charts, or measured samples.</text>
+<text x="25.00" y="660.00" font-family="sans-serif" font-size="15" fill="#26372e">Formula: D centre = L / π; D outer ≈ L / π + 2r. Diameter is not the size of the inner opening.</text>
+<text x="25.00" y="690.00" font-family="sans-serif" font-size="14" fill="#26372e">Fixed placement scenario: poinsettia 0°, snowflake 150°, bow 270°, hanger 90°. Other placements not checked.</text>
+</svg>

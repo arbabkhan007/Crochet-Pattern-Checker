@@ -1,0 +1,253 @@
+{
+  "method": "Midpoint lengths, hypothetical constant stitch widths, equal-angle/flat square proxy models. Bounding-box intersection in xy plane, not mesh interference or physical collision.",
+  "motifs_cm": [
+    {
+      "name": "Poinsettia",
+      "w": 8.89,
+      "theta": 0,
+      "color": "#ba4040"
+    },
+    {
+      "name": "Snowflake",
+      "w": 10.16,
+      "theta": 150,
+      "color": "#d5e5e6"
+    },
+    {
+      "name": "Bow",
+      "w": 8.89,
+      "theta": 270,
+      "color": "#b94a47"
+    }
+  ],
+  "scenarios": {
+    "mini": {
+      "L_cm": 22,
+      "N": 8,
+      "stitch_width_cm_assumed": 0.35,
+      "tube_r_cm_assumed": 0.44563384065730693,
+      "centreline_radius_cm": 3.5014087480216975,
+      "centreline_diameter_cm": 7.002817496043395,
+      "outer_diameter_cm_estimate": 7.894085177358009,
+      "ideal_bend_surface_strain_r_over_R": 0.12727272727272726,
+      "solid_beam_proxy_only": [
+        {
+          "label": "soft",
+          "E_N_per_cm2_assumed": 0.1,
+          "bending_moment_N_cm": 0.0008846260433645563,
+          "total_bending_energy_N_cm": 0.0027791346790082957
+        },
+        {
+          "label": "medium",
+          "E_N_per_cm2_assumed": 0.5,
+          "bending_moment_N_cm": 0.004423130216822781,
+          "total_bending_energy_N_cm": 0.013895673395041478
+        },
+        {
+          "label": "stiff",
+          "E_N_per_cm2_assumed": 2.0,
+          "bending_moment_N_cm": 0.017692520867291124,
+          "total_bending_energy_N_cm": 0.05558269358016591
+        }
+      ],
+      "box_collisions": [
+        {
+          "a": "Poinsettia",
+          "b": "Snowflake",
+          "box_overlap": true,
+          "overlap_width_cm": 2.991282327158446,
+          "overlap_height_cm": 7.774295625989152
+        },
+        {
+          "a": "Poinsettia",
+          "b": "Bow",
+          "box_overlap": true,
+          "overlap_width_cm": 5.388591251978302,
+          "overlap_height_cm": 5.388591251978303
+        },
+        {
+          "a": "Snowflake",
+          "b": "Bow",
+          "box_overlap": true,
+          "overlap_width_cm": 6.4926910751801445,
+          "overlap_height_cm": 4.272886877967454
+        }
+      ],
+      "hanger_zone_checks": [
+        {
+          "motif": "Poinsettia",
+          "box_overlaps_1cm_hanger_zone": true
+        },
+        {
+          "motif": "Snowflake",
+          "box_overlaps_1cm_hanger_zone": true
+        },
+        {
+          "motif": "Bow",
+          "box_overlaps_1cm_hanger_zone": false
+        }
+      ],
+      "proxy_box_radial_overhang_cm": {
+        "Poinsettia": 5.158089864538564,
+        "Snowflake": 6.658054220725559,
+        "Bow": 5.158089864538564
+      },
+      "source_target_range_cm": [
+        20,
+        24
+      ]
+    },
+    "standard": {
+      "L_cm": 91.5,
+      "N": 12,
+      "stitch_width_cm_assumed": 0.45,
+      "tube_r_cm_assumed": 0.8594366926962349,
+      "centreline_radius_cm": 14.562677292908424,
+      "centreline_diameter_cm": 29.125354585816847,
+      "outer_diameter_cm_estimate": 30.844227971209317,
+      "ideal_bend_surface_strain_r_over_R": 0.05901639344262295,
+      "solid_beam_proxy_only": [
+        {
+          "label": "soft",
+          "E_N_per_cm2_assumed": 0.1,
+          "bending_moment_N_cm": 0.002942417003063806,
+          "total_bending_energy_N_cm": 0.00924387564062295
+        },
+        {
+          "label": "medium",
+          "E_N_per_cm2_assumed": 0.5,
+          "bending_moment_N_cm": 0.014712085015319029,
+          "total_bending_energy_N_cm": 0.046219378203114746
+        },
+        {
+          "label": "stiff",
+          "E_N_per_cm2_assumed": 2.0,
+          "bending_moment_N_cm": 0.058848340061276115,
+          "total_bending_energy_N_cm": 0.18487751281245898
+        }
+      ],
+      "box_collisions": [
+        {
+          "a": "Poinsettia",
+          "b": "Snowflake",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 2.2436613535457894
+        },
+        {
+          "a": "Poinsettia",
+          "b": "Bow",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 0
+        },
+        {
+          "a": "Snowflake",
+          "b": "Bow",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 0
+        }
+      ],
+      "hanger_zone_checks": [
+        {
+          "motif": "Poinsettia",
+          "box_overlaps_1cm_hanger_zone": false
+        },
+        {
+          "motif": "Snowflake",
+          "box_overlaps_1cm_hanger_zone": false
+        },
+        {
+          "motif": "Bow",
+          "box_overlaps_1cm_hanger_zone": false
+        }
+      ],
+      "proxy_box_radial_overhang_cm": {
+        "Poinsettia": 4.098383474023427,
+        "Snowflake": 6.160219511270606,
+        "Bow": 4.098383474023427
+      },
+      "source_target_range_cm": [
+        86,
+        97
+      ]
+    },
+    "large": {
+      "L_cm": 125.5,
+      "N": 12,
+      "stitch_width_cm_assumed": 0.45,
+      "tube_r_cm_assumed": 0.8594366926962349,
+      "centreline_radius_cm": 19.973945358032864,
+      "centreline_diameter_cm": 39.94789071606573,
+      "outer_diameter_cm_estimate": 41.6667641014582,
+      "ideal_bend_surface_strain_r_over_R": 0.04302788844621514,
+      "solid_beam_proxy_only": [
+        {
+          "label": "soft",
+          "E_N_per_cm2_assumed": 0.1,
+          "bending_moment_N_cm": 0.002145268173548512,
+          "total_bending_energy_N_cm": 0.006739558733999999
+        },
+        {
+          "label": "medium",
+          "E_N_per_cm2_assumed": 0.5,
+          "bending_moment_N_cm": 0.01072634086774256,
+          "total_bending_energy_N_cm": 0.03369779366999999
+        },
+        {
+          "label": "stiff",
+          "E_N_per_cm2_assumed": 2.0,
+          "bending_moment_N_cm": 0.04290536347097024,
+          "total_bending_energy_N_cm": 0.13479117467999996
+        }
+      ],
+      "box_collisions": [
+        {
+          "a": "Poinsettia",
+          "b": "Snowflake",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 0
+        },
+        {
+          "a": "Poinsettia",
+          "b": "Bow",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 0
+        },
+        {
+          "a": "Snowflake",
+          "b": "Bow",
+          "box_overlap": false,
+          "overlap_width_cm": 0,
+          "overlap_height_cm": 0
+        }
+      ],
+      "hanger_zone_checks": [
+        {
+          "motif": "Poinsettia",
+          "box_overlaps_1cm_hanger_zone": false
+        },
+        {
+          "motif": "Snowflake",
+          "box_overlaps_1cm_hanger_zone": false
+        },
+        {
+          "motif": "Bow",
+          "box_overlaps_1cm_hanger_zone": false
+        }
+      ],
+      "proxy_box_radial_overhang_cm": {
+        "Poinsettia": 3.9868298218274028,
+        "Snowflake": 6.14412798222417,
+        "Bow": 3.9868298218274028
+      },
+      "source_target_range_cm": [
+        119,
+        132
+      ]
+    }
+  }
+}
