@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 
 from .assembly_map import assembly_map_svg, written_assembly
+from .calibration import SimulationInputs, assess_simulation_readiness
 from .geometry_map import geometry_map_svg, geometry_table_csv, written_geometry
 from .stitch_sim import simulate_stitches, stitch_map_svg, stitch_model_obj, stitch_table_csv
 from .surface import simulate_surface
@@ -22,7 +24,9 @@ def write_written_views(pattern, out_dir, stem: str) -> dict:
     assembly = written_assembly(pattern)
     geometry = written_geometry(pattern, stitch_sim)
     mesh = simulate_surface(pattern)
+    readiness = assess_simulation_readiness(pattern, SimulationInputs())
     files = {
+        "simulation_readiness.json": json.dumps(readiness.model_dump(mode="json"), indent=2) + "\n",
         "stitch_map.svg": stitch_map_svg(stitch_sim, stem),
         "stitch_sim.obj": stitch_model_obj(stitch_sim),
         "stitch_map.csv": stitch_table_csv(stitch_sim),
@@ -38,5 +42,6 @@ def write_written_views(pattern, out_dir, stem: str) -> dict:
         "assembly": assembly,
         "geometry": geometry,
         "mesh": mesh,
+        "readiness": readiness,
         "files": files,
     }
