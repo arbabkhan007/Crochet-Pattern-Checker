@@ -1,0 +1,164 @@
+{
+  "source_pdf_sha256": "9791fb28cd2c26c4b85c91c1f1f3873bd84a8848dc2c87e48fa6d4aa1ac835e5",
+  "source_md_sha256": "4f66d24c8e4252cf3e458bd90a51dead807733bda85d352eb463122a69b4dfaf",
+  "scope": "Source fragments checked against MD; PDF checked for headings and seam terms. Hand-transcribed state models, not a complete PDF parser or machine proof of all prose.",
+  "parity_pairs": [
+    {
+      "index": 1,
+      "us": "Ch 40 loosely enough to match the intended tube circumference. Without twisting, sl st to first ch to form a ring; mark that first foundation chain for the eventual seam. The joining sl st is not a working chain.",
+      "uk": "Ch 40 loosely enough to match the intended tube circumference. Without twisting, sl st to first ch to form a ring; mark that first foundation chain for the eventual seam. The joining sl st is not a working chain.",
+      "pass": true
+    },
+    {
+      "index": 2,
+      "us": "Sc in each of the 40 foundation chains, beginning in the marked first chain; mark the first sc of R1. Do not work into the joining sl st. Continue R2 in a spiral without a further join or turning chain.",
+      "uk": "Dc in each of the 40 foundation chains, beginning in the marked first chain; mark the first dc of R1. Do not work into the joining sl st. Continue R2 in a spiral without a further join or turning chain.",
+      "pass": true
+    },
+    {
+      "index": 3,
+      "us": "Sc in each st around until the tube reaches the target MEASURED length",
+      "uk": "Dc in each st around until the tube reaches the target MEASURED length",
+      "pass": true
+    },
+    {
+      "index": 4,
+      "us": "FO with a generous sewing tail (check length on your sample); keep openings round, align the 40 final-round sts with the 40 foundation ch, and whip-stitch 40 pairs around",
+      "uk": "FO with a generous sewing tail (check length on your sample); keep openings round, align the 40 final-round sts with the 40 foundation ch, and whip-stitch 40 pairs around",
+      "pass": true
+    },
+    {
+      "index": 5,
+      "us": "After joining the ring, wrap a load-rated woven cord or ribbon TWICE around the entire tube at the top; tie and secure it according to the cord/ribbon maker\u2019s instructions, with the knot at the back",
+      "uk": "After joining the ring, wrap a load-rated woven cord or ribbon TWICE around the entire tube at the top; tie and secure it according to the cord/ribbon maker\u2019s instructions, with the knot at the back",
+      "pass": true
+    },
+    {
+      "index": 6,
+      "us": "With yellow: 6 sc in MR, sl st to first sc, FO",
+      "uk": "With yellow: 6 dc in MR, sl st to first dc, FO",
+      "pass": true
+    },
+    {
+      "index": 7,
+      "us": "Join red in any centre sc; [ch 4, 3 tr, ch 4, sl st] all in that same sc. Five times: sl st into the next centre sc, then work [ch 4, 3 tr, ch 4, sl st] all in that same sc. FO and weave in ends",
+      "uk": "Join red in any centre dc; [ch 4, 3 dtr, ch 4, sl st] all in that same dc. Five times: sl st into the next centre dc, then work [ch 4, 3 dtr, ch 4, sl st] all in that same dc. FO and weave in ends",
+      "pass": true
+    },
+    {
+      "index": 8,
+      "us": "Make 3 separately in green: ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in last ch; FO with a 15 cm tail",
+      "uk": "Make 3 separately in green: ch 8, dc in 2nd ch from hook, htr in next ch, tr in next 3 ch, htr in next ch, dc in last ch; FO with a 15 cm tail",
+      "pass": true
+    },
+    {
+      "index": 9,
+      "us": "Attach one folded tie under at least 2 sturdy back sts as in technique 4, checking fit",
+      "uk": "Attach one folded tie under at least 2 sturdy back sts as in technique 4, checking fit",
+      "pass": true
+    },
+    {
+      "index": 10,
+      "us": "With white: MR, ch 3 (counts as first dc), 11 dc in ring, sl st to top of ch-3",
+      "uk": "With white: MR, ch 3 (counts as first tr), 11 tr in ring, sl st to top of ch-3",
+      "pass": true
+    },
+    {
+      "index": 11,
+      "us": "Starting from the R1 join at the top of the starting ch-3, [ch 5, skip the next dc, sl st in the following dc] x 6. The sixth sl st lands in the top of the starting ch-3, at the base of the first arch. Do not add another joining sl st.",
+      "uk": "Starting from the R1 join at the top of the starting ch-3, [ch 5, skip the next tr, sl st in the following tr] x 6. The sixth sl st lands in the top of the starting ch-3, at the base of the first arch. Do not add another joining sl st.",
+      "pass": true
+    },
+    {
+      "index": 12,
+      "us": "In each ch-5 space work (sl st, ch 3, 2 tr, ch 3, sl st in first ch of this ch-3 for a picot, 2 tr, ch 3, sl st). After the sixth space, sl st to the first sl st of the round and FO.",
+      "uk": "In each ch-5 space work (sl st, ch 3, 2 dtr, ch 3, sl st in first ch of this ch-3 for a picot, 2 dtr, ch 3, sl st). After the sixth space, sl st to the first sl st of the round and FO.",
+      "pass": true
+    },
+    {
+      "index": 13,
+      "us": "Attach one folded white/silver tie under at least 2 sturdy back sts as in technique 4, checking fit",
+      "uk": "Attach one folded white/silver tie under at least 2 sturdy back sts as in technique 4, checking fit",
+      "pass": true
+    },
+    {
+      "index": 14,
+      "us": "With red: ch 24, sl st to first ch (loop 1 - untwisted); ch 24 again, sl st to same base point (loop 2)",
+      "uk": "With red: ch 24, sl st to first ch (loop 1 - untwisted); ch 24 again, sl st to same base point (loop 2)",
+      "pass": true
+    },
+    {
+      "index": 15,
+      "us": "Ch 15, sc in 2nd ch from hook and across (14 sc), sl st to bow base; repeat for second tail",
+      "uk": "Ch 15, dc in 2nd ch from hook and across (14 dc), sl st to bow base; repeat for second tail",
+      "pass": true
+    },
+    {
+      "index": 16,
+      "us": "With a separate strand, ch 6, sc in 2nd ch from hook and across (5); rows 2-4: ch 1, turn, sc across (5). FO, leaving a tail long enough to sew the band closed and tack the loop and tail bases.",
+      "uk": "With a separate strand, ch 6, dc in 2nd ch from hook and across (5); rows 2-4: ch 1, turn, dc across (5). FO, leaving a tail long enough to sew the band closed and tack the loop and tail bases.",
+      "pass": true
+    },
+    {
+      "index": 17,
+      "us": "Attach one folded tie under at least 2 sturdy sts on the finished band back as in technique 4, checking fit",
+      "uk": "Attach one folded tie under at least 2 sturdy sts on the finished band back as in technique 4, checking fit",
+      "pass": true
+    },
+    {
+      "index": 18,
+      "us": "Ch 8, sl st to the first ch without twisting and mark that foundation chain. Sc in each of the 8 chains, beginning in the marked first ch; mark the first sc. Do not work into the joining sl st. Without joining, work 8 sc per spiral round until the tube measures 20\u201324 cm. FO with a sewing tail. Join all 8 pairs as in technique 2.",
+      "uk": "Ch 8, sl st to the first ch without twisting and mark that foundation chain. Dc in each of the 8 chains, beginning in the marked first ch; mark the first dc. Do not work into the joining sl st. Without joining, work 8 dc per spiral round until the tube measures 20\u201324 cm. FO with a sewing tail. Join all 8 pairs as in technique 2.",
+      "pass": true
+    }
+  ],
+  "parity_summary": {
+    "total": 18,
+    "exact_mapped": 18,
+    "mismatches": 0
+  },
+  "tube_transition": [
+    {
+      "tube": 8,
+      "one_round_input": 8,
+      "consumed": 8,
+      "output": 8,
+      "proof": "repeat for any complete round by induction"
+    },
+    {
+      "tube": 40,
+      "one_round_input": 40,
+      "consumed": 40,
+      "output": 40,
+      "proof": "repeat for any complete round by induction"
+    }
+  ],
+  "motif_counts": {
+    "centre": 6,
+    "petals": 6,
+    "leaf_stitches": 7,
+    "leaf_count": 3,
+    "snow_r1": 12,
+    "snow_r2_consumed": 12,
+    "snow_arches": 6,
+    "snow_tall_stitches": 24,
+    "bow_loops": 2,
+    "loop_chains_each": 24,
+    "bow_tails": 2,
+    "tail_stitches_each": 14,
+    "band_rows": [
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  "unproved": [
+    "PDF full-text parity with Markdown",
+    "starting ring strength, untwisted orientation, stuffing and seam strength",
+    "physical workability of the proposed snowflake closure",
+    "material fit and physical stitch appearance",
+    "knot retention and load",
+    "decorations fit and safety"
+  ]
+}
