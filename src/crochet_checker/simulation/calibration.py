@@ -3,10 +3,14 @@
 This module does not implement a yarn/fabric physics solver. It records whether
 measurements are assumptions or sample-derived, applies measured gauge to the
 existing geometric estimator, and keeps fit/safety/correctness claims disabled.
+Optional adaptive corrections use only reviewed feedback for the same pattern
+revision and measured material profile.
 """
 from __future__ import annotations
 
 from enum import Enum
+import hashlib
+import json
 import math
 from typing import Literal
 
@@ -14,6 +18,11 @@ from pydantic import BaseModel, Field, model_validator
 
 from ..model.pattern import Pattern
 from ..visualization.measurements import PatternMeasurements, StitchDimensions, measure_pattern
+from .adaptive import (
+    AdaptiveCalibrationProfile,
+    AdaptiveCalibrationStore,
+    AdaptiveMeasurementFeedback,
+)
 from .assembly_map import written_assembly
 from .stitch_sim import simulate_stitches
 
@@ -58,6 +67,7 @@ class SimulationInputs(BaseModel):
     mode: MeasurementMode = MeasurementMode.ASSUMED
     calibration: CalibrationSample | None = None
     pattern_id: str | None = None
+    pattern_version: str | None = None
     target_measurements_mm: dict[str, float] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -67,6 +77,10 @@ class SimulationInputs(BaseModel):
         if self.mode == MeasurementMode.MEASURED and self.pattern_id:
             if self.calibration and self.calibration.pattern_id != self.pattern_id:
                 raise ValueError("calibration pattern_id must match the requested pattern_id")
+        if self.pattern_id is not None and not self.pattern_id.strip():
+            raise ValueError("pattern_id must not be blank")
+        if self.pattern_version is not None and not self.pattern_version.strip():
+            raise ValueError("pattern_version must not be blank")
         for name, value in self.target_measurements_mm.items():
             if not name.strip() or not math.isfinite(value) or value <= 0:
                 raise ValueError("target measurements must have names and finite positive values")
@@ -86,6 +100,11 @@ class SimulationReadiness(BaseModel):
     product_safety_certified: Literal[False] = False
     collection_certified: Literal[False] = False
     independent_validation: Literal[False] = False
+    adaptive_learning_enabled: bool = False
+    adaptive_correction_applied: bool = False
+    adaptive_profile_id: str | None = None
+    adaptive_width_observations: int = 0
+    adaptive_height_observations: int = 0
     written_stitch_count: int = 0
     written_piece_joins: int = 0
     warnings: list[str] = Field(default_factory=list)
@@ -143,16 +162,94 @@ class SimulationEstimate(BaseModel):
 
     measurements: PatternMeasurements | None = None
     readiness: SimulationReadiness
+    adaptation: AdaptiveCalibrationProfile | None = None
 
 
-def estimate_pattern(pattern: Pattern, inputs: SimulationInputs | None = None) -> SimulationEstimate:
-    """Estimate geometry using assumptions or an explicit measured swatch.
+def pattern_revision_signature(pattern: Pattern) -> str:
+    """Hash the parsed source revision without storing its text in feedback."""
+    source = pattern.source_text.replace("\r\n", "\n").replace("\r", "\n")
+    if source.strip():
+        canonical = "\n".join(line.rstrip() for line in source.splitlines()).strip()
+    else:
+        payload = pattern.model_dump(mode="json")
+        metadata = payload.get("metadata", {})
+        metadata.pop("created_at", None)
+        metadata.pop("updated_at", None)
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-    This wraps the existing measurement engine. It does not simulate fabric
-    mechanics, deformation, stuffing, contact, or fit.
+
+def calibration_signature(sample: CalibrationSample) -> str:
+    """Hash the measured material/gauge setup without retaining its sample ID."""
+    dimensions = sample.stitch_dimensions()
+    profile = {
+        "yarn_fibre": " ".join(sample.yarn_fibre.casefold().split()),
+        "yarn_weight": " ".join(sample.yarn_weight.casefold().split()),
+        "hook_size_mm": round(sample.hook_size_mm, 6),
+        "stitch_width_mm": round(dimensions.width_mm, 6),
+        "stitch_height_mm": round(dimensions.height_mm, 6),
+        "swatch_stitches": sample.swatch_stitches,
+        "swatch_rows": sample.swatch_rows,
+        "measured_width_mm": round(sample.measured_width_mm, 6),
+        "measured_height_mm": round(sample.measured_height_mm, 6),
+        "sample_mass_g": round(sample.sample_mass_g, 6),
+        "conditioning": " ".join(sample.conditioning.casefold().split()),
+        "yarn_diameter_mm": sample.yarn_diameter_mm,
+        "yarn_linear_density_g_per_m": sample.yarn_linear_density_g_per_m,
+        "axial_stiffness_n_per_mm": sample.axial_stiffness_n_per_mm,
+        "bending_stiffness_n_mm": sample.bending_stiffness_n_mm,
+        "tension_n": sample.tension_n,
+    }
+    canonical = json.dumps(profile, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _apply_adaptive_correction(
+    measurements: PatternMeasurements,
+    profile: AdaptiveCalibrationProfile,
+) -> PatternMeasurements:
+    """Apply profile factors consistently to the existing geometry estimate."""
+    width_factor = profile.applied_width_factor
+    height_factor = profile.applied_height_factor
+    updated_rounds = []
+    for round_measurement in measurements.round_measurements:
+        updates: dict[str, float] = {}
+        if width_factor is not None:
+            updates["radius_mm"] = round_measurement.radius_mm * width_factor
+            updates["circumference_mm"] = round_measurement.circumference_mm * width_factor
+        if height_factor is not None:
+            updates["height_mm"] = round_measurement.height_mm * height_factor
+        updated_rounds.append(round_measurement.model_copy(update=updates))
+    updates = {"round_measurements": updated_rounds}
+    if width_factor is not None:
+        updates.update(
+            max_radius_mm=measurements.max_radius_mm * width_factor,
+            max_circumference_mm=measurements.max_circumference_mm * width_factor,
+            max_diameter_inches=measurements.max_diameter_inches * width_factor,
+        )
+    if height_factor is not None:
+        updates.update(
+            total_height_mm=measurements.total_height_mm * height_factor,
+            total_height_inches=measurements.total_height_inches * height_factor,
+        )
+    return measurements.model_copy(update=updates)
+
+
+def estimate_pattern(
+    pattern: Pattern,
+    inputs: SimulationInputs | None = None,
+    *,
+    adaptive_store: AdaptiveCalibrationStore | None = None,
+) -> SimulationEstimate:
+    """Estimate geometry from a swatch, optionally applying reviewed feedback.
+
+    Adaptive corrections are opt-in and only match the exact pattern ID,
+    pattern version, and measured material/gauge profile. Assumed mode never
+    uses learned numerical adjustments.
     """
     inputs = inputs or SimulationInputs()
     requested_id = inputs.pattern_id or pattern.metadata.pattern_id
+    requested_version = inputs.pattern_version or pattern.metadata.version
     measurements = None
     if inputs.mode == MeasurementMode.MEASURED:
         sample = inputs.calibration
@@ -160,7 +257,101 @@ def estimate_pattern(pattern: Pattern, inputs: SimulationInputs | None = None) -
         if requested_id and sample.pattern_id != requested_id:
             raise ValueError("calibration pattern_id must match the requested pattern_id")
         measurements = measure_pattern(pattern, sample.stitch_dimensions())
+    readiness = assess_simulation_readiness(pattern, inputs)
+    adaptation = None
+
+    if adaptive_store is not None:
+        readiness_updates: dict[str, object] = {"adaptive_learning_enabled": True}
+        if inputs.mode != MeasurementMode.MEASURED:
+            readiness_updates["warnings"] = readiness.warnings + [
+                "Adaptive size corrections are disabled in assumed mode; provide a measured swatch and stable pattern ID."
+            ]
+        elif not requested_id:
+            readiness_updates["warnings"] = readiness.warnings + [
+                "Adaptive size corrections require an explicit stable pattern_id; no profile was loaded."
+            ]
+        else:
+            assert inputs.calibration is not None and measurements is not None
+            signature = calibration_signature(inputs.calibration)
+            adaptation = adaptive_store.profile(
+                requested_id,
+                requested_version,
+                pattern_revision_signature(pattern),
+                signature,
+            )
+            if adaptation is None:
+                readiness_updates["warnings"] = readiness.warnings + [
+                    "No confirmed adaptive feedback exists for this exact pattern revision and material profile."
+                ]
+            else:
+                readiness_updates.update(
+                    adaptive_profile_id=adaptation.profile_id,
+                    adaptive_width_observations=adaptation.width_observation_count,
+                    adaptive_height_observations=adaptation.height_observation_count,
+                    warnings=readiness.warnings + adaptation.warnings,
+                )
+                if adaptation.is_active:
+                    measurements = _apply_adaptive_correction(measurements, adaptation)
+                    readiness_updates["adaptive_correction_applied"] = True
+        readiness = readiness.model_copy(update=readiness_updates)
+
     return SimulationEstimate(
         measurements=measurements,
-        readiness=assess_simulation_readiness(pattern, inputs),
+        readiness=readiness,
+        adaptation=adaptation,
+    )
+
+
+def record_measurement_feedback(
+    pattern: Pattern,
+    inputs: SimulationInputs,
+    store: AdaptiveCalibrationStore,
+    *,
+    specimen_id: str,
+    measurement_protocol: str,
+    confirmed_by_user: bool,
+    observed_max_width_mm: float | None = None,
+    observed_total_height_mm: float | None = None,
+) -> AdaptiveMeasurementFeedback:
+    """Record a completed item's measured dimensions for future bounded updates.
+
+    `observed_max_width_mm` is the finished sample's maximum width/diameter;
+    `observed_total_height_mm` is its relaxed total height. At least one is
+    required. The source prediction is recomputed without an existing adaptive
+    factor so repeated updates do not compound or drift.
+    """
+    if not confirmed_by_user:
+        raise ValueError("recording adaptive feedback requires explicit user confirmation")
+    if inputs.mode != MeasurementMode.MEASURED or inputs.calibration is None:
+        raise ValueError("adaptive feedback requires measured-swatch mode")
+    pattern_id = inputs.pattern_id or pattern.metadata.pattern_id
+    if not pattern_id:
+        raise ValueError("adaptive feedback requires a stable pattern_id")
+    pattern_version = inputs.pattern_version or pattern.metadata.version
+    baseline = estimate_pattern(pattern, inputs)
+    if baseline.measurements is None:
+        raise ValueError("a baseline dimensional estimate is unavailable for this pattern")
+
+    return store.record(
+        AdaptiveMeasurementFeedback(
+            specimen_id=specimen_id,
+            pattern_id=pattern_id,
+            pattern_version=pattern_version,
+            pattern_revision_signature=pattern_revision_signature(pattern),
+            calibration_signature=calibration_signature(inputs.calibration),
+            predicted_max_width_mm=(
+                baseline.measurements.max_radius_mm * 2
+                if observed_max_width_mm is not None
+                else None
+            ),
+            observed_max_width_mm=observed_max_width_mm,
+            predicted_total_height_mm=(
+                baseline.measurements.total_height_mm
+                if observed_total_height_mm is not None
+                else None
+            ),
+            observed_total_height_mm=observed_total_height_mm,
+            measurement_protocol=measurement_protocol,
+            confirmed_by_user=True,
+        )
     )
