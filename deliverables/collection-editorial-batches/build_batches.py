@@ -19,12 +19,14 @@ patch(10,'embroidered face, no safety eyes, no buttons, beads or removable parts
 patch(14,'Round N consumes N − 1 old stitches and produces N new stitches in each of 12 repeats.','For growth rounds R2 onward, each repeat of round N consumes N − 1 old stitches and produces N new stitches; R1 is worked into the foundation ring, not the preceding growth round.')
 patch(14,'**Not changed — verified correct:** all 32 growth rounds (consumption, production, repeat count and stated totals), the bobble cadence and all three size stops, the border closure at 28 / 46 / 64 scallops, the 5-dc bobble loop count, the increase-column marker route, the ch-2-not-counted join method, the US/UK term pairs, the hook conversion (5 mm = H/8, 5.5 mm = I/9), and the gauge→diameter arithmetic for all three sizes.','**Review note:** Selected growth-round arithmetic and US/UK wording have been checked in a limited model; border closure, loop topology, fit, flatness and full construction remain subject to independent review and sample testing. No blanket verification is claimed.')
 patch(17,"Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The source's 16–18 cm overall-height estimate is therefore not supported by gauge arithmetic and must not be advertised as measured size.","Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The 16–18 cm overall-height estimate is an unverified target; the sum of flat row depths neither proves nor disproves it. Do not advertise a measured size without measuring a complete sample.")
+from review_ns01_04 import apply
+parts=apply(parts)
 parts[14]=(root/'deliverables/ns15-from-scratch/NS15_Fresh_Draft.md').read_text()
 priority=[
 'Muzzle/neck clearance and all leg placements need a made sample.',
 'Confirm every mini, facial finish and hat fit; the Pip gauge clarification uses a separate swatch.',
 'Check gill symmetry, tail and attachment geometry; one scanned row was unsupported.',
-'Check leg joins and actual balance; round heights are not measured elevations.',
+'Revised sewn-on equal legs, balance and all face placement changes require a complete sample.',
 'Check eye and beak placement, stuffing and finished size.',
 'Hand-check the oval foundation and transitions, base shape and balance.',
 'Test the proposed Spud eye spacing and all three designs; the original intended spacing is unknown.',

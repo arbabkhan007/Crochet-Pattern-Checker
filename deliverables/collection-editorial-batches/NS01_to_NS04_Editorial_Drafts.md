@@ -9,15 +9,13 @@
 > **Editorial working draft — not test-crocheted or certified.** Muzzle/neck clearance and all leg placements need a made sample.
 
 
-**Editorial correction; not physically test-crocheted.** All measurements, quantities and time estimates require sample testing before publication.
-
 ## Hamish the Highland Cow
 
 > **US terms  ·  Intermediate  ·  6 - 8 hours**  —  Design Code NS 01
 
 A shaggy, sturdy Highland cow with a flattened brow, a wide cream muzzle and a weather-beaten fringe. Worked in pieces so every proportion can be pinned and checked before sewing.
 
-**FINISHED SIZE**  Approximately 15 cm (6 in) sitting in worsted weight, with an estimated 70 mm wide body and 70 x 67 mm head. Measure the finished sample.  A low, sprawling Highland sit.
+**FINISHED SIZE**  Untested target: approximately 15 cm (6 in) sitting in worsted weight, with an estimated 70 mm wide body and 70 x 67 mm head. The stated gauge does not establish assembled height; measure a completed sample and check the other yarn-size options separately.  A low, sprawling Highland sit.
 
 ---
 
@@ -47,7 +45,7 @@ No finished Hamish has been shown by Novality Store to comply with ASTM F963, EN
 
 Gauge in Yarn A: 11 sc x 12 rounds = 5 cm / 2 in. Not critical, but loose tension lets stuffing show - drop half a millimetre if your fabric is gappy.
 
-Finished size: about 15 cm / 6 in sitting.
+Untested size target: about 15 cm / 6 in sitting; measure the assembled sample.
 
 ## Abbreviations (US terms)
 
@@ -106,7 +104,7 @@ Worked from the crown down toward the neck. One straight round only - that is wh
 | R15 | [sc, dec] x 6 | (12) | last pinch of stuffing |
 | R16 | dec x 6 | (6) | close the hole |
 
-Eyes & head size: the 12 mm eyes go in between Rnds 9 and 10, approximately 7 stitch widths apart centre to centre and a touch low on the face (about 32 mm at the stated gauge). Pin the muzzle in place to check the expression before locking the washers. LOCK THE WASHERS at about Rnd 12, while you can still reach the inside: press each washer on until it clicks. The head stays open until Rnd 16 closes it - after that the washers are unreachable. Finished head about 70 mm wide x 67 mm tall.
+Eyes & head size: the 12 mm eyes go in between Rnds 9 and 10, approximately 7 stitch widths apart centre to centre and a touch low on the face (about 32 mm at the stated gauge). Pin the muzzle in place to check the expression before locking the washers. LOCK THE WASHERS at about Rnd 12, while you can still reach the inside: install each washer following its manufacturer’s instructions. The head stays open until Rnd 16 closes it - after that the washers are unreachable. Finished head about 70 mm wide x 67 mm tall.
 
 ### 2. Muzzle & nostrils - Yarn B
 
@@ -121,7 +119,7 @@ Eyes & head size: the 12 mm eyes go in between Rnds 9 and 10, approximately 7 st
 | R7 | sc in each st around | (24) | - |
 | R8 | [2 sc, dec] x 6 | (18) | rim = 26 mm across |
 
-Finish: FO with a 40 cm tail and stuff lightly. The muzzle FACE is about 35 mm across (the wide cream patch you see); the RIM it sews by is about 26 mm, spanning roughly six rounds of head. Pin the top edge just under the eyes at Rnd 10 and let the lower edge fall at Rnds 15-16 near the chin. Centre it, let the face sit a little wider than the eye spacing, and sew about three quarters of the rim with small whip stitches. Add a whisper more stuffing, then embroider the nostrils and mouth.
+Finish: FO with a 40 cm tail and stuff lightly. The muzzle FACE is about 35 mm across (the wide cream patch you see); the RIM it sews by is about 26 mm, spanning roughly six rounds of head. Provisionally pin the upper rim below the eye posts and the lower rim above the Rnd-14 neck seam; keep Rnds 15–16 clear for the closing nub. Pin the body neck in place as well. Check eye clearance, seam access and appearance before sewing. If the existing muzzle does not fit, resize it and re-test rather than forcing it into the gap. Sew about three quarters of the rim only after the fit is established. Add a whisper more stuffing, then embroider the nostrils and mouth.
 
 Knot the nostril and mouth ends inside the muzzle through the remaining opening before finishing the seam.
 
@@ -188,7 +186,7 @@ Choose one pose before making the legs:
 | R3 | [sc, inc] x 6 | (18) | - |
 | R4 | sc in each st around | (18) | - |
 | R5 | sc in each st around | (18) | - |
-| R6 | BLO sc around | (18) | change to Yarn A - ridge |
+| R6 | With Yarn C, BLO sc around; change to Yarn A after the round | (18) | hoof ridge |
 | R7 | sc in each st around | (18) | - |
 | R8 | [sc, dec] x 6 | (12) | stuff hoof firmly |
 | R9 | sc in each st around | (12) | - |
@@ -384,7 +382,7 @@ Tag your makes with **#NovalityStore** and **#HamishTheHighlandCow** - We love s
 
 Three pocket-sized spookies - Boo the ruffled ghost, Pip the sculpted pumpkin and Bramble the picot-winged bat. Small, fast and forgiving, at about 5 cm / 2 in each.
 
-**FINISHED SIZE**  Boo the Ghost: about 48 mm tall, open bell with ruffled hem.  Pip the Pumpkin: about 50 mm tall with stem, needle-sculpted ribs.  Bramble the Bat: about 51 mm tall, wingspan about 11.5 cm, picot wings.  DK cotton on a 2.5 mm hook. Boo and Bramble use 6 mm safety eyes; Pip's face is embroidered.
+**FINISHED SIZE**  Boo the Ghost: about 48 mm tall, open bell with ruffled hem.  Pip the Pumpkin: about 50 mm tall with stem, needle-sculpted ribs.  Bramble the Bat: about 51 mm tall, wingspan not yet measured, picot wings.  DK cotton on a 2.5 mm hook. Boo and Bramble use 6 mm safety eyes; Pip's face is embroidered.
 
 ---
 
@@ -396,7 +394,7 @@ No finished mini has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Materials
 
-- Yarn: DK / light worsted (#3) cotton - cream ~8 g (Boo), pastel orange ~10 g (Pip), lavender ~9 g (Bramble), sage green ~4 g (stem, tendril, leaf), pale pink ~2 g (ear linings). One small ball of each is plenty.
+- Yarn: DK / light worsted (#3) cotton - cream ~8 g (Boo), pastel orange ~10 g (Pip), lavender ~9 g (Bramble), sage green ~4 g (stem, tendril, leaf), pale pink ~2 g (ear linings); optional hat: a small amount of black or charcoal DK yarn. Quantities are untested starting estimates; weigh complete samples.
 
 - Hook: 2.5 mm - tight enough that stuffing cannot show.
 
@@ -428,13 +426,13 @@ FO - fasten off  ·  st(s) - stitch(es)  ·  Rnd(s) - round(s)
 
 (n) - stitch count at round end
 
-Work the bodies in a continuous spiral - no joins, no chain 1 between rounds; mark the first stitch of every round. Bramble's wings and Pip's leaf are the exceptions: worked flat in turned rows.
+Work the bodies in a continuous spiral - no joins, no chain 1 between rounds; mark the first stitch of every round. Bramble’s wings are worked flat in turned rows. Pip’s leaf starts around both sides of a chain and then uses turned rows.
 
 ## Techniques used, in the order you will meet them
 
 1. **The picot** - Chain 3, then slip stitch into the 3rd chain from the hook - one small pointed bump. Picots edge Bramble's wings and make them read as bat wings rather than leaves. Keep tension even: a slack picot loops, while an over-tight one curls under.
 
-2. **One loop only (FLO / BLO)** - Boo's ruffled hem is worked into the FRONT loops of Rnd 12, leaving the back loops free as a clean ring to sew the optional base onto. Insert the hook under only that loop; the unused loop stays as a ridge - that ridge is the join line and is meant to be there.
+2. **One loop only (FLO / BLO)** - Boo's Rnd-13 ruffled hem is worked into the FRONT loops of the Rnd-12 stitches, leaving the back loops free as a clean ring to sew the optional base onto. Insert the hook under only that loop; the unused loop stays as a ridge - that ridge is the join line and is meant to be there.
 
 3. **The ruffle shell** - Boo's hem repeats: 2 sl st, then (sc, hdc, dc, hdc, sc) all into the NEXT single stitch, then 1 sl st. Five stitches into one stitch makes the fabric flare; each repeat takes 4 stitches and returns 8, so the edge doubles in length. Six repeats use all 24 stitches of Rnd 12 = 48 stitches, six ruffles.
 
@@ -504,7 +502,7 @@ Base (optional): hold the flat disc under the opening with wrong sides together 
 | R5 | sc in each st around | (10) | - |
 | R6 | FLO: inc in each st around | (20) | brim |
 
-Sl st, FO. The brim stops at 20 stitches (outer edge about 24 mm) so the hat sits on Boo's ~27 mm head instead of swamping him. Sew it on tilted.
+Sl st, FO. The brim has 20 stitches. At the nominal 3.5 mm stitch width its edge circumference would be roughly 70 mm, or about 22 mm diameter only under a circular approximation; the real brim and cone are unmeasured. Pin the hat on Boo and test its appearance and fit before sewing; adjust and retest if needed.
 
 ### 2. Pip the Pumpkin - pastel orange
 
@@ -532,7 +530,7 @@ Embroidered face order: place the two triangle eyes and the zigzag mouth immedia
 
 Sculpting six ribs (overstuff first): use the six increase columns of Rnd 6, spaced 6 stitches apart, as guides. Thread the long closing tail and push the needle through the core from the top centre to the bottom centre. Bring the yarn UP THE OUTSIDE of the body along the first guide to the top centre, insert there and pass through the core to the bottom again; pull gently until that outside strand forms a channel. Rotate to the next guide and repeat until six evenly spaced outside strands run from bottom to top. Keep the two strands bordering the marked face panel beside, not across, the embroidery. Pull every rib to the SAME tension; knot securely at the bottom and bury the tail through the stuffed body.
 
-Face - complete this immediately after Rnd 8, before stuffing and closing: mark one 6-stitch front panel between adjacent Rnd-6 increase columns. With black floss, embroider two small triangle eyes about 4 stitches apart and a short zigzag mouth below; knot and bury the floss ends inside. During sculpting, run the two bordering rib strands along the panel edges, never across the face.
+Face - complete this immediately after Rnd 8, before stuffing and closing: mark one 6-stitch front panel between adjacent Rnd-6 increase columns. With black floss, plan two small triangle eyes and a short zigzag mouth inside that panel. Pin or temporarily mark their full widths first; move or reduce them if they crowd the rib paths. Embroider only after checking fit, then knot and bury the floss ends inside. During sculpting, run the two bordering rib strands along the panel edges, never across the face.
 
 #### Stem cone - sage (make 1)
 
@@ -546,7 +544,7 @@ Face - complete this immediately after Rnd 8, before stuffing and closing: mark 
 
 FO with a tail, stuff very lightly, sew to the top centre over the round-13 opening.
 
-#### Leaf - sage (make 1, worked flat)
+#### Leaf - sage (make 1, around a foundation chain then turned rows)
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -555,7 +553,7 @@ FO with a tail, stuff very lightly, sew to the top centre over the round-13 open
 | R2 | ch 1, turn; 4 sc, inc in each of next 3, 4 sc (last 3 sts of R1 stay unworked - they form the pointed base) | (14) | - |
 | R3 | ch 1, turn; sl st in each st across | (14) | - |
 
-FO with a tail. The final sl-st row gives a firm rolled edge - sew to the stem base, angled out to one side.
+FO with a tail. R2 increases are offset from the R1 chain-end corner in this version; their placement and resulting shape are untested. The final sl-st row gives a firm rolled edge - pin the leaf to the stem base and assess the sample before sewing.
 
 #### Tendril - sage
 
@@ -592,7 +590,7 @@ Worked top-down in lavender. Insert the eyes after Rnd 8 while the 24-stitch fac
 | R15 | [sc, dec] x 6 | (12) | - |
 | R16 | dec x 6 | (6) | weave & close |
 
-Eyes and face: immediately after Rnd 8, place the eye posts between Rnds 7 and 8, just 4 stitches apart and centred - close on purpose, since the head is only 24 stitches around and wide eyes wrap to the sides. Lock both washers, then embroider two small white V-stitch fangs and optional short pink blush stitches. Knot and bury every floss end inside before continuing to Rnd 9.
+Eyes and face: immediately after Rnd 8, place the eye posts between Rnds 7 and 8, just 4 stitches apart and centred - close on purpose, since the head is only 24 stitches around and wide eyes wrap to the sides. Before locking, mark the two small white V-stitch fangs and optional blush to check clearance from the posts and washers; reposition on the sample if crowded. Install the washers per their manufacturer, then embroider the face. Knot and bury every floss end inside before continuing to Rnd 9.
 
 #### Ears - lavender outer x 2, pink inner x 2
 
@@ -616,7 +614,7 @@ Flatten and do not stuff. Sew a pink inner onto each lavender outer, then sew th
 
 The anchor maths: the slip-stitch groups use 2 + 3 + 2 + 2 = 9 stitches of Row 2; the three fans each use one more anchor, so all 12 stitches of Row 2 are consumed. The fans are deliberately different sizes: the FIRST fan in the written sequence has 6 counted stitches (sc, hdc, dc, dc, hdc, sc) plus a picot and forms the pointed outer wing tip; the other two have 4 counted stitches (sc, hdc, hdc, sc) plus a picot. Row 3 therefore makes 9 slip stitches + 6 + 4 + 4 fan stitches = 23 counted stitches, plus three uncounted ch-3 picots.
 
-Assembly: pin the wings to the back and sides between Rnd 9 and Rnd 11, angled out and slightly up, then sew along the straight inner edge (leave the scalloped edge free). Each wing is about 42 mm long; with a 33 mm body that gives a wingspan of roughly 11.5 cm.
+Assembly — provisional short-end attachment: identify the end next to the LAST two Row-3 slip stitches, opposite the first and largest fan. Pin that short end against the back/side of the body around Rnds 9–11, with the long wing extending outward and the scallops free. Mirror the second wing; check both sides and the actual projection before sewing the complete short root securely. Do not sew the long foundation edge down the body. The wing dimensions and wingspan are not measured; record the finished sample rather than assuming the strip length is the projection.
 
 Bramble's three-lobed picot wings, pink-lined ears and little fangs.
 
@@ -630,7 +628,7 @@ Pip: 1 sculpted body, 1 stem cone, 1 tendril, 1 leaf.
 
 Bramble: 1 body, 2 lavender outer ears, 2 pink inner ears, 2 picot wings.
 
-Display - Halloween garland (intended as decor; hang the long cord and felt balls out of children’s reach): cut 1.8 m / 6 ft of jute twine, or chain a cord and measure it relaxed until it is at least 1.8 m / 6 ft long, plus extra length for securing the ends. Make 3 of each mini and arrange all 9 before fastening. Thread one 20 mm felt ball in each of the 8 gaps between adjacent minis, then tie or slip-stitch each mini securely 10-13 cm / 4-5 in apart. The nine minis use about 25 g cream, 30 g orange, 27 g lavender, 12 g sage and 6 g pale pink; allow additional sage yarn if crocheting the cord and verify the amount on a sample.
+Display - Halloween garland (intended as decor; hang the long cord and felt balls out of children’s reach): cut 1.8 m / 6 ft of jute twine, or chain a cord and measure it relaxed until it is at least 1.8 m / 6 ft long, plus extra length for securing the ends. Make 3 of each mini and arrange all 9 before fastening. Thread one 20 mm felt ball in each of the 8 gaps between adjacent minis, then tie or slip-stitch each mini securely 10-13 cm / 4-5 in apart. The nine minis have untested estimates of about 25 g cream, 30 g orange, 27 g lavender, 12 g sage and 6 g pale pink; add unmeasured black or charcoal yarn for any optional hats, and extra sage if crocheting the cord. Weigh complete samples.
 
 ## Troubleshooting
 
@@ -646,7 +644,7 @@ Display - Halloween garland (intended as decor; hang the long cord and felt ball
 
 - **Ghost leans / will not stand.** The two Rnd 8 increases must sit opposite each other ([11 sc, inc] x 2). Boo takes no stuffing; if he falls, sew on the optional flat base.
 
-- **Hat swamps the ghost.** Stop the brim at Rnd 6, 20 stitches - a wider brim flares past Boo's 27 mm head.
+- **Hat does not fit Boo.** Pin and measure the actual 20-stitch brim and head, then adjust the brim and test again; the prior dimensions are unmeasured.
 
 - **Cannot fit the eye washers.** You closed the piece first. Boo's eyes go in through his open bottom; Bramble's go in after Rnd 8 before the body narrows.
 
@@ -733,7 +731,7 @@ No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Gauge & size
 
-Gauge: 36 sc around measures about 52 mm across when stuffed (4.5 mm per stitch, 4.3 mm per round). Wider than 55 mm across? Drop to a 3.0 mm hook. Under 48 mm across? Go up to a 4.0 mm hook.
+The prior 52 mm diameter at 36 sc and 4.5 mm stitch width is an untested starting estimate, not a guaranteed gauge for this hook or yarn. Crochet and lightly stuff a separate 36-stitch tube sample, measure its circumference and diameter and record the yarn, hook and tension. Adjust hook size only after comparing the actual sample and fabric density; different makers and yarns can obtain the same gauge with different hooks.
 
 ## Abbreviations (US terms)
 
@@ -810,7 +808,7 @@ Worked in a single spiral from the top of the head straight through to the tail 
 
 Finish: fold the last 6 stitches flat so 3 pairs line up (3 front + 3 back), then work 1 sc through each pair - 3 sc in total - to close the tip cleanly. FO and weave the end away from the marked dorsal line so it cannot be mistaken for a fin anchor.
 
-The tail runs R27-R36 - ten rounds, about 43 mm - giving exactly ten marked dorsal surface anchors. Five loose double-crochet scallops form the shell-edged paddle along that marked line.
+The tail runs R27–R36, giving ten marked dorsal surface anchors. Its finished length is unmeasured. Five loose double-crochet scallops form the shell-edged paddle along that marked line.
 
 ### 2. Arms & feet - main pink
 
@@ -841,7 +839,7 @@ Arms: FO with a long tail, do not stuff. Flatten the open end and sew it closed 
 
 Feet: stuff lightly before closing. FO with a long tail, thread it through the front loops of the six remaining stitches and cinch closed; keep the feet plump, not flat.
 
-Sew each foot on with its closed nub facing the body (see Finishing & assembly for placement).
+The MR end is the rounded toe; sew the cinched R5 closing end against the body (see Finishing & assembly), leaving the toe projecting.
 
 ### 3. Gills - fuzzy dark pink (make 6, 3 per side)
 
@@ -881,21 +879,21 @@ Smile: immediately after Rnd 9, use black floss to embroider a wide shallow U ac
 
 Blush (optional): also immediately after Rnd 9, embroider two or three short pink stitches directly under each eye, just outside the eye line; knot and bury the floss ends inside. Do not use loose chalk or pastel on an item that may be handled or washed.
 
-Gills: sew 3 lobes to each side of the head, behind the eyes, anchored at about R6 (upper), R7-R8 (middle) and R9 (lower). Angle the top lobe upward, the middle one straight out and the bottom one downward so they fan, then tease the fibres apart with a slicker brush or your fingers.
+Gills: sew 3 lobes to each side of the head, behind the eyes, anchored at about R6 (upper), R7-R8 (middle) and R9 (lower). Before sewing, pin all three on each side and check the open edges for crowding or overlap across R6–R9; overlap may be acceptable if deliberate, but position must be tested. Angle the top lobe upward, the middle one out and the bottom one downward; adjust on the sample, then tease the fibres apart.
 
 Arms: sew one arm to each side at R17-R18, about 6 stitches out from the centre front, angled slightly forward.
 
 Feet: sew one foot to each side of the centre front at R24-R25, about 4 stitches out from centre, so Axel sits flat and upright.
 
-Before you sew - lay every component out and check: 1 body, 2 arms, 2 feet, 6 gills, 1 fin. Check each against the pattern before attaching anything.
+Before you sew - lay every component out and check: 1 body, 2 arms, 2 feet and 6 gills. The fin is surface-worked on the body tail, not a separate piece; check its marked path before working it.
 
 ## Troubleshooting
 
 - **Head firm, body soft.** Stuff the head hard at R11 so it holds a sphere and the eyes stay level. Keep the body light so Axel stays squishy and sits down.
 
-- **Neck collapsing.** The 18-stitch neck is deliberately narrow. First pack a little more stuffing into the neck through the body opening before closing R25. For a permanently sturdier neck, work R13 as [7 sc, inc] x 2, 2 sc (20), then change R14 to [4 sc, inc] x 4 (24) so it consumes all 20 stitches; R15 onward is unchanged.
+- **Neck collapsing.** The 18-stitch neck is deliberately narrow. First pack a little more stuffing into the neck through the body opening before working past R25. For a permanently sturdier neck, work R13 as [7 sc, inc] x 2, 2 sc (20), then change R14 to [4 sc, inc] x 4 (24) so it consumes all 20 stitches; R15 onward is unchanged.
 
-- **Want a wider gill span?** As written the gills give about 10 cm tip to tip. Work each gill two rounds longer - add 2 plain rounds at 12 stitches before R5 - for a span of about 12 cm.
+- **Want a wider gill span?** The gill span is unmeasured. To explore longer gills, add 2 plain rounds at 12 stitches before R5, then make and measure a complete sample; no finished span is guaranteed.
 
 - **Stuffing shows through.** Go down to a 3.0 mm hook. Loose gauge on a 3.5 mm hook is the usual cause.
 
@@ -945,16 +943,16 @@ Tag your makes with **#NovalityStore** and **#AxelTheAxolotl** - We love seeing 
 
 # Part 04 of 17 — NS-04 · Coco the Capybara
 
-> **Editorial working draft — not test-crocheted or certified.** Check leg joins and actual balance; round heights are not measured elevations.
+> **Editorial working draft — not test-crocheted or certified.** Revised sewn-on equal legs, balance and all face placement changes require a complete sample.
 
 
 ## Coco the Capybara
 
 > **No plastic eyes  ·  Intermediate  ·  2.5 - 3 hours**  —  Design Code NS 04
 
-A low, round, bottom-heavy capybara with a blunt sewn-on muzzle, plump stuffed legs and a calm embroidered sleeping face. No safety eyes and no small plastic parts.
+A bottom-heavy capybara with a blunt sewn-on muzzle, plump stuffed legs and a calm embroidered sleeping face. No safety eyes and no small plastic parts.
 
-**FINISHED SIZE**  About 10.3 cm (4 in) tall standing on all four legs.  About 5 cm (2 in) wide at the widest part of the body.  Squat and bottom-heavy, standing on her feet rather than her belly.
+**FINISHED SIZE**  The 10.3 cm height and 5 cm width are unverified targets, not measurements. Measure a completed standing sample; do not assume a squat shape or stable footing.
 
 ---
 
@@ -966,11 +964,11 @@ No finished Coco has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Materials
 
-- Main yarn: worsted weight (#4), warm brown, about 30 g. A smooth matte yarn shows the stitch texture best.
+- Main yarn: worsted weight (#4), warm brown; 30 g is an unverified planning allowance, not measured use. Weigh a complete sample before relying on a quantity. A smooth matte yarn shows stitch texture.
 
 - Face yarn: worsted weight (#4), dark brown, about 5 g, for the closed eyes, nose and mouth. Use the same weight as the main yarn.
 
-- Hook: 3.0 mm. The gauge is written for this hook.
+- Hook: 3.0 mm as an untested starting point. Gauge depends on yarn, tension and stuffing; compare your own sample.
 
 - Eyes: none. The sleeping face is embroidered - no safety eyes.
 
@@ -978,9 +976,9 @@ No finished Coco has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Gauge & size
 
-Gauge: 36 sc around measures about 52 mm in diameter when stuffed (4.5 mm per stitch, 4.3 mm per round). Check it on the body after Rnd 6 - a stuffed tube, not a flat swatch. If your 36 sts measure wider than 52 mm, crochet more tightly or go down a hook size; a loose gauge will show stuffing.
+The 52 mm stuffed diameter and 4.5 mm stitch width at 36 sc are untested starting estimates. Rnd 6 is a flat increase disc, not a stuffed tube. Work a separate sample through Rnd 8, lightly stuff temporarily, and record circumference, diameter, yarn, hook and tension. Adjust hook or tension based on your sample and fabric density; test fit and appearance.
 
-Finished size: about 10.3 cm (4 in) tall, 5 cm (2 in) wide.
+Finished height and width are not measured. Measure the assembled standing sample.
 
 ## Abbreviations (US terms)
 
@@ -1002,7 +1000,7 @@ Work in a continuous spiral - there is no join and no turning chain between roun
 
 2. **Working in a spiral** - Keep a stitch marker in the first stitch of every round and move it up. There is no seam and no join to count from.
 
-3. **Joining the legs** - A nine-stitch opening cannot be paired evenly into three two-layer crochet stitches. Before joining, use the leg tail to fold and whip-stitch the entire nine-stitch opening shut, catching every edge stitch, and secure the closure. Compress the closed edge into a short strip and mark three well-spaced anchor points. At each join, work three sc through the body and those three closed-edge anchor points. Afterwards reinforce the full closed edge to the body using the remaining tail. Practice and test the attachment on a sample; the three body stitches count once each in the body round.
+3. **Sewing the legs** - Close each leg opening with its tail, catching all nine stitches. After the body is finished, pin two equal legs on the front half of the base and two on the back half, symmetrically to either side of the face axis. Set the piece on a flat surface and adjust until all four feet touch without rocking. Sew around each complete closed edge and reinforce. These placements are provisional and need sample testing.
 
 ## Notes
 
@@ -1012,7 +1010,7 @@ How the height adds up: The 10.3 cm height is an unverified estimate. Shaped rou
 
 ### 1. Legs - make 4
 
-Stuff the lower half of each leg lightly, leaving the top loose. Back legs stop after Rnd 8; front legs work Rnd 9 too - they join one round higher and need to be one round longer so all four feet reach the table level.
+Stuff the lower half of each leg lightly, leaving the top loose. Make four equal legs, each ending after Rnd 8; final footing depends on placement, stuffing and shaping, and must be tested.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -1023,10 +1021,9 @@ Stuff the lower half of each leg lightly, leaving the top loose. Back legs stop 
 | R5 | sc in each st around | (9) | all four |
 | R6 | sc in each st around | (9) | all four |
 | R7 | sc in each st around | (9) | all four |
-| R8 | sc in each st around | (9) | BACK legs finish here |
-| R9 | sc in each st around | (9) | FRONT legs only |
+| R8 | sc in each st around | (9) | all four legs finish here |
 
-Finish: FO with a long tail; use it later to tack any tiny side gap left after the crocheted join. Before joining, close all nine edge stitches with the leg tail and mark three attachment points along the resulting short edge (see technique 3).
+Finish: FO with a long sewing tail. Close the opening by catching all nine edge stitches; keep the tail for sewing the whole closed edge to the finished body (see technique 3).
 
 ### 2. Ears (make 2) & muzzle (make 1)
 
@@ -1055,76 +1052,66 @@ Muzzle: FO with a long tail and stuff lightly, just enough to hold a dome; it sh
 
 ### 3. Body & head - one piece
 
-Both are 36 stitches around with only a shallow waist between them - that is what makes Coco read as one round blob rather than a snowman. The legs are joined low at Rnd 4-5 (see below).
+The body and head both reach 36 stitches around with a shallow waist between them. The four equal legs are sewn to the finished body; no leg is crocheted into Rnd 4 or Rnd 5.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
 | R1 | 6 sc in MR | (6) | - |
 | R2 | inc in each st around | (12) | - |
 | R3 | [sc, inc] x 6 | (18) | - |
-| R4 | join BL1: 3 sc, [sc, inc] x 3, join BL2: 3 sc, [sc, inc] x 3 | (24) | join the BACK legs |
-| R5 | [sc, inc] x 3, join FL1: 3 sc, [sc, inc] x 3, 3 sc, join FL2: 3 sc, 3 sc | (30) | join the FRONT legs |
-| R6 | [4 sc, inc] x 6 | (36) | full width - check gauge |
+| R4 | [2 sc, inc] x 6 | (24) | base increase |
+| R5 | [3 sc, inc] x 6 | (30) | base increase |
+| R6 | [4 sc, inc] x 6 | (36) | flat disc edge; check gauge on a separate R8 sample |
 | R7 | sc in each st around | (36) | - |
 | R8 | sc in each st around | (36) | - |
 | R9 | sc in each st around | (36) | stuff the body FIRMLY |
 | R10 | [7 sc, invdec] x 4 | (32) | shallow waist |
 | R11 | [7 sc, inc] x 4 | (36) | head begins |
-| R12 | sc in each st around | (36) | muzzle over R12 - R14 |
+| R12 | sc in each st around | (36) | provisional muzzle area, check eye clearance |
 | R13 | sc in each st around | (36) | - |
 | R14 | sc in each st around | (36) | eyes at R14 - R15 |
-| R15 | sc in each st around | (36) | embroider eyes now; ears attach here later |
+| R15 | sc in each st around | (36) | check planned muzzle and eye spacing, then embroider |
 | R16 | [4 sc, invdec] x 6 | (30) | - |
 | R17 | [3 sc, invdec] x 6 | (24) | stuff the head firmly |
 | R18 | [2 sc, invdec] x 6 | (18) | - |
 | R19 | [sc, invdec] x 6 | (12) | top up stuffing |
 | R20 | invdec x 6 | (6) | - |
 
-Immediately after Rnd 15, embroider both closed eyes as described under Finishing, knotting and burying the floss ends inside while the 36-stitch opening is clear. Then work Rnds 16-20, stuffing the head as directed. Cinch the remaining 6 stitches closed and weave the tail inside the body. Do not decrease the Rnd 10 waist further - a narrow neck cannot hold the head upright on this shape.
+Immediately after Rnd 15, pin the completed muzzle provisionally below the intended eye arcs and check that its upper edge does not overlap them. Mark the arcs, adjusting the proposed placement on the sample if needed. Then embroider both closed eyes, knotting and burying the floss ends inside while the 36-stitch opening is clear. Then work Rnds 16-20, stuffing the head as directed. Cinch the remaining 6 stitches closed and weave the tail inside the body. Do not decrease the Rnd 10 waist further - a narrow neck cannot hold the head upright on this shape.
 
-How the leg joins work: work Rnd 4 and Rnd 5 following the full written rounds below. Wherever a round says “join”, hold the preclosed leg edge against the body and work the next 3 sc through the three marked leg-edge anchor points AND the body together (technique 3). Those 3 sc still count as 3 stitches of the round, so the stitch totals do not change - Rnd 4 ends at 24, Rnd 5 at 30. The joined stitches are always plain single crochet - never work an increase through a leg.
-
-Rnd 4 - the BACK legs (24 stitches): work the first 3 sc through a leg and the body together, then [sc, inc] x 3; work the next 3 sc through the second leg and the body together, then [sc, inc] x 3 to the end of the round.
-
-Rnd 5 - the FRONT legs (30 stitches): work [sc, inc] x 3, making nine; join a leg over the next 3 sc; work [sc, inc] x 3 and then 3 sc, making twelve; join the second leg over the next 3 sc; work 3 sc to the end, making three. In the finished round that is 9 - 3 - 12 - 3 - 3 = 30, all six increases falling inside the two plain runs. That puts the front legs over stitches 7-9 and 19-21 of Rnd 4 while the back legs sit over 1-3 and 13-15, so every neighbouring pair of legs is three plain stitches apart all the way round and the four feet form a rectangle.
-
-Stitch arithmetic for both join rounds: each [sc, inc] x 3 block works into 6 stitches and makes 9 (sc in one stitch, then 2 sc - the increase - in the next, three times over). Rnd 4: worked = 3 + 6 + 3 + 6 = 18, using EVERY stitch of Rnd 3; made = 3 + 9 + 3 + 9 = 24. Rnd 5: worked = 6 + 3 + 9 + 3 + 3 = 24, using every stitch of Rnd 4; made = 9 + 3 + 12 + 3 + 3 = 30. The 3-sc join runs count once - each goes through the leg and the body in the same stitch.
-
-Work the numbers exactly. If the front legs line up directly behind the back legs instead of between them, the footprint narrows and Coco tips. At thirty stitches and 4.5 mm per stitch the body itself measures about 43 mm across at the Rnd-5 leg join (about 34 mm at Rnd 4); the splayed legs widen the standing footprint beyond that, so measure your own piece rather than relying on a printed number. Hold the piece upside down and check all four legs sit square before you stuff the body.
-
-The legs join low at Rnds 4–5. Pin and test the completed piece; the clearance under the body depends on shaping and placement.
+Base arithmetic: Rnd 4 repeats 2 sc and 1 increase six times, consuming 18 stitches and producing 24. Rnd 5 repeats 3 sc and 1 increase six times, consuming 24 and producing 30. These are ordinary body stitches, not leg joins. After finishing the body, pin the four equal legs as in technique 3 and confirm all four feet touch before sewing.
 
 ## Finishing & assembly
 
-Muzzle: stuff lightly and pin it to the front of the head over Rnds 12-14. Sew three quarters of the perimeter with matching brown, pause to adjust the stuffing, then embroider the nose and mouth on the established curve. Knot those embroidery ends inside the muzzle while the last quarter is still open, finish the seam, and bury the sewing tail inside the body. It should sit proud of the head, not flush. Centring matters - the eyes are 6 stitches apart and a muzzle pinned even slightly off-centre crowds one eye.
+Muzzle: stuff lightly and pin it to the front of the head around Rnds 12–13 as an untested starting area, below the planned eye arcs. Check its actual width and clearance before embroidering the eyes at R15 and before sewing. Sew three quarters of the perimeter with matching brown, pause to adjust the stuffing, then embroider the nose and mouth on the established curve. Knot those embroidery ends inside the muzzle while the last quarter is still open, finish the seam, and bury the sewing tail inside the body. It should sit proud of the head, not flush. Centring matters - the eyes are 6 stitches apart and a muzzle pinned even slightly off-centre crowds one eye.
 
 Eyes: embroider - do not use safety eyes. Complete them immediately after Body Rnd 15, before the decreases and head stuffing. With dark brown, work a shallow downward arc about 3 stitches wide on each side across Rnds 14-15, 6 stitches apart, with a tiny tick angled down at each outer end. Knot and bury every floss end inside.
 
-Nose & mouth: after three quarters of the stuffed muzzle is sewn on, work a small dark triangle at top centre, a short vertical line down from it, and a soft curved mouth to one side. Knot the ends inside through the open part of the seam, then finish sewing the muzzle.
+Nose & mouth: after three quarters of the stuffed muzzle is sewn on, work a small dark triangle at top centre, a short vertical line down from it, and a soft curved mouth to each side, if it fits the sample. Knot the ends inside through the open part of the seam, then finish sewing the muzzle.
 
-Ears: pinch the base of each ear so it cups forward, then sew at Rnd 15, about 5 stitches apart, angled slightly outward. Rnd 15 is a full 36-st round, so this puts the ears on top of the head where a capybara's belong.
+Ears: pinch the bases, then provisionally pin them higher and slightly behind the eye line around Rnds 16–18. Check clearance from both embroidered eyes and the crown on the actual sample; adjust before sewing. Rnd 15 is below the closing dome, not the crown.
 
-Legs: the three-sc joins attach the preclosed leg tops. Reinforce the entire closed edge of each leg to the body with its tail, check for gaps, and weave in the end.
+Legs: pin and test the four equal legs as in technique 3. Sew around each whole closed edge, reinforce, check for gaps, and weave in each tail.
 
 Final shaping: roll the finished piece gently between your palms to settle the stuffing into a round, bottom-heavy shape.
 
-Before you sew - lay every component out and check: 4 legs (2 back of 8 rounds, 2 front of 9), 2 ears, 1 muzzle, 1 body & head, closed at the crown. The sleeping face is all embroidery - closed-eye arcs, a small triangle nose and a soft curved mouth.
+Before you sew - lay every component out and check: 4 equal legs of 8 rounds each, 2 ears, 1 muzzle, 1 body & head, closed at the crown. The sleeping face is all embroidery - closed-eye arcs, a small triangle nose and a soft curved mouth.
 
 ## Troubleshooting
 
 - **Coco looks too tall.** Almost always too many plain rounds. Rnd 12-15 is the straight head section the face is positioned on; adding 'just one more' round turns the shape into a tower and moves the face.
 
-- **Coco will not stand.** Check the join height, not the leg spacing. The legs belong on Rnd 4 and Rnd 5; joined any higher, they cannot clear the underside of the body and the belly rests on the table.
+- **Coco will not stand.** Re-pin the four equal legs in front and back pairs and test on a flat surface. Adjust their placement and stuffing until all feet contact; no fixed round position guarantees balance.
 
-- **Coco tips forward or backward.** Most often the front legs are lined up behind the back legs instead of between them - keep all four leg joins three plain stitches apart all the way round (back legs over stitches 1-3 and 13-15 of the Rnd-4 round, front legs over 7-9 and 19-21). If still tipping, stuff the lower body more firmly and settle weight back over all four feet.
+- **Coco tips forward or backward.** Recheck that both front feet are on the face half and both back feet on the opposite half; adjust their spacing and body stuffing on the sample.
 
-- **Rocks back, front feet in the air.** All four legs are the same length and they cannot be. Front legs join at Rnd 5 and back at Rnd 4; work the front legs 9 rounds and the back legs 8. Pin and assess balance on a sample; round numbers do not establish vertical height.
+- **Rocks or a foot floats.** Check for unequal stuffing, tilted seams and an uneven base. Re-pin the legs before sewing; do not assume an extra round fixes the issue.
 
 - **The head flops back.** The Rnd 10 waist is deliberately shallow at 32 stitches - do not decrease it further. A narrow neck cannot hold the head upright.
 
-- **Small hole where a leg meets the body.** Close all nine leg-top stitches before joining, then reinforce the full closed edge to the body and close any gaps.
+- **Small hole where a leg meets the body.** Close all nine leg-top stitches and sew around the entire closed edge; reinforce and close any gaps.
 
-- **Muzzle looks flat / stuffing shows.** Stuff the muzzle just enough to hold a dome. If stuffing shows through the body, your gauge is too loose - 36 sts should measure 52 mm; crochet tighter or go down a hook size.
+- **Muzzle looks flat / stuffing shows.** Stuff the muzzle just enough to hold a dome. If stuffing shows through the body, sample a denser fabric or a smaller hook and test the result; the 52 mm diameter is not an established limit.
 
 ## Colorways
 
@@ -1132,9 +1119,9 @@ Classic warm brown  ·  Soft grey  ·  Sandy beige  ·  Cocoa
 
 ## Designer notes
 
-- Why the legs join low: the back legs are eight rounds long and the front legs nine. Their different join rounds and lengths are intended to help balance the piece, but all-four-foot contact must be verified on the finished sample.
+- The four equal legs are sewn on after pinning in front and back pairs. Balance and leg clearance are untested.
 
-- Bottom-heavy by design: stuff the lower body firmly and keep the shape squat. Coco is meant to be one continuous curve from base to crown - she stands on her feet, not her belly.
+- Bottom-heavy by design: stuff the lower body firmly without distorting stitches. Confirm the intended outline and footing on a complete sample.
 
 ## Care
 
