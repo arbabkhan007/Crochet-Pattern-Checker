@@ -56,7 +56,63 @@ result = estimate_pattern(
 
 Use the actual pattern identifier in `pattern_id`; the example is illustrative only. Do not substitute assumed data for measurements.
 
-## Next implementation phases
+## Opt-in adaptive measurement feedback (experimental)
+
+A local `AdaptiveCalibrationStore` can record the difference between a measured-mode estimate and a user-confirmed measurement of a finished physical specimen. This is a small, transparent numeric adaptation—not machine learning of pattern prose and not automatic code or rule changes.
+
+- Feedback is accepted only from measured-swatch mode and explicit user confirmation. Each `specimen_id` must identify a distinct physical make; reusing the same ID for the same profile is rejected.
+- A profile is isolated by the pattern ID, declared version, normalized source-revision SHA-256, and a SHA-256 signature of the measured material/gauge/conditioning setup. A changed source or swatch profile cannot silently reuse the old correction. The profile also records an algorithm version that must be bumped if the baseline measurement engine or correction formula changes.
+- Width/diameter and total-height corrections are learned independently as the median of `observed / baseline_predicted` ratios. The default `AdaptivePolicy` requires at least three independent confirmed specimens per axis and withholds factors outside 0.80–1.20. These are configurable engineering guardrails, **not validated error tolerances, Etsy standards, or certification criteria**. A consistent measurement protocol is required; mixed protocols block adaptation. `AdaptivePolicy(...)` lets a caller set project-specific gates, and the applied profile records them.
+- When an eligible profile is supplied to `estimate_pattern()`, its factors update the corresponding geometric measurement fields and round measurements. The next estimate reflects new confirmed samples automatically because the profile is recomputed from the local store.
+- The default store is `.crochet_learning/adaptive_measurements.sqlite3`; it makes no network calls and stores IDs, measurements, protocol, and digests—not pattern text. Keep it private and delete a profile with `forget_profile()` when its feedback should no longer be used.
+- Assumed mode never applies adaptive corrections. Adaptation never transfers across patterns, versions, source revisions, or material profiles, and it does not change parser output, validation rules, fit estimates, safety claims, or certification flags.
+
+The CLI supports `adaptive record`, `adaptive estimate`, `adaptive show`, and `adaptive forget`. The calibration argument is a JSON file containing the `CalibrationSample` fields. `record` and `forget` require explicit `--confirm` flags; `record` needs a unique specimen ID, protocol, and at least one actual dimension.
+
+```sh
+crochet-check adaptive record pattern.txt calibration.json \
+  --specimen-id maker-003 --protocol "washed and rested 24 h; relaxed tape measure" \
+  --actual-width-mm 72 --actual-height-mm 48 --confirm
+crochet-check adaptive estimate pattern.txt calibration.json
+crochet-check adaptive show pattern.txt calibration.json
+```
+
+Example after three or more distinct finished specimens have been measured and confirmed:
+
+```python
+from crochet_checker.simulation import (
+    AdaptiveCalibrationStore,
+    MeasurementMode,
+    SimulationInputs,
+    estimate_pattern,
+    record_measurement_feedback,
+)
+
+store = AdaptiveCalibrationStore()  # local, opt-in SQLite store
+inputs = SimulationInputs(
+    mode=MeasurementMode.MEASURED,
+    calibration=sample,  # the measured CalibrationSample from above
+    pattern_id="NS09",
+    pattern_version=pattern.metadata.version,
+)
+record_measurement_feedback(
+    pattern,
+    inputs,
+    store,
+    specimen_id="independent-make-003",
+    observed_max_width_mm=72.0,
+    observed_total_height_mm=48.0,
+    measurement_protocol="washed, dried flat, rested 24 h; relaxed tape measure",
+    confirmed_by_user=True,
+)
+result = estimate_pattern(pattern, inputs, adaptive_store=store)
+# result.adaptation exposes the profile ID, factors, sample counts, and warnings.
+# result.readiness still keeps fit, safety, correctness, and independent validation false.
+```
+
+These observed values are examples only; use the matching physical pattern/material measurements. Automatic adaptation begins only when each dimension axis has enough independent observations. It does **not** validate itself: its training examples are not a held-out set, its size corrections are not a physics solver, and improvement on future patterns is not claimed.
+
+## Remaining implementation phases
 
 1. **Corpus normalization:** version adapters for all 17 canonical patterns, all 16 previously unsupported numeric table sequences, flat rows, turning chains, stitch repeats, colour changes, parts, attachments, and assembly order. Record source revision and parser diagnostics. Unparsed instructions must remain explicit diagnostics, never guessed topology.
 2. **Stitch-level construction mesh:** replace generic primitive surfaces with yarn-centreline and loop geometry generated from the written stitch graph. Preserve the existing distinction between written anchors and measured physical data.
