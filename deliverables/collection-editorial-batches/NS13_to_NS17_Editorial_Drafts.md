@@ -25,7 +25,7 @@ These designs are intended as decorations, not toys. Keep them and their hanging
 
 ## Materials
 
-- Yarn: small amounts (about 10 g each) of worsted / aran or DK - white, red, gold, green, silver. Cotton gives the crispest snowflake; acrylic is fine too.
+- Yarn: small amounts (about 10 g each) of worsted / aran or DK - white, red, gold, green, silver. These and the later per-piece amounts are generous, unverified shopping allowances, not measured use; weigh complete blocked samples before publishing quantities. Cotton may give a crisp snowflake; assess the actual yarn on a sample.
 
 - Hook: 3-4 mm (use 3 mm for DK, 4 mm for worsted).
 
@@ -57,7 +57,7 @@ How to read this dual pattern: every round appears twice side by side - the US-t
 
 ## Construction & techniques
 
-The bauble is worked in continuous rounds (no joins) with the marker in the first stitch. The star and snowflake are worked in JOINED rounds / off-the-ring motifs: each round closes with a slip stitch. Read each section from its own heading down - they are three small standalone patterns.
+The bauble is worked in continuous rounds (no joins) with the marker in the first stitch. The star and snowflake are worked in JOINED rounds / off-the-ring motifs: follow the stated closure in each round; snowflake R2 ends at the first arch base without an extra join. Read each section from its own heading down - they are three small standalone patterns.
 
 1. **The magic ring** - Pull the tail tight after round one; if the centre gaps, work the tail through the first round once more before weaving.
 
@@ -99,7 +99,7 @@ Each point uses exactly 2 of the 10 centre stitches - one for the slip stitch th
 
 Hanging loop: pick the top point, join yarn in its ch-2 tip, ch 18, sl st into the same ch-2 space, FO and weave in both ends.
 
-The repeat uses all 10 centre stitches exactly (2 per point). Each fan contains 6 worked stitches; with its anchoring sl st, each point contributes 7 counted stitches, for 35 total. The five ch-2 tip spaces are additional structure, not counted stitches.
+The repeat uses all 10 centre stitches exactly (2 per point). Each fan contains 6 worked stitches; with its anchoring sl st, each point contributes 7 counted stitches, for 35 total. The five ch-2 tip spaces are additional structure, not counted stitches. The final sl st to the first sl st closes the round and is additional to the 35 counted stitches.
 
 ### C. Six-Point Snowflake - open lace
 
@@ -108,10 +108,10 @@ Three short rounds. The ring is closed first so the arms hang on real chain spac
 | Rnd | US terms | UK equivalent | Sts | Note |
 |---|---|---|---|---|
 | R1 | ch 6, sl st in first ch to form a ring; ch 3 (counts as first dc), 11 dc in ring, sl st to top of ch-3 | ch 6, sl st in first ch to form a ring; ch 3 (counts as first tr), 11 tr in ring, sl st to top of ch-3 | (12) | 12 spokes |
-| R2 | [ch 5, skip next st, sl st in next st] x 6, sl st to base of first ch-5 to close | [ch 5, skip next st, sl st in next st] x 6, sl st to base of first ch-5 to close | - | 6 ch-5 spaces |
+| R2 | [ch 5, skip next st, sl st in next st] x 6. The sixth sl st lands at the base of the first ch-5 space; do not add another joining sl st | [ch 5, skip next st, sl st in next st] x 6. The sixth sl st lands at the base of the first ch-5 space; do not add another joining sl st | - | 6 ch-5 spaces |
 | R3 | (sl st, ch 3, 3 tr, ch 3, sl st) in each of the 6 ch-5 spaces, sl st to first sl st, FO | (sl st, ch 3, 3 dtr, ch 3, sl st) in each of the 6 ch-5 spaces, sl st to first sl st, FO | - | 6 arms - first sl st of each arm loose, last sl st snug |
 
-Hanging loop: join yarn in the ch-3 tip of one arm, ch 18, sl st into the same tip, FO and weave in both ends.
+Hanging loop: choose one arm as the top. In US terms, join yarn through the top loops of the middle treble of that arm; in UK terms, use the middle double treble. Ch 18, sl st back into that same stitch, FO and weave both ends in securely. Test the attachment and balance on a sample.
 
 Block flat using the fibre-appropriate method in technique 4; let it cool if steamed and dry completely before hanging.
 
@@ -232,7 +232,7 @@ Every construction-table row begins with a printable `[ ]` box. Tick it only aft
 
 ### Read before making
 
-Read every component and finishing note before beginning. Mark completed rows, confirm the count at each row end, and stop immediately if your count differs. Complete the centre-ring join, the optional surface spokes and the border in that order, and weave every tail while the centre opening is still open and accessible.
+Read every component and finishing note before beginning. Mark completed rows, confirm the count at each row end, and stop immediately if your count differs. Complete the centre-ring join, the optional surface spokes and the border in that order, and weave colour-change tails regularly from the wrong side so they do not accumulate or distort the fabric.
 
 Safety: this PDF does not claim that a finished item meets any toy or consumer-product standard. Follow the full Safety section and obtain every assessment required for the finished item's intended market and use.
 
@@ -273,7 +273,7 @@ No finished NS 14 skirt has been independently crocheted, fit-tested, wash-teste
 ## Materials
 
 - Worsted or aran (#4) yarn. Original colourway: forest green main colour (MC) and oat cream contrast colour (CC), in comparable yarns that meet the same gauge.
-- Planning quantities below are estimates derived from the written stitch counts, not weighed results. The source planning allowance of 700–1,200 g was never measured, is far above what the stitch counts imply, and supplied neither a mini figure nor a colour split. Estimated total yarn at about 200 yd / 100 g of worsted and 3–4 in of yarn per US dc (a 5-dc bobble uses five dc of yarn but counts as one stitch, and the estimate includes the spokes and border): **mini 70–95 g · standard 165–225 g · large 305–410 g**. Because every bobble round is worked entirely in CC and CC also covers the spokes and border, plan a near-even split: **CC about 44–52 % of the total, MC the remainder**, with the CC share highest in the mini. Make and weigh a gauge piece and a complete sample before buying for production or publishing a quantity, and buy both colours from one dye lot.
+- Planning quantities below are estimates derived from the written stitch counts, not weighed results. Estimated total yarn at about 200 yd / 100 g of worsted and 3–4 in of yarn per US dc (a 5-dc bobble uses five dc of yarn but counts as one stitch, and the estimate includes the spokes and border): **mini 70–95 g · standard 165–225 g · large 305–410 g**. Because every bobble round is worked entirely in CC and CC also covers the spokes and border, plan a near-even split: **CC approximately 46–56 % of the total, MC the remainder; this broad range is an unweighed planning estimate and depends on size, yarn, border and optional spokes**, with the CC share highest in the mini. Make and weigh a gauge piece and a complete sample before buying for production or publishing a quantity, and buy both colours from one dye lot.
 - 5–5.5 mm crochet hook (US H/8–I/9), or the size needed to meet the target stitch gauge while keeping the circle flat.
 - Optional hook 0.5–1 mm smaller for loose surface slip stitches; do not use it if it contracts the fabric.
 - Tapestry needle, scissors, tape measure, digital scale, one start-of-round marker and, for the optional spoke route, twelve locking markers or removable guide threads.
@@ -321,7 +321,7 @@ Every construction round appears twice side by side: the US instruction is on th
 
 Closed joined rounds are worked without turning. The starting ch 2 never counts as a stitch. Work the first dc or BO into the SAME stitch as the join, mark it, and slip stitch to that marked stitch at round end. Do not work into the ch 2 or joining slip stitch.
 
-1. **Fit the closed centre first:** make the relaxed ch-20 ring and pass it over the actual central pole or trunk area before R1. The written ch-24 option makes a larger ring without changing R1, but its finished opening is still yarn- and tension-dependent. If neither relaxed ring fits without stretching or interfering with the stand, this closed-centre construction is not suitable; do not cut the finished skirt to create a slit.
+1. **Fit the closed centre first:** make the relaxed ch-20 ring and pass it over the actual central pole or trunk area before R1. This is a closed-centre skirt: confirm that the ring can be installed during the tree’s permitted assembly sequence; it cannot wrap around an already assembled trunk like a slit-back skirt. The written ch-24 option makes a larger ring without changing R1, but its finished opening is still yarn- and tension-dependent. If neither relaxed ring fits without stretching or interfering with the stand, this closed-centre construction is not suitable; do not cut the finished skirt to create a slit.
 
 2. **Twelve-repeat circle:** For growth rounds R2 onward, each repeat of round N consumes N − 1 old stitches and produces N new stitches; R1 is worked into the foundation ring, not the preceding growth round. The round therefore ends with exactly 12 × N stitches. R9 requires seven plain dc per repeat and R10 requires eight; shortening either repeat leaves stitches unworked.
 
@@ -418,7 +418,7 @@ Work the border into the final growth round only after the size and optional spo
 
 | ✓ | Rnd | US terms | UK terms | Sts | Note |
 |---|---|---|---|---|---|
-| [ ] | Border | Join CC in any st; ch 1, [sc in next st, skip 2 sts, 5 dc in next st, skip 2 sts] around, sl st to first sc, FO | Join CC in any st; ch 1, [dc in next st, skip 2 sts, 5 tr in next st, skip 2 sts] around, sl st to first dc, FO | same worked-st total as the final growth round | each repeat consumes 6 edge sts and makes 1 scallop |
+| [ ] | Border | Join CC to any st without working into that st; ch 1, sc in next st and mark it, then skip 2 sts, 5 dc in next st, skip 2 sts. Repeat [sc in next st, skip 2 sts, 5 dc in next st, skip 2 sts] around; the last skip includes the yarn-joining st. Sl st to marked first sc, FO | Join CC to any st without working into that st; ch 1, dc in next st and mark it, then skip 2 sts, 5 tr in next st, skip 2 sts. Repeat [dc in next st, skip 2 sts, 5 tr in next st, skip 2 sts] around; the last skip includes the yarn-joining st. Sl st to marked first dc, FO | same worked-st total as the final growth round | each repeat consumes 6 edge sts and makes 1 scallop |
 
 Each border repeat consumes six final-round anchors and produces six worked stitches: one sc plus a five-dc shell. R14 gives 168 ÷ 6 = 28 scallops; R23 gives 276 ÷ 6 = 46; R32 gives 384 ÷ 6 = 64. The stitch you join into is taken by the final skip of the last repeat, so the closing slip stitch lands in the first sc one stitch past the join; this is correct and it is what makes the repeat close exactly. Do not add a seventh anchor or work the first sc into the join stitch. If the repeat does not close exactly, undo the border and correct the final-round count rather than changing the last scallop.
 
@@ -475,7 +475,7 @@ All three endings are divisible by six, so the border closes cleanly when the fi
 
 ### The count rule
 
-Round N always consumes N − 1 existing stitches and produces N stitches in each of 12 repeats. On a plain round that is N − 2 plain dc plus one increase; on a bobble round, one of those plain dc is replaced by one BO. This rule verifies the printed ladder but does not authorize untested extra sizes or altered increase rates.
+For growth rounds R2 onward, each repeat of round N consumes N − 1 existing stitches and produces N stitches; R1 is worked into the foundation ring. On a plain round that is N − 2 plain dc plus one increase; on a bobble round, one of those plain dc is replaced by one BO. This rule verifies the printed ladder but does not authorize untested extra sizes or altered increase rates.
 
 Bobble rounds are R5, R8, R11, R14, R17, R20, R23, R26, R29 and R32 — every third round from R5. All three size stops land on a bobble round, so the final growth round is always worked in CC and the border joins into CC.
 
@@ -530,30 +530,6 @@ Tag finished projects with #NovalityCrochetStudio and #NovalityTreeSkirt.
 
 ---
 
-## Revision notes — delete before publishing
-
-Corrections applied to the source text, in order of severity. Full evidence: `NS14_validation_report.md`.
-
-1. **Read before making:** removed the amigurumi template sentence "Complete internal eyes, embroidery, knots and joins…". A tree skirt has no eyes and no embroidery. Replaced with the design's real closing work (ring join, spokes, border, tails).
-2. **Materials:** the unmeasured 700–1,200 g allowance is roughly 3–5× what the written stitch counts imply. Replaced with labelled per-size estimates (mini 70–95 g, standard 165–225 g, large 305–410 g) and the missing colour split (CC ≈ 44–52 %), still flagged as unweighed.
-3. **Gauge & size:** the two stated gauges could not both be exact on a flat twelve-increase circle. The radial figure is now derived (0.64 in / 1.6 cm per round ≈ 6¼ rounds = 4 in), with the resulting mild cupping tendency named. Troubleshooting "body cups" now points at it.
-4. **Care & storage:** "make no machine-wash or tumble-dry claim" → "do not make a machine-wash or tumble-dry claim" (same meaning; the old wording is read by count checkers as "make 0 of that piece").
-5. **R11-to-R12 count check:** the note's arithmetic is correct and is unchanged. Only its opening words changed — a line beginning `R11-to-R12` is read by round-header parsers as a second Round 11 appearing after Round 16, which reports "Round 11 repeats or goes backwards". It now begins `Count check for the R11-to-R12 step:` and sits directly under the R12 row. **R12 stays `dc in next 10 sts`; do not change it to 9.** With 132 stitches available, 10 plain dc + 1 increase anchor consumes 11 per repeat (132 total, none left over) and produces 12 per repeat = 144. Nine plain dc would consume 120, leave 12 stitches unworked and give 132.
-6. **Design description:** "a contrast bobble round every third round" → "every third round from R5", matching technique 4 and the ladder (R3, R6, R9 … are plain).
-7. **Border note:** added the fact that the join stitch is consumed by the final skip, so the closing slip stitch lands one stitch past the join. This is required for exact closure and must not be "fixed".
-8. **Technique 5:** stated that R2 contains exactly 12 increases, so "the second dc of each R2 increase" yields exactly 12 markers.
-9. **Centre ring row:** the `Rnd` cell was empty; labelled `Ring`.
-10. **Cover:** "BLACK + WHITE · WHITE BACKGROUNDS" prefixed with `DOCUMENT INK:` so it cannot be misread as the yarn colourway two lines below it.
-11. **Helpful tips:** the heading had no content of its own; the sizes table, count rule and time note are now placed under it, and the bobble-round list is spelled out.
-12. **Word joins:** repaired throughout the instruction cells (`against thestand`, `slst`, `2 dcin next st`, `x12`, `stopgrowth`, `thenborder`, `growthround`, `6edge sts`, `1scallop`, `writtenlarger-opening option;recheck`, `relaxedsurface`, `pinnedguide`, `FO atthe`, `noreverse-side`, `immediatelyoutside`, `routeseparately`, `markedcolumn`). Confirm these against the source PDF — if they are printed there, they are typos inside the instruction tables.
-13. **Safety heading:** restored as a visible section heading; the Contents advertises it as the first section but the supplied text carried the paragraphs without it.
-
-**Review note:** Selected growth-round arithmetic and US/UK wording have been checked in a limited model; border closure, loop topology, fit, flatness and full construction remain subject to independent review and sample testing. No blanket verification is claimed.
-
----
-
-
-
 
 
 ---
@@ -583,7 +559,7 @@ The colour cover is AI-generated decorative yarn artwork. It does not depict a f
 
 ## Gauge and size
 
-Work a sample of the standard 40-stitch tube in the intended yarn and hook, at least 10 cm long. Measure its circumference before and after light stuffing and weigh a known length. Calculate approximate stuffed thickness as circumference divided by pi; record your result. The design goal for the standard wreath is about 7–8 cm thick, but **40 stitches does not guarantee this**. Adjust the stitch count to your measured sample and use that same count in the foundation, every round and seam. Test a separate 8-stitch DK mini tube.
+Work a sample of the standard 40-stitch tube in the intended yarn and hook, at least 10 cm long. Measure its circumference before and after light stuffing and weigh a known length. Calculate approximate stuffed thickness as circumference divided by pi; record your result. A 7–8 cm stuffed tube diameter is a design goal, not a prediction. Forty stitches may produce a tube closer to 5–6 cm at a dense gauge, but the actual thickness depends on yarn, fabric and stuffing. A 7–8 cm diameter corresponds to approximately 22–25 cm circumference. If the measured circumference is below 22 cm, derive a revised integer stitch count from the swatch and test another tube; do not loosen the fabric just to reach the target. Use the tested count consistently for the foundation, every round and seam. The 8-stitch DK mini is a very narrow untested tube: make a short sample and confirm that it can be stuffed, curved and joined before making the full length. If impractical, test an alternative such as 12 stitches, but do not assume its fit or finished dimensions without a sample.
 
 Measure tube length along its centreline after stuffing. For an ideal circular ring, centreline diameter is approximately tube length divided by pi; the outside diameter is approximately centreline diameter plus the measured tube thickness. These are estimates, not finished sample measurements. Actual dimensions change with yarn, stuffing and construction.
 
@@ -613,9 +589,9 @@ Start with 40 stitches unless your measured swatch requires another count. Keep 
 
 ### Join and hang
 
-FO with an approximately 90 cm sewing tail; confirm the tail is long enough on your sample. Keep both openings round and untwisted. Align each of the 40 final-round stitches with one foundation chain and whip-stitch 40 matched pairs. Add final stuffing before closing the last three pairs. Secure and weave in the tail. If you adjusted the tube count, use the same number of matched pairs.
+FO with an approximately 90 cm sewing tail; confirm the tail is long enough on your sample. Keep both openings round and untwisted. Pair each final-round stitch with one foundation-chain anchor. Pass the needle through both loops of the final-round stitch and under two strands of the corresponding foundation chain, without skipping or doubling an anchor; repeat for all 40 pairs. If those strands cannot be accessed consistently in your fabric, test and record an alternative seam on a swatch before using it. Add final stuffing before closing the last three pairs. Secure and weave in the tail. If you adjusted the tube count, use the same number of matched pairs.
 
-Wrap the rated cord or ribbon **twice around the whole tube** at the top. Secure the wraps at the back following the material manufacturer's instructions, leaving enough length in the ends. Bring the ends up and form a **separate closed hanging loop**; tie and secure it as directed by the cord manufacturer. Place the loop over a suitable rated hook. Check the knots, loop, wreath and support for the actual installation; no load capacity is claimed here. Do not use a decoration tie as the hanger.
+At the top of the wreath, wrap the rated cord or ribbon twice around the tube’s **cross-section**, as though tying around a bundle, not around the full wreath circumference. Secure the wraps at the back following the material manufacturer's instructions, leaving enough length in the ends. Bring the ends up and form a **separate closed hanging loop**; tie and secure it as directed by the cord manufacturer. Place the loop over a suitable rated hook. Check the knots, loop, wreath and support for the actual installation; no load capacity is claimed here. Do not use a decoration tie as the hanger.
 
 ## Removable motif ties
 
@@ -632,7 +608,7 @@ Make a yellow centre, six red petals and three green leaves. These dimensions an
 | Centre | With yellow, work 6 sc in MR. Sl st to first sc; FO. | With yellow, work 6 dc in MR. Sl st to first dc; FO. |
 | Petals | Join red in any centre sc. In that same sc work (ch 4, 3 tr, ch 4, sl st). Five times: sl st in the next centre sc, then work (ch 4, 3 tr, ch 4, sl st) in that same sc. FO. | Join red in any centre dc. In that same dc work (ch 4, 3 dtr, ch 4, sl st). Five times: sl st in the next centre dc, then work (ch 4, 3 dtr, ch 4, sl st) in that same dc. FO. |
 
-### Leaves
+### Simple narrow leaves
 
 | Step | US | UK |
 |---|---|---|
@@ -676,7 +652,7 @@ Use the separate mini motifs below rather than the full-size decorations. Their 
 |---|---|---|
 | Tube | Ch 8, sl st to first ch without twisting, and mark that chain. Sc in each of the 8 chains, beginning in the marked chain; mark the first sc. Do not work into the joining sl st. Continue in a spiral with 8 sc each round until the tube measures 20–24 cm. FO with a sewing tail. | Ch 8, sl st to first ch without twisting, and mark that chain. Dc in each of the 8 chains, beginning in the marked chain; mark the first dc. Do not work into the joining sl st. Continue in a spiral with 8 dc each round until the tube measures 20–24 cm. FO with a sewing tail. |
 
-Stuff lightly and join 8 matched stitch-and-chain pairs, as for the door wreath. For the mini hanger, use a separate suitable cord or ribbon: wrap it twice around the whole tube, secure it and form a closed loop with the ends. Assess its knots and support for the actual item. Keep away from children.
+Stuff lightly and join 8 matched stitch-and-chain pairs, as for the door wreath. For the mini hanger, use a separate suitable cord or ribbon: wrap it twice around the tube’s cross-section at the top, secure it and form a closed loop with the ends. Assess its knots and support for the actual item. Keep away from children.
 
 ### Mini flower
 
@@ -754,7 +730,7 @@ No finished NS 16 stocking or garland has been independently load-tested, wash-t
 
 - DK yarn: cuff colour (CC), about 4.5 m / 5 yd.
 
-- DK yarn: accent colour (AC), enough for the heel, toe and hanging loop. Weigh a completed sample if buying for a batch.
+- DK yarn: accent colour (AC), approximately 4–6 m per stocking for an accent heel, toe and hanging loop as an unverified planning allowance. Weigh and measure a completed sample before buying for a batch.
 
 - 4.0 mm crochet hook.
 
@@ -857,7 +833,7 @@ The corrected Row-6 turn is essential: without it there are no stitches ahead of
 
 ### 3. Foot pickup and evening
 
-After Row 10, do not turn. The hook is at one edge of the three-stitch heel centre. Ch 1; this chain does not count. Follow the exposed perimeter from the hook toward the leg opening—do not work across the three Row-10 stitches yet. Work the pickup in this exact order and place the marker in the first picked-up sc:
+If the heel was worked in AC, change back to MC on the final pull-through of the Heel Row-10 decrease, or fasten off AC and join MC with a slip stitch at the same heel-edge point before the first Foot-R1 side pickup. This joining slip stitch is not a pickup. Work Foot Rnds 1–7 in MC. After Row 10, do not turn. The hook is at one edge of the three-stitch heel centre. Ch 1; this chain does not count. Follow the exposed perimeter from the hook toward the leg opening—do not work across the three Row-10 stitches yet. Work the pickup in this exact order and place the marker in the first picked-up sc:
 
 1. Work exactly 5 sc evenly along the complete first heel edge from Row 10 to the leg opening. Include the compact stepped edge made by Rows 7–10 and the row-end edge of the six full flap rows; place the first and fifth pickups close to the two junctions. Work under two edge strands wherever possible.
 
@@ -894,11 +870,11 @@ Change to AC at the Foot-R7 join if desired.
 | Toe R3 | [sc, dec] x 4 | (8) | add optional display stuffing now |
 | Toe R4 | dec x 4 | (4) | FO with 15 cm / 6 in tail |
 
-Thread the tail through the front loop of each remaining stitch in order, pull closed, knot on the inside and weave the tail through several neighbouring stitches before trimming.
+Thread the tail through the front loops of the four remaining stitches in order and pull closed. Insert the needle through the centre of the closure and bring it out through a nearby toe stitch; make a secure buried knot or locking pass within the fabric, then weave through several neighbouring stitches before trimming. Assess the closure on a sample.
 
 ### 5. Hanging loop
 
-Mark the back-centre stitch of Cuff Rnd 4. Join CC or AC under both loops of that stitch, ch 12, then sl st under both loops of the same marked stitch and once through the next Cuff-Rnd-4 stitch in the direction of work. FO, knot the two tails together inside and weave each tail in a different direction for at least 2.5 cm / 1 in. The finished loop is a hanging aid, not a rated handle; inspect it while the stocking is filled.
+Mark the back-centre stitch of Cuff Rnd 1, close to the foundation edge at the top of the cuff. Join CC or AC under both loops of that stitch, ch 12, then sl st under both loops of the same marked stitch and once through the adjacent Cuff-Rnd-1 stitch in the direction of work. FO, knot the two tails together inside and weave each tail in a different direction for at least 2.5 cm / 1 in. The finished loop is a hanging aid, not a rated handle; inspect it while the stocking is filled.
 
 For a clip-on garland, omit this loop and use clips sized so they cannot pass through the stocking opening. Small clips remain a detachable hazard.
 
@@ -916,7 +892,7 @@ Optional numbers and motifs should be embroidered on the cuff or upper leg befor
 
 3. Cut 2–2.5 m / 6–8 ft of support. Leave enough free length at each end for the rated wall fixing. Measure the usable span between those two end allowances and divide it by 23 to mark the centre-to-centre spacing for 24 stockings. For example, a 200 cm support with 20 cm reserved at each end leaves 160 cm; 160 ÷ 23 is approximately 7 cm between centres.
 
-4. Thread each tested loop onto the support or attach the clip-on version. Place each stocking at a marked centre, then add a stopper knot or secure stitch beside each loop so loaded stockings cannot all slide to one end. Increase the usable span if the filled stockings overlap at the calculated spacing.
+4. Thread each tested loop onto the support or attach the clip-on version. Place each stocking at a marked centre, then add a stopper knot or secure stitch beside each loop so loaded stockings cannot all slide to one end. Test the spacing with the widest intended wrapped contents, not only with empty stockings. Increase the usable span if the filled stockings overlap at the calculated spacing.
 
 5. Fill only after the empty garland is mounted. Keep each wrapped item within the tested stocking and support capacity.
 
@@ -1058,7 +1034,7 @@ Calendar reference (accessed 18 September 2026): Smithsonian Institution, “202
 
 - Blunt tapestry needle, stitch markers, scissors and rust-resistant pins.
 
-- Optional 10 mm safety eyes for a separately assessed display version only. The original colourway and illustrated route use black embroidered eyes.
+- Optional 10 mm safety eyes for a separately assessed display version only. Confirm that each post passes through the actual fabric without splitting yarn and that its washer seats flat without overlapping the muzzle seam or the other washer. Follow the eye manufacturer’s instructions; a fit check is not a safety certification. The original route uses black embroidered eyes.
 
 The quoted yarn is a planning allowance, not a measured guarantee. Fibre, twist, texture, gauge, tails and stuffing change use. Swatch, make one complete animal and weigh every colour before publishing supply claims or buying for production.
 
@@ -1152,7 +1128,7 @@ Immediately after Rnd 14, embroider the two black eyes between Rnds 10 and 11 wi
 | R4 | sc in each st around | (18) | - |
 | R5 | sc in each st around | (18) | FO with sewing tail |
 
-Lightly stuff the muzzle. Centre its open 18-stitch edge below the eyes over Head Rnds 11–15. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
+Lightly stuff the muzzle. Provisionally pin its open 18-stitch edge below the eyes around Head Rnds 12–15. Check that its upper edge clears the embroidered eye stitches; reposition if needed before sewing. Placement needs a sample. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
 
 #### 3. Horns — espresso brown, make 2
 
@@ -1184,7 +1160,7 @@ For each ear, make one warm-cream outer piece and one light-tan inner piece.
 | Row 3 | sc in each st across, ch 1, turn | (4) | - |
 | Row 4 | dec x 2 | (2) | FO; point |
 
-Place the inner piece on the outer piece with wrong sides together and sew the complete perimeter. Fold the six-stitch foundation edge in half and secure the fold. Sew that folded base through both layers to the side of the head around Rnds 8–12, below and behind its horn. Mirror the second ear.
+Place the inner and outer pieces wrong sides together. Sew around both side edges and the pointed end; align and tack the foundation edges together without overcasting them heavily. Fold the six-stitch foundation edge in half and secure the fold. Test the resulting base thickness on a sample. Sew that folded base through both layers to the side of the head around Rnds 8–12, below and behind its horn. Mirror the second ear.
 
 For the optional longer ear, make both layers from this complete table instead; do not mix lengths within one ear.
 
@@ -1196,7 +1172,7 @@ For the optional longer ear, make both layers from this complete table instead; 
 | Row 3 | sc in each st across, ch 1, turn | (5) | - |
 | Row 4 | dec, sc, dec | (3) | FO; point |
 
-For each longer-ear layer, number the seven foundation-edge stitches 1–7. Fold that edge around stitch 4; match stitch 1 to 7, 2 to 6 and 3 to 5, with stitch 4 forming the fold. Secure the three matched pairs and the fold stitch to make four exact base anchors, then sew all four anchors to the head. Make and join both layers by the same longer-ear route.
+For each longer-ear layer, number the seven foundation-edge stitches 1–7. Fold that edge around stitch 4; match stitch 1 to 7, 2 to 6 and 3 to 5, with stitch 4 forming the fold. Secure the three matched pairs and the fold stitch to make four exact base anchors, then sew all four anchors to the head. Join the two layers along both sides and the pointed end as for the standard ear; lightly tack the foundation edges before matching the listed anchor pairs.
 
 #### 5. Body — warm cream
 
@@ -1230,7 +1206,7 @@ Stuff the base flat and the upper body firmly without distorting the 12-stitch n
 
 #### 6. Arms / front legs — make 2
 
-Use light tan for Rnds 1–4 and warm cream for Rnds 5–13.
+Work Rnds 1–4 in light tan. On the final pull-through of the last stitch of Rnd 4, change to warm cream. Work Rnds 5–13 in cream; for the lamb use light tan for the hoof and wool white for the upper limb.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -1238,7 +1214,7 @@ Use light tan for Rnds 1–4 and warm cream for Rnds 5–13.
 | R2 | inc in each st around | (10) | - |
 | R3 | BLO sc in each st around | (10) | hoof crease |
 | R4 | sc in each st around | (10) | - |
-| R5 | sc in each st around | (10) | change to cream |
+| R5 | sc in each st around | (10) | upper-limb colour; change was completed at end of R4 |
 | R6 | sc in each st around | (10) | - |
 | R7 | sc in each st around | (10) | - |
 | R8 | sc in each st around | (10) | - |
@@ -1252,7 +1228,7 @@ Stuff Rnds 1–9 lightly, keeping most of the fill inside the hoof; leave Rnds 1
 
 #### 7. Legs / back legs — make 2
 
-Use light tan for Rnds 1–5 and warm cream for Rnds 6–13.
+Work Rnds 1–5 in light tan. On the final pull-through of the last stitch of Rnd 5, change to warm cream. Work Rnds 6–13 in cream; for the lamb use light tan for the hoof and wool white for the upper limb.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -1261,7 +1237,7 @@ Use light tan for Rnds 1–5 and warm cream for Rnds 6–13.
 | R3 | BLO sc in each st around | (12) | hoof crease |
 | R4 | sc in each st around | (12) | - |
 | R5 | sc in each st around | (12) | - |
-| R6 | sc in each st around | (12) | change to cream |
+| R6 | sc in each st around | (12) | upper-limb colour; change was completed at end of R5 |
 | R7 | sc in each st around | (12) | - |
 | R8 | sc in each st around | (12) | - |
 | R9 | sc in each st around | (12) | - |
@@ -1294,7 +1270,7 @@ With scarlet, ch 36.
 | Row 1 | sc in 2nd ch and next 34 ch, ch 1, turn | (35) | - |
 | Row 2 | sc in each st across | (35) | FO and weave red ends |
 
-Before adding the flame edge, pin the relaxed 35-stitch strip diagonally around the stuffed goat body in the stated assembly position. Its short ends must overlap by at least one stitch without stretching or compressing the body. If they do not, stop and correct the body or strip gauge; resizing the 35-stitch sash and its exact 12-peak edging is not included in this version.
+Before adding the flame edge, pin the relaxed 35-stitch strip diagonally around the stuffed goat body in the stated assembly position. Its short ends must overlap by at least one stitch without stretching or compressing the body. The 35-stitch sash is an untested sample target. If it does not overlap correctly, do not stretch it or compress the body. Record the required strip length and revise sash and flame spacing only after a complete test sample; no alternate count is verified in this draft.
 
 Lay the strip flat with Row 2 uppermost and choose one 35-stitch long edge for the flames; do not work around either short end. Number the Row-2 edge stitches 1–35 in the direction you will crochet. For exactly 12 burnt-orange peaks, join orange in edge stitch 1, ch 3 and sl st in that same stitch. Then work `[sl st in each of the next 3 edge sts, ch 3, sl st in the same edge st as the last sl st] x 11`; sl st in edge stitch 35 and FO. This anchors peaks in edge stitches 1, 4, 7 through 34 and uses stitch 35 only as the finishing anchor.
 
@@ -1335,7 +1311,7 @@ Make a separate muzzle, two complete layered ears, two arms and two legs from th
 | R19 | [2 sc, dec] x 6 | (18) | finish stuffing |
 | R20 | [sc, dec] x 6 | (12) | FO; leave open with 30 cm tail |
 
-Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches centre to centre, and secure the ends inside. Centre a separate light-tan muzzle from the five-round muzzle table below the eyes over approximately Lamb Head Rnds 12–16. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 12-stitch neck remains open. Do not work a six-stitch closing round.
+Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches centre to centre, and secure the ends inside. Provisionally pin a separate light-tan muzzle from the five-round muzzle table below the eyes over approximately Lamb Head Rnds 13–16. Check that the upper edge clears the embroidered eye stitches and adjust before sewing; placement needs a sample. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 12-stitch neck remains open. Do not work a six-stitch closing round.
 
 Make two layered ears with wool-white outer pieces and pale-pink inner pieces for the original colourway; light tan is an optional inner-ear substitution. Position their folded bases around Lamb Head Rnds 9–13 and angle them down. This design's companion lamb is intentionally hornless.
 
@@ -1381,7 +1357,7 @@ Stuff firmly while preserving the 12-stitch neck opening.
 | R5 | sc in each st around | (10) | lightly stuff |
 | R6 | dec x 5 | (5) | FO with sewing tail |
 
-Sew all five edge stitches to the centre back around Lamb Body Rnds 20–21, angled down.
+After Rnd 6 do not cinch the five-stitch opening. FO with a sewing tail and sew each of the five open stitches directly to the centre back around Lamb Body Rnds 20–21, angled down.
 
 #### 14. Fixed red lamb collar
 
@@ -1400,7 +1376,7 @@ After the neck seam is complete, overlap the short ends by one stitch and sew th
 
 Complete faces and head accessories while each 12-stitch neck remains open. Pin every piece and check symmetry before sewing.
 
-1. Pair the head's 12 open stitches with the body's 12 open stitches. With the head tail, whipstitch through both loops of each pair exactly once around; adjust neck stuffing before closing the final two pairs, then secure that tail inside. With the body tail, work one complete reinforcing pass through the same 12 pairs in the reverse direction, secure it inside and bury both tails. The neck therefore has 12 matched stitch pairs, each sewn twice in two complete passes.
+1. Pair the head's 12 open stitches with the body's 12 open stitches. With the head tail, whipstitch through both loops of each pair exactly once around; before closing the final two pairs, pack the junction firmly without distorting it and check the head from front, side and back; then secure that tail inside. The two seam passes reinforce the join but do not compensate for under-filling or establish its strength. With the body tail, work one complete reinforcing pass through the same 12 pairs in the reverse direction, secure it inside and bury both tails. The neck therefore has 12 matched stitch pairs, each sewn twice in two complete passes.
 
 2. Flatten each eight-stitch arm opening into four pairs. Sew each pair through both arm layers and the body around Goat Body Rnds 19–21 or Lamb Body Rnds 20–22; repeat the four-pair seam once.
 

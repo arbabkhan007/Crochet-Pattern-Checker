@@ -26,6 +26,8 @@ parts=apply_05_08(parts)
 from review_ns09_12 import apply as apply_09_12
 parts=apply_09_12(parts)
 parts[14]=(root/'deliverables/ns15-from-scratch/NS15_Fresh_Draft.md').read_text()
+from review_ns13_17 import apply as apply_13_17
+parts=apply_13_17(parts)
 priority=[
 'Muzzle/neck clearance and all leg placements need a made sample.',
 'Confirm every mini, facial finish and hat fit; the Pip gauge clarification uses a separate swatch.',

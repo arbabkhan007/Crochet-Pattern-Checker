@@ -18,7 +18,7 @@ The 17-pattern editorial collection is grouped into four Markdown files: NS-01�
 - **NS-15 wreath:** use the latest fresh NS-15 rewrite, not the older 12-stitch draft. The 40-stitch tube, mini designs, hanger and estimated yarn use are provisional.
 - **NS-17 goat/lamb:** distinguish the unmeasured 16–18 cm target from flat-row arithmetic, which cannot prove or disprove assembled height.
 
-The subsequent NS-01–12 review revisions are described below; NS-13–17 retain their earlier editorial text. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
+Subsequent NS-01–17 review revisions are described below. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
 
 ## NS-01–04 review revision
 
@@ -44,8 +44,18 @@ The face positions, wing routes, mini dimensions and gauge assumptions are **pap
 
 `check_review_ns09_12.py` independently counts the small and large Shelby anchors, the prior large round and the rejected extra stitch, the revised ear and selected blanket arithmetic, plus 44 NS-11/12 US/UK table pairs by lexical substitution. These limited checks do not prove all stitch instructions, symmetry of worked fabric, fit, yarn requirements, strength or safety. All placement changes remain provisional until complete samples are made.
 
+## NS-13–17 review revision
+
+- **NS-13:** snowflake R2 no longer adds a second closure slip stitch; the hanger uses the middle tall stitch with US/UK wording. Clarified the star join and unweighed yarn allowances. Snowflake and hanger workability require samples.
+- **NS-14:** the CC share is now an unweighed 46–56% planning range; clarified wrong-side tail weaving, closed-centre installation and border start, and removed the customer-facing internal revision-notes section. Flatness and fit are untested.
+- **NS-15:** clarified seam needle path, cord around the tube cross-section, gauge and narrow mini warnings; retained the 8-stitch mini rather than claiming a 12-stitch alternative works. These changes are applied to the NS-15 text **in this collection batch**. The separate `ns15-from-scratch` standalone PDF and Markdown are an earlier version and have not been rebuilt with these changes.
+- **NS-16:** added AC-to-MC return after the heel, moved the hanging loop to cuff R1, clarified toe closure and added provisional accent allowance and loaded-spacing test. The heel pickup and hanger still need physical testing.
+- **NS-17:** clarified colour-change timing for goat and lamb limbs, provisional muzzle position, ear edges, open lamb tail, neck stuffing, sash fit and optional eye hardware. None has been physically validated.
+
+`check_review_ns13_17.py` checks selected text, NS-13's six-arch abstract anchor sequence, all 32 NS-14 growth-row counts and lexical UK equivalents, NS-14 border divisibility, and NS-16's 23-to-20 pickup arithmetic. It is not a complete parser or a physical, textile or safety test. Colour shares and yarn quantities are planning estimates, not measured values.
+
 ## Audit scope and next steps
 
 The earlier table scan parsed 530 of 553 narrowly defined candidate rows; 23 were unsupported and some patterns were outside its recognized table format. Those results are not whole-pattern passes. Selected follow-up arithmetic and approximate stitch-anchor visualizations also did not establish real fabric shape, full construction or safety. Independently review all instructions, variants and assembly, then have complete samples test-crocheted, measured, weighed and assessed for their intended use and market.
 
-For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py`, `review_ns05_08.py` and `review_ns09_12.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.
+For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py`, `review_ns05_08.py`, `review_ns09_12.py` and `review_ns13_17.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.
