@@ -1,5 +1,6 @@
 """Geometry is a written count, not a millimetre measurement."""
 
+import json
 import math
 from pathlib import Path
 
@@ -56,9 +57,17 @@ def test_views_write_every_file_without_changing_status(tmp_path):
         "geometry_map.svg",
         "geometry_map.csv",
         "shape_mesh.obj",
+        "simulation_readiness.json",
     ):
         assert (tmp_path / name).is_file(), name
     assert "does not track each loop" in (tmp_path / "shape_mesh.obj").read_text(encoding="utf-8")
+    readiness = json.loads((tmp_path / "simulation_readiness.json").read_text(encoding="utf-8"))
+    assert readiness["mode"] == "assumed"
+    assert readiness["physical_solver_available"] is False
+    assert readiness["dimension_estimates_available"] is False
+    assert readiness["fit_estimate_available"] is False
+    assert readiness["product_safety_certified"] is False
+    assert views["readiness"].independent_validation is False
     assert views["stitch_sim"].stitch_count == 432
 
 

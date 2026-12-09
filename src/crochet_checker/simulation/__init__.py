@@ -25,3 +25,25 @@ from .surface import (
     analyze_pattern_shape,
     simulate_surface,
 )
+from .adaptive import (
+    ADAPTIVE_ALGORITHM_VERSION,
+    MAX_CORRECTION_FACTOR,
+    MIN_CORRECTION_FACTOR,
+    MIN_INDEPENDENT_SPECIMENS,
+    AdaptiveCalibrationProfile,
+    AdaptiveCalibrationStore,
+    AdaptiveMeasurementFeedback,
+    AdaptivePolicy,
+)
+from .calibration import (
+    CalibrationSample,
+    MeasurementMode,
+    SimulationEstimate,
+    SimulationInputs,
+    SimulationReadiness,
+    assess_simulation_readiness,
+    calibration_signature,
+    estimate_pattern,
+    pattern_revision_signature,
+    record_measurement_feedback,
+)

@@ -319,6 +319,138 @@ def simulate_cmd(pattern_file, output):
     console.print(f"  Saved: [green]{out_dir / 'assembly_map.svg'}[/green]")
 
 
+def _load_adaptive_context(pattern_file, calibration_file, store_path, pattern_id, pattern_version):
+    """Load an exact measured profile for the opt-in adaptive CLI commands."""
+    from pydantic import ValidationError
+
+    from crochet_checker.utils import read_pattern_file
+    from .simulation import AdaptiveCalibrationStore, CalibrationSample, MeasurementMode, SimulationInputs
+
+    pattern = CrochetParser().parse(read_pattern_file(pattern_file))
+    try:
+        calibration_data = json.loads(Path(calibration_file).read_text(encoding="utf-8"))
+        sample = CalibrationSample.model_validate(calibration_data)
+    except (OSError, json.JSONDecodeError, ValidationError) as exc:
+        raise click.ClickException(f"Invalid calibration JSON: {exc}") from exc
+
+    resolved_id = pattern_id or pattern.metadata.pattern_id or sample.pattern_id
+    if pattern.metadata.pattern_id and resolved_id != pattern.metadata.pattern_id:
+        raise click.ClickException("--pattern-id must match the pattern file's declared pattern_id")
+    if sample.pattern_id != resolved_id:
+        raise click.ClickException("calibration pattern_id must match the requested pattern_id")
+    resolved_version = pattern_version or pattern.metadata.version
+    inputs = SimulationInputs(
+        mode=MeasurementMode.MEASURED,
+        calibration=sample,
+        pattern_id=resolved_id,
+        pattern_version=resolved_version,
+    )
+    return pattern, inputs, AdaptiveCalibrationStore(store_path)
+
+
+def _adaptive_profile_key(pattern, inputs):
+    from .simulation import calibration_signature, pattern_revision_signature
+
+    return (
+        inputs.pattern_id,
+        inputs.pattern_version or pattern.metadata.version,
+        pattern_revision_signature(pattern),
+        calibration_signature(inputs.calibration),
+    )
+
+
+@cli.group("adaptive")
+def adaptive_group():
+    """Record reviewed size feedback and inspect opt-in adaptive estimates."""
+
+
+@adaptive_group.command("record")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.argument("calibration_file", type=click.Path(exists=True))
+@click.option("--specimen-id", required=True, help="Unique ID for one independently made physical item")
+@click.option("--protocol", required=True, help="Conditioning and measurement protocol")
+@click.option("--actual-width-mm", type=float, default=None, help="Measured maximum relaxed width/diameter")
+@click.option("--actual-height-mm", type=float, default=None, help="Measured relaxed total height")
+@click.option("--pattern-id", default=None, help="Overrides missing pattern metadata; must match the swatch")
+@click.option("--pattern-version", default=None, help="Defaults to the pattern metadata version")
+@click.option("--store", default=".crochet_learning/adaptive_measurements.sqlite3", show_default=True)
+@click.option("--confirm", is_flag=True, required=True, help="Confirm these are real, reviewed measurements")
+def adaptive_record(pattern_file, calibration_file, specimen_id, protocol, actual_width_mm, actual_height_mm, pattern_id, pattern_version, store, confirm):
+    """Add one reviewed finished-item measurement to the local learning store."""
+    from pydantic import ValidationError
+
+    from .simulation import record_measurement_feedback
+
+    pattern, inputs, learning_store = _load_adaptive_context(
+        pattern_file, calibration_file, store, pattern_id, pattern_version
+    )
+    try:
+        feedback = record_measurement_feedback(
+            pattern,
+            inputs,
+            learning_store,
+            specimen_id=specimen_id,
+            measurement_protocol=protocol,
+            confirmed_by_user=confirm,
+            observed_max_width_mm=actual_width_mm,
+            observed_total_height_mm=actual_height_mm,
+        )
+    except (ValueError, ValidationError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    profile = learning_store.profile(*_adaptive_profile_key(pattern, inputs))
+    click.echo(f"Recorded confirmed specimen {feedback.specimen_id} locally.")
+    if profile is not None:
+        click.echo(json.dumps(profile.model_dump(mode="json"), indent=2))
+
+
+@adaptive_group.command("estimate")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.argument("calibration_file", type=click.Path(exists=True))
+@click.option("--pattern-id", default=None)
+@click.option("--pattern-version", default=None)
+@click.option("--store", default=".crochet_learning/adaptive_measurements.sqlite3", show_default=True)
+def adaptive_estimate(pattern_file, calibration_file, pattern_id, pattern_version, store):
+    """Estimate dimensions from a swatch and apply an eligible local correction."""
+    from .simulation import estimate_pattern
+
+    pattern, inputs, learning_store = _load_adaptive_context(
+        pattern_file, calibration_file, store, pattern_id, pattern_version
+    )
+    result = estimate_pattern(pattern, inputs, adaptive_store=learning_store)
+    click.echo(json.dumps(result.model_dump(mode="json"), indent=2))
+
+
+@adaptive_group.command("show")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.argument("calibration_file", type=click.Path(exists=True))
+@click.option("--pattern-id", default=None)
+@click.option("--pattern-version", default=None)
+@click.option("--store", default=".crochet_learning/adaptive_measurements.sqlite3", show_default=True)
+def adaptive_show(pattern_file, calibration_file, pattern_id, pattern_version, store):
+    """List local feedback records for this exact pattern/material profile."""
+    pattern, inputs, learning_store = _load_adaptive_context(
+        pattern_file, calibration_file, store, pattern_id, pattern_version
+    )
+    rows = learning_store.list_feedback(*_adaptive_profile_key(pattern, inputs))
+    click.echo(json.dumps([row.model_dump(mode="json") for row in rows], indent=2))
+
+
+@adaptive_group.command("forget")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.argument("calibration_file", type=click.Path(exists=True))
+@click.option("--pattern-id", default=None)
+@click.option("--pattern-version", default=None)
+@click.option("--store", default=".crochet_learning/adaptive_measurements.sqlite3", show_default=True)
+@click.option("--confirm", is_flag=True, required=True, help="Confirm deletion of this profile's feedback")
+def adaptive_forget(pattern_file, calibration_file, pattern_id, pattern_version, store, confirm):
+    """Delete all local feedback for an exact pattern/material profile."""
+    pattern, inputs, learning_store = _load_adaptive_context(
+        pattern_file, calibration_file, store, pattern_id, pattern_version
+    )
+    deleted = learning_store.forget_profile(*_adaptive_profile_key(pattern, inputs))
+    click.echo(f"Deleted {deleted} feedback record(s). Adaptation is recalculated from remaining records.")
+
+
 @cli.command("pdf")
 @click.argument("pattern_file", type=click.Path(exists=True))
 @click.option("--output", "-o", default=None, help="Output file path")
