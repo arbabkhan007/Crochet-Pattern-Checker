@@ -13,7 +13,8 @@ from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame, Paragraph, 
 HERE=Path(__file__).resolve().parent
 src=(HERE.parent/'collection-editorial-batches/NS01_to_NS04_Editorial_Drafts.md').read_text()
 text=src.split('# Part 03 of 17 — NS-03 · Axel the Axolotl',1)[1].split('# Part 04 of 17',1)[0].strip()
-text=text.replace('About 11.5 cm (4.5 in) tall seated.  About 10 cm (4 in) wide, gill tip to gill tip.  4.3 cm (1.7 in) tail. The head is a near-true sphere at 52 mm wide by 51.6 mm tall.', 'Unverified size targets: about 11.5 cm (4.5 in) tall seated, 10 cm (4 in) gill span and 4.3 cm (1.7 in) tail. The proposed head size of 52 × 51.6 mm has not been measured on a completed sample.')
+text=text.replace('Editorial working draft — not test-crocheted or certified.', 'Editorial working draft — current revisions not independently tested or certified.')
+text=text.replace('About 11.5 cm (4.5 in) tall seated.  About 10 cm (4 in) wide, gill tip to gill tip.  4.3 cm (1.7 in) tail. The head is a near-true sphere at 52 mm wide by 51.6 mm tall.', 'Physical sample length reported by the maker: 8 in (about 20.3 cm). The seated height (about 11.5 cm / 4.5 in), gill span (about 10 cm / 4 in), tail length (about 4.3 cm / 1.7 in) and head size (52 × 51.6 mm) are separate unverified targets. Yarn, hook, measuring points and whether this sample used the current revisions have not been recorded; results may vary.')
 text=text.replace('one 25 g ball covers the whole axolotl.', 'Check the amount on a completed sample; coverage of a 25 g ball is not established.')
 text=text.replace('Six stitches spans about 27 mm on the 52 mm head - about half the width.', 'At the unverified proposed gauge, six stitches would span about 27 mm; check the face on the actual sample.')
 for n,f in [('Sans','DejaVuSans.ttf'),('SansBold','DejaVuSans-Bold.ttf'),('Serif','DejaVuSerif.ttf'),('SerifBold','DejaVuSerif-Bold.ttf')]:pdfmetrics.registerFont(TTFont(n,'/usr/share/fonts/truetype/dejavu/'+f))
@@ -57,7 +58,7 @@ def decorate(c,doc):
   c.setStrokeColor(rust);c.setLineWidth(1.6);c.line(M,541,201,541)
   c.setFillColor(colors.HexColor('#645c54'));c.setFont('Sans',8)
   for j,line in enumerate(['A soft pink axolotl with', 'fluffy gills, a round head', 'and a scalloped tail fin.', 'Made in a continuous spiral.']):c.drawString(M,513-j*15,line)
-  for j,line in enumerate(['US TERMS','ADVANCED BEGINNER','2.5–3 HOURS / ESTIMATE','11.5 CM / UNTESTED']):
+  for j,line in enumerate(['US TERMS','ADVANCED BEGINNER','2.5–3 HOURS / ESTIMATE','SAMPLE LENGTH 8 IN / 20.3 CM']):
    y=420-j*30;c.setFillColor(ink);c.circle(M+4,y+2,4,stroke=0,fill=1);c.setFont('SansBold',7.2);c.drawString(M+16,y,line)
   c.setFillColor(colors.HexColor('#f2dedd'));c.roundRect(M,225,170,68,7,stroke=0,fill=1);c.setFillColor(ink);c.setFont('SansBold',7.5);c.drawString(M+11,274,'ORIGINAL COLOURWAY')
   c.setFont('Sans',7.2);c.drawString(M+11,256,'Pale pink · dark pink');c.drawString(M+11,241,'Worsted / fuzzy · 3.5 mm hook')
@@ -65,12 +66,12 @@ def decorate(c,doc):
   c.drawImage(str(HERE/'cover.png'),250,190,width=293,height=505,preserveAspectRatio=True,anchor='c',mask='auto')
   c.setFillColor(colors.HexColor('#6f6a62'));c.setFont('Sans',6.6);c.drawString(250,175,'AI-GENERATED ILLUSTRATION  ·  NOT A FINISHED SAMPLE')
   c.setStrokeColor(colors.HexColor('#ded1c1'));c.line(M,132,W-M,132);c.setFillColor(ink);c.setFont('SansBold',8);c.drawString(M,114,'EDITORIAL WORKING DRAFT')
-  c.setFillColor(colors.HexColor('#645c54'));c.setFont('Sans',7);c.drawString(M,98,'Not test-crocheted or certified. Fit, quantities and finished size need a sample.')
+  c.setFillColor(colors.HexColor('#645c54'));c.setFont('Sans',7);c.drawString(M,98,'Sample length reported: 8 in. Current revisions and other measurements need testing.')
  else:
   c.setStrokeColor(colors.HexColor('#dfd3c7'));c.line(M,H-38,W-M,H-38);c.line(M,38,W-M,38)
   c.setFont('SansBold',7);c.setFillColor(rust);c.drawString(M,H-29,'NOVALITY  /  AXEL THE AXOLOTL')
   c.setFont('Sans',7);c.setFillColor(muted);c.drawRightString(W-M,H-29,'EDITORIAL WORKING DRAFT')
-  c.drawString(M,25,'Not test-crocheted or certified');c.drawRightString(W-M,25,f'NS 03  |  {doc.page}')
+  c.drawString(M,25,'Current revisions untested; not certified');c.drawRightString(W-M,25,f'NS 03  |  {doc.page}')
  c.restoreState()
 def build():
  lines=text.splitlines();out=[Spacer(1,1),PageBreak()];i=0
