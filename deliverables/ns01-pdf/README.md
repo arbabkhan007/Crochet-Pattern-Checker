@@ -5,3 +5,5 @@ The PDF uses the current NS-01 editorial text from the collection batch, with a 
 Build with `python build.py` with ReportLab installed and DejaVu fonts at `/usr/share/fonts/truetype/dejavu/`. The script reads the first pattern from the collection batch. PDF accessibility tagging has not been established.
 
 `NS01_Hamish_Pattern_Lab.pdf` is the 12-page Pattern Lab edition, built with `build_lab.py`. Its checkboxes and writing lines are printable only; they are not interactive PDF form fields. The cover image is AI-generated, and diagrams are schematic. The page layout, source construction table extraction, and page numbering were checked; these checks do not verify physical construction or safety.
+
+`NS01_Hamish_Colour_Pattern_Lab.pdf` is the colour edition styled after the user-supplied NS-01 sample: warm cream, dark green, ginger accents and an illustrated cover. It retains the newer collection draft rather than adopting older reference instructions. Build with `build_lab_colour.py`; checkboxes are print-only.
