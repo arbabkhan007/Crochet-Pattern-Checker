@@ -18,7 +18,7 @@ The 17-pattern editorial collection is grouped into four Markdown files: NS-01�
 - **NS-15 wreath:** use the latest fresh NS-15 rewrite, not the older 12-stitch draft. The 40-stitch tube, mini designs, hanger and estimated yarn use are provisional.
 - **NS-17 goat/lamb:** distinguish the unmeasured 16–18 cm target from flat-row arithmetic, which cannot prove or disprove assembled height.
 
-The subsequent NS-01–08 review revisions are described below; the remaining patterns retain their earlier editorial text. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
+The subsequent NS-01–12 review revisions are described below; NS-13–17 retain their earlier editorial text. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
 
 ## NS-01–04 review revision
 
@@ -35,8 +35,17 @@ The targeted executable `check_review_ns01_04.py` confirmed Coco’s new body tr
 
 The face positions, wing routes, mini dimensions and gauge assumptions are **paper proposals, not made-sample results**. `check_review_ns05_08.py` checks selected source fragments and a few count calculations (duck smaller-head closure, Momo's ear, Sunny's petals and Ember's wing); it does not independently verify every row, physical appearance, geometry or safety.
 
+## NS-09–12 review revision
+
+- **NS-09 Shelby:** the small underside uses the proposed 24-anchor symmetric distribution, producing 35 counted stitches. The **previous large underside already consumed 42 anchors and produced 53**, not 41 and 53: its plain runs total 7+8+7+8+7 = 37, plus five cluster anchors = 42; the four-stitch head and four three-stitch flippers produce 16 cluster stitches, yielding 37+16 = 53. Appending the suggested extra sc would consume 43 anchors and produce 54, so it was not applied. Instead a paper-only symmetric alternative redistributes the existing 37 plain sc as 8, 8, 7, 7, 7; it still consumes 42 and produces 53. The rough 6 m allowance is an untested estimate, not a measurement or a universal stitch-consumption law.
+- **NS-10 Willow:** the proposed 21-round unstuffed ears replace the 11-round version; longer length and drape need a sample. Added an untested 80 g / roughly 180 m shopping reference, removed the old total-length claim, and clarified the corner-attached style and seam path through solid stitches. Verify fabric, seam and actual yardage.
+- **NS-11 Gnome:** revised yarn-use numbers are untested estimates; beard and face bands wrap the back. Eye positions 13 and 17 of R15 are a starting point with three stitches between, not guaranteed alignment with R14's bobble in a spiral; inspect the actual fabric.
+- **NS-12 Tree:** the suggested 25 g is an untested estimate. The insert is traced at R9 and a flexible insert tried at R14 only if it fits without damage. A rigid disc may need to be inserted at R9 or omitted. Flexible plastic does not automatically make the finished item safe or washable.
+
+`check_review_ns09_12.py` independently counts the small and large Shelby anchors, the prior large round and the rejected extra stitch, the revised ear and selected blanket arithmetic, plus 44 NS-11/12 US/UK table pairs by lexical substitution. These limited checks do not prove all stitch instructions, symmetry of worked fabric, fit, yarn requirements, strength or safety. All placement changes remain provisional until complete samples are made.
+
 ## Audit scope and next steps
 
 The earlier table scan parsed 530 of 553 narrowly defined candidate rows; 23 were unsupported and some patterns were outside its recognized table format. Those results are not whole-pattern passes. Selected follow-up arithmetic and approximate stitch-anchor visualizations also did not establish real fabric shape, full construction or safety. Independently review all instructions, variants and assembly, then have complete samples test-crocheted, measured, weighed and assessed for their intended use and market.
 
-For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py` and `review_ns05_08.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.
+For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py`, `review_ns05_08.py` and `review_ns09_12.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.

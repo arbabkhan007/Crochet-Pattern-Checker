@@ -23,6 +23,8 @@ from review_ns01_04 import apply
 parts=apply(parts)
 from review_ns05_08 import apply as apply_05_08
 parts=apply_05_08(parts)
+from review_ns09_12 import apply as apply_09_12
+parts=apply_09_12(parts)
 parts[14]=(root/'deliverables/ns15-from-scratch/NS15_Fresh_Draft.md').read_text()
 priority=[
 'Muzzle/neck clearance and all leg placements need a made sample.',

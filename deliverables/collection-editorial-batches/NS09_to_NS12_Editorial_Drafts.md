@@ -11,7 +11,7 @@
 
 ## Shelby the Sea Turtle Bag Charm
 
-> **30 minutes  ·  Easy  ·  ~3 g of yarn**  —  Design Code NS 09
+> **Easy  ·  Time and yarn use untested**  —  Design Code NS 09
 
 A pocket sea turtle on a keyring. It takes about half an hour and a few grams of yarn; the head and flippers are worked straight into the underside so there is almost nothing to sew.
 
@@ -39,7 +39,7 @@ No finished Shelby has been shown by Novality Store to comply with ASTM F963, EN
 
 ## Gauge & size
 
-Gauge: about 3.5 mm per stitch and 3.2 mm per round. The whole charm is 203 stitches (~3 m of DK); 24 stitches = a 26.7 mm disc that sets the size.
+Gauge starting estimates: about 3.5 mm per stitch and 3.2 mm per round. The small charm has 203 counted stitches under the stated convention. A rough 6 m total DK yarn allowance is untested and may be insufficient, particularly with tails, embroidery and the keyring tie. Make and measure a complete sample; 26.7 mm is an idealised 24-stitch disc estimate, not a measurement.
 
 ## Abbreviations (US terms)
 
@@ -95,9 +95,9 @@ Before joining, embroider five or six shallow V shapes in a darker shade across 
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
-| R5 | BLO: 3 sc, (sc, hdc, hdc, sc) in next st, 4 sc, (sc, hdc, sc) in next st, 3 sc, (sc, hdc, sc) in next st, 4 sc, (sc, hdc, sc) in next st, 3 sc, (sc, hdc, sc) in next st, 2 sc | (35) | head & flippers; leave all 24 R4 front loops free for seaming |
+| R5 | BLO: 2 sc, (sc, hdc, hdc, sc) in next st, 4 sc, (sc, hdc, sc) in next st, 3 sc, (sc, hdc, sc) in next st, 5 sc, (sc, hdc, sc) in next st, 3 sc, (sc, hdc, sc) in next st, 2 sc | (35) | provisional symmetric head & flippers; leave all 24 R4 front loops free for seaming |
 
-This consumes 3+1+4+1+3+1+4+1+3+1+2 = 24 back-loop anchors (closing the disc) and produces 35 stitches while leaving 24 front-loop seam anchors. The first, four-stitch bump is the HEAD; the four smaller bumps are flippers. Sl st to the first R5 sc and FO with a 20 cm tail. The bumps land on stitches 4, 9, 13, 18 and 22, placing the front flippers either side of the head.
+This consumes 2+1+4+1+3+1+5+1+3+1+2 = 24 back-loop anchors and produces 35 counted stitches while leaving 24 front-loop seam anchors. The first, four-stitch bump is the HEAD; the four smaller bumps are flippers. Sl st to the first R5 sc and FO with a 20 cm tail. The bumps are at anchors 3, 8, 12, 18 and 22; the head-to-front-flipper plain gaps are four on each side across the round boundary. Placement is a paper proposal; confirm appearance and symmetry on a sample.
 
 ### 3. Face - read before you join
 
@@ -113,7 +113,7 @@ When about 5 cm / 2 in of seam remains, pass a doubled 20 cm strand of body yarn
 
 ## Troubleshooting
 
-- **Flippers uneven.** Count the plain runs between bumps: 3, 4, 3, 4, 3, then 2 at the end.
+- **Flippers uneven.** Count the plain runs between bumps: 4 (front right), 3 (side), 5 (back), 3 (side), and 4 across the front left (2 at end + 2 at start). Check the sewn sample; stitch counts alone do not establish visual symmetry.
 
 - **Keyring pulls out / too fat to hang.** Attach through two stitches and knot inside. Use less stuffing so the charm stays flat against a bag.
 
@@ -123,7 +123,7 @@ When about 5 cm / 2 in of seam remains, pass a doubled 20 cm strand of body yarn
 
 Work the shell to 42 stitches: Rnd 1 (6), Rnd 2 (12), Rnd 3 (18), Rnd 4 (24), Rnd 5 [3 sc, inc] x 6 (30), Rnd 6 [4 sc, inc] x 6 (36), Rnd 7 [5 sc, inc] x 6 (42), Rnd 8 BLO sc around (42), Rnd 9 sc around (42). Work underside Rnd 1-7 the same to 42 stitches, and do not fasten off.
 
-Underside Rnd 8 (head & flippers), worked BLO throughout: 7 sc, (sc, hdc, hdc, sc) in next st, 8 sc, (sc, hdc, sc) in next st, 7 sc, (sc, hdc, sc) in next st, 8 sc, (sc, hdc, sc) in next st, 7 sc, (sc, hdc, sc) in next st = 53 stitches, consuming all 42 back-loop anchors and leaving all 42 front loops exposed. Sl st to the first sc of this round and FO. Join the shell's 42 edge stitches to those 42 exposed front loops by the same rule as the small version. Allow 45-50 minutes and about 4 g of yarn.
+Underside Rnd 8 (head & flippers), worked BLO throughout: 8 sc, (sc, hdc, hdc, sc) in next st, 8 sc, (sc, hdc, sc) in next st, 7 sc, (sc, hdc, sc) in next st, 7 sc, (sc, hdc, sc) in next st, 7 sc, (sc, hdc, sc) in next st = 53 counted stitches. This revised symmetric distribution consumes 8+1+8+1+7+1+7+1+7+1 = 42 back-loop anchors and leaves all 42 front loops exposed. The two front head-to-flipper gaps each contain 8 plain stitches, counting across the round boundary. Sl st to the first sc and FO. Join the shell's 42 edge stitches to the 42 exposed front loops by the same rule as the small version. The distribution, size, 45–50 minute time and 4 g yarn estimate all require sample testing.
 
 ## Colorways
 
@@ -176,9 +176,9 @@ Tag your makes with **#NovalityStore** and **#ShelbyTheSeaTurtle** - We love see
 
 > **Embroidered face  ·  Advanced beginner  ·  about 4 - 6 hours**  —  Design Code NS 10
 
-A bunny comforter: a soft, firmly stuffed head above a light, drapey granny-square blanket. Long floppy ears to hold, an embroidered face with no plastic eye components, and a blanket that grows evenly from the centre out.
+A bunny comforter: a soft, firmly stuffed head above a light, drapey granny-square blanket. Longer unstuffed ears, an embroidered face with no plastic eye components, and a blanket worked from the centre out. The head is attached at one corner, giving a handkerchief-style drape. Ear drape and all dimensions need sample testing.
 
-**FINISHED SIZE**  Blanket about 26 cm (10 in) square (20 rounds), with a calculated flat diagonal of about 36.8 cm (14.5 in). Head about 4.9 cm across; laid-flat ear-tip-to-opposite-corner length is about 42 cm (16.5 in), depending on how the ears fall.  DK cotton on a 3.5 mm hook (3.0 mm for the head if your tension is loose).
+**FINISHED SIZE**  Blanket about 26 cm (10 in) square (20 rounds), with a calculated flat diagonal of about 36.8 cm (14.5 in). Head about 4.9 cm across is an untested target. The revised longer ears change the overall ear-tip-to-corner dimension; measure the finished sample rather than relying on the earlier 42 cm estimate.  DK cotton on a 3.5 mm hook (3.0 mm for the head if your tension is loose).
 
 ---
 
@@ -190,7 +190,7 @@ No finished Willow has been shown by Novality Store to comply with ASTM F963, EN
 
 ## Materials
 
-- Yarn: DK (#3) 100% cotton or another washable yarn appropriate for the intended use, about 60 g - cream, sage, dusty pink or pale grey. Keep the ball band for fibre-content and care information. Only the head is stuffed.
+- Yarn: DK (#3) 100% cotton or another washable yarn appropriate for the intended use, about 80 g as an untested shopping estimate - cream, sage, dusty pink or pale grey. Consider two 50 g balls and check their combined yardage (roughly 180 m is an untested planning reference); make and weigh a complete sample including the longer ears. Keep the ball band for fibre-content and care information. Only the head is stuffed.
 
 - Hook: 3.5 mm (US E/4) for the blanket; use 3.0 mm for the head if your tension is loose.
 
@@ -254,21 +254,23 @@ Sizing the blanket: the square grows ~1.3 cm per side per round - 18 rounds ~23 
 Immediately after Rnd 10, embroider the face described under Finishing while the 30-stitch opening is fully accessible; knot and bury every floss end inside. Then work Rnds 11-14, stuffing as directed, FO and close with the yarn tail.
 The head is estimated at 4.9 cm across and 5.3 cm tall; measure a complete sample. Stuff it FIRMLY - a soft head collapses when gripped and the face distorts.
 
-### 2. Ears - long and floppy (make 2, do not stuff)
+### 2. Longer ears (make 2, do not stuff; drape untested)
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
 | R1 | 6 sc in MR | (6) | - |
 | R2 | [sc, inc] x 3 | (9) | - |
 | R3 | [2 sc, inc] x 3 | (12) | - |
-| R4-8 | sc in each st around (5 rnd) | (12) | - |
-| R9 | [2 sc, dec] x 3 | (9) | - |
-| R10 | sc in each st around | (9) | - |
-| R11 | [sc, dec] x 3 | (6) | flatten, FO |
+| R4-18 | sc in each st around (15 rnd) | (12) | extended plain section |
+| R19 | [2 sc, dec] x 3 | (9) | - |
+| R20 | sc in each st around | (9) | - |
+| R21 | [sc, dec] x 3 | (6) | flatten, FO |
 
-Flatten and FO with a long tail. Sew to Rnds 4-6 of the head, about 10 stitches apart, pinching each base so it flops forward.
+Flatten and FO with a long tail. Pin to Rnds 4–6 of the head, about 10 stitches apart, and pinch each base. Assess ear length, drape and attachment on the sample before sewing; 21 rounds do not guarantee floppy ears.
 
 ### 3. Blanket - granny square, joined rounds
+
+This is a handkerchief-style comforter: the head is intentionally anchored at one corner, so the square drapes diagonally from the head. Test fit and seam security on a sample.
 
 Ch 4 and sl st to the first ch to form a ring. Every round closes with a slip stitch into the top of the starting ch-3.
 
@@ -288,7 +290,7 @@ At the start of Rnds 3-20, the three positioning slip stitches move the hook fro
 
 Face (embroidery only): this must be completed immediately after Head Rnd 10, before stuffing begins. Make two small oval eyes about 8 stitches apart across Rnds 8-9, a small inverted-triangle nose centred between and below them, and a shallow Y for the mouth. KNOT every end inside the head and bury the tails before continuing to Rnd 11. Skip blush - chalk rubs off on bedding and is not washable.
 
-Joining: mark all 18 stitches of Head Rnd 12. Centre the closed underside of the head over one blanket corner, overlapping the blanket by about 3 cm and tucking the small Rnds 13-14 closing nub against the fabric. Sew the blanket corner to the 18 marked Rnd-12 stitches in a complete circle; do NOT attach the load only to the 6-stitch closure. Sew the full circle a second time with a separate strand - this is the main structural seam and it will be pulled, chewed and washed. Knot securely and weave every end in at least 5 cm.
+Joining: mark all 18 stitches of Head Rnd 12. Centre the closed underside of the head over one blanket corner, overlapping the blanket by about 3 cm and tucking the small Rnds 13-14 closing nub against the fabric. Sew the blanket corner to the 18 marked Rnd-12 head stitches in a complete circle, anchoring through solid dc stitches and sc border rather than the open ch-2 corner space; plan and pin the path so all head stitches have suitable fabric to attach to. Do NOT attach the load only to the 6-stitch closure. Test whether the seam path fits on the sample. Sew the full circle a second time with a separate strand - this is the main structural seam and it will be pulled, chewed and washed. Knot securely and weave every end in at least 5 cm.
 
 ## Troubleshooting
 
@@ -373,11 +375,11 @@ No finished gnome has been shown by Novality Store to comply with ASTM F963, EN 
 
 ## Materials
 
-- Body + hat yarn: worsted / aran (#4), 45 g, red or green.
+- Body + hat yarn: worsted / aran (#4), red or green; about 10 g as an untested starting estimate, not a measured quantity.
 
-- Beard yarn: worsted or fluffy white, 12 g.
+- Beard yarn: worsted or fluffy white; about 4 g as an untested starting estimate.
 
-- Face yarn: skin tone, about 10 g.
+- Face yarn: skin tone; about 3 g as an untested starting estimate. Weigh a complete sample by colour before relying on any of these quantities; yarn, bobble, tails and optional texture change usage. Buy a margin.
 
 - Optional: dark yarn for embroidered eyes, or 2 x 6-8 mm safety eyes.
 
@@ -425,7 +427,7 @@ Worked in continuous rounds (do not join, do not chain 1 between rounds) from th
 
 ### 1. Body, beard, face & hat - one piece
 
-Start in the body colour (red or green). The R15-16 line, where you switch back to the body colour, forms the hat edge - no folding, no sewing.
+Start in the body colour (red or green). The R15-16 line, where you switch back to the body colour, forms the hat edge - no folding, no sewing. The beard and face colours are worked around the entire spiral, so they make bands across the back as well as the front. Place colour changes at the back where practical; spiral changes may still drift.
 
 #### Body - body colour
 
@@ -465,19 +467,19 @@ Start in the body colour (red or green). The R15-16 line, where you switch back 
 | R22 | sc in each st around | dc in each st around | (12) | top up stuffing |
 | R23 | sc2tog x 6 | dc2tog x 6 | (6) | close |
 
-**Eye and stuffing order:** after Rnd 15, add the chosen eyes one round above the nose, about 3 stitches apart and equally spaced either side. For safety eyes, lock both washers while the 30-stitch opening is unobstructed. For embroidered eyes, knot and bury both ends inside at this same pause. Change to the hat colour for Rnd 16, then begin stuffing through the still-wide opening. Add small amounts every 1-2 rounds; finish filling before Rnd 23.
+**Eye and stuffing order:** mark the R14 nose bobble, the round start and the corresponding R15 stitches. After Rnd 15, try eye positions at R15 stitches 13 and 17, leaving stitches 14–16 between them. This is a provisional starting point, not a guarantee of direct vertical alignment in a spiral: inspect the actual fabric and adjust both positions symmetrically around the nose before fitting the eyes. For safety eyes, lock both washers while the 30-stitch opening is unobstructed. For embroidered eyes, knot and bury both ends inside at this same pause. Change to the hat colour for Rnd 16, then begin stuffing through the still-wide opening. Add small amounts every 1-2 rounds; finish filling before Rnd 23.
 
 Finish: FO with a 15 cm tail, thread through the front loops of the last 6 stitches, pull closed and weave in.
 
 Stuffing shape: pack the base flat and wide so the gnome stands; keep the pointed hat lightly stuffed so it can bend slightly.
 
-The nose is on Rnd 14, with Rnd 15 between it and the hat-colour change for Rnd 16. Because the lower body is symmetrical, let the Rnd 14 bobble DEFINE the front rather than trying to force it onto an earlier marker. Place the optional eyes one round above and equally either side of that bobble.
+The nose is on Rnd 14, with Rnd 15 between it and the hat-colour change for Rnd 16. Because the lower body is symmetrical, let the Rnd 14 bobble DEFINE the front rather than trying to force it onto an earlier marker. Place the optional eyes one round above and equally either side of that bobble, using the provisional R15 positions and visual alignment check above.
 
 ## Finishing & assembly
 
 - Hat brim (optional): join white yarn at the R15-16 colour-change line and work sl st around. FO and weave in - it covers the change line neatly.
 
-- Eyes (optional): 2 embroidered straight stitches or 6-8 mm safety eyes, about 3 stitches apart and equally spaced either side of the nose, one round above it. Add either version after Rnd 15 and before stuffing begins at Rnd 16; lock safety-eye washers or knot embroidery ends inside while the opening is clear.
+- Eyes (optional): 2 embroidered straight stitches or 6-8 mm safety eyes, provisionally at R15 stitches 13 and 17 with three intervening stitches; check and adjust their physical alignment with the nose. Add either version after Rnd 15 and before stuffing begins at Rnd 16; lock safety-eye washers or knot embroidery ends inside while the opening is clear.
 
 - Extra beard texture: a few surface sl sts or short tied strands of white over R9-12.
 
@@ -554,7 +556,7 @@ Tag your makes with **#NovalityStore** and **#NovalityGnome** - We love seeing g
 
 A soft standing fir built in one piece: plain rounds, then tier after tier of bobbles that thin out toward the tip. Contrast-colour bobbles turn it into baubles-on-a-tree in a single round.
 
-**FINISHED SIZE**  About 12 cm (4.7 in) tall and 7 cm (2.8 in) wide in worsted / aran on a 4 mm hook.  About 15.5 cm tall in chunky yarn on a 5 mm hook.  One piece; a felt or cardboard base disc is optional.
+**FINISHED SIZE**  About 12 cm (4.7 in) tall and 7 cm (2.8 in) wide in worsted / aran on a 4 mm hook.  About 15.5 cm tall in chunky yarn on a 5 mm hook.  One piece; an optional base insert may be used if its material and fit are suitable and assessed.
 
 ---
 
@@ -566,7 +568,7 @@ No finished tree has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Materials
 
-- Main yarn: worsted / aran (#4) in green, 70 g.
+- Main yarn: worsted / aran (#4) in green; about 25 g is an untested starting estimate. Buy a margin and weigh a complete sample before relying on the amount; bobbles, tails and yarn vary.
 
 - Contrast (optional): small amounts of red, gold, cream for contrast bobbles.
 
@@ -574,7 +576,7 @@ No finished tree has been shown by Novality Store to comply with ASTM F963, EN 7
 
 - Stuffing: fibre fill about 5 g (a little only - the tree stands on tension).
 
-- Optional: 1 circle of cardboard or firm felt for the base. Trace inside the R9 fold ridge and cut the circle 3-5 mm smaller; at the stated gauge it will usually be 55-65 mm across.
+- Optional insert: consider flexible craft canvas, template plastic or a flexible lid material with smooth edges, chosen for the intended use and independently assessed for safety. Cardboard is a household fallback that cannot be washed. Trace inside the R9 ridge and cut a little smaller; actual dimensions and insertion fit depend on the sample. An insert does not make the item washable or safe by itself.
 
 - Notions: stitch marker, tapestry needle, scissors.
 
@@ -616,7 +618,7 @@ Worked in continuous rounds from the base up - no joins, no starting chains. The
 
 ### 1. Tree - one piece, green (contrast optional)
 
-The cone tapers between bobble tiers; the plain round between them keeps each tier distinct. If using a rigid base disc, insert it immediately after Rnd 9 while the opening still has 48 stitches. Begin adding small amounts of stuffing after Rnd 14 and continue every 2-3 rounds - do not wait until the six-stitch tip.
+The cone tapers between bobble tiers; the plain round between them keeps each tier distinct. At Rnd 9 trace the base and prepare the optional insert. For a flexible insert, test whether it can be bent and placed flat through the R14 opening without stretching stitches or cracking; if it cannot, do not force it. Instead insert a suitably assessed rigid insert after R9 while the opening is wider, or omit the insert. Begin light stuffing after R14 and continue every 2–3 rounds.
 
 | Rnd | US terms | UK equivalent | Sts | Note |
 |---|---|---|---|---|
@@ -628,12 +630,12 @@ The cone tapers between bobble tiers; the plain round between them keeps each ti
 | R6 | [4 sc, inc] x 6 | [4 dc, inc] x 6 | (36) | - |
 | R7 | [5 sc, inc] x 6 | [5 dc, inc] x 6 | (42) | - |
 | R8 | [6 sc, inc] x 6 | [6 dc, inc] x 6 | (48) | base = full width |
-| R9 | BLO: sc in each st around | BLO: dc in each st around | (48) | base fold ridge; insert optional disc now |
+| R9 | BLO: sc in each st around | BLO: dc in each st around | (48) | base fold ridge; trace optional insert; rigid insert only if needed now |
 | R10 | [BO, 7 sc] x 6 | [BO, 7 dc] x 6 | (48) | first bobble tier |
 | R11 | sc in each st around | dc in each st around | (48) | - |
 | R12 | [BO, 5 sc, sc2tog] x 6 | [BO, 5 dc, dc2tog] x 6 | (42) | - |
 | R13 | sc in each st around | dc in each st around | (42) | - |
-| R14 | [BO, 4 sc, sc2tog] x 6 | [BO, 4 dc, dc2tog] x 6 | (36) | begin light, progressive stuffing |
+| R14 | [BO, 4 sc, sc2tog] x 6 | [BO, 4 dc, dc2tog] x 6 | (36) | if flexible insert fits, place it; begin light stuffing |
 | R15 | sc in each st around | dc in each st around | (36) | - |
 | R16 | [BO, 3 sc, sc2tog] x 6 | [BO, 3 dc, dc2tog] x 6 | (30) | - |
 | R17 | sc in each st around | dc in each st around | (30) | - |
@@ -649,13 +651,13 @@ The cone tapers between bobble tiers; the plain round between them keeps each ti
 
 Finish: FO with a tail, thread through the last 3 stitches, pull the tip closed and weave the end down through the tree.
 
-Stuffing: only the bottom half needs real fill - a lightly stuffed cone that flexes is nicer than a rigid one. After Rnd 9, trace just inside the fold ridge, cut the optional felt or cardboard disc 3-5 mm smaller than that outline (usually 55-65 mm at the stated gauge), and place it against the inside of the base; it will not pass through the narrowed tip later. Cardboard makes the tree non-washable. Add stuffing progressively from Rnd 14 and keep the upper cone light.
+Stuffing: only the bottom half needs real fill - a lightly stuffed cone that flexes is nicer than a rigid one. After Rnd 9, trace the inside of the fold ridge and prepare an optional insert a little smaller than that outline. At Rnd 14, place a flexible insert only if it passes comfortably and lies flat without damage. If it will not fit, use a suitably assessed rigid insert earlier at R9 or omit it; do not force it through the narrowed opening. Cardboard cannot be washed. Add stuffing progressively from Rnd 14 and keep the upper cone light.
 
 ## Finishing & assembly
 
 - Contrast bobbles: change TO contrast before each bobble, work its five incomplete dc in contrast, then change BACK to green on the bobble's closing pull-through. One or two contrast tiers look best.
 
-- Base: for a shelf decoration, place the optional disc after Rnd 9, keep it flat against the base while you work, and stuff around it gradually.
+- Base: use the optional insert timing and fit checks above; keep it flat and stuff around it gradually.
 
 - Hanging: join any colour at the tip, ch 18, sl st into the same place.
 
