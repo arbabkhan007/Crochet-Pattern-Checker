@@ -21,6 +21,8 @@ patch(14,'**Not changed — verified correct:** all 32 growth rounds (consumptio
 patch(17,"Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The source's 16–18 cm overall-height estimate is therefore not supported by gauge arithmetic and must not be advertised as measured size.","Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The 16–18 cm overall-height estimate is an unverified target; the sum of flat row depths neither proves nor disproves it. Do not advertise a measured size without measuring a complete sample.")
 from review_ns01_04 import apply
 parts=apply(parts)
+from review_ns05_08 import apply as apply_05_08
+parts=apply_05_08(parts)
 parts[14]=(root/'deliverables/ns15-from-scratch/NS15_Fresh_Draft.md').read_text()
 priority=[
 'Muzzle/neck clearance and all leg placements need a made sample.',

@@ -13,9 +13,9 @@
 
 > **Embroidered eyes  ·  Confident beginner  ·  1.5 - 2 hours**  —  Design Code NS 05
 
-A round, squashy duckling in fluffy chenille, worked as a single piece from tail to crown - no body-to-head seam. Only the wings and the beak are sewn on.
+A round, squashy duckling in fluffy chenille, worked as a single piece from base to crown - no body-to-head seam. Only the wings and the beak are sewn on.
 
-**FINISHED SIZE**  About 16 cm (6.25 in) tall and 7.5 cm (3 in) wide in super-bulky chenille (#6) on a 4.5 mm hook.  One seamless body; 2 wings + 1 beak to sew.
+**FINISHED SIZE**  Untested targets: about 16 cm (6.25 in) tall and 7.5 cm (3 in) wide in super-bulky chenille (#6) on a 4.5 mm starting hook. Chenille thickness and hook suitability vary; swatch and measure a complete sample.  One seamless body; 2 wings + 1 beak to sew.
 
 ---
 
@@ -35,7 +35,7 @@ This duck uses embroidered eyes and no plastic eye components, removing that par
 
 ## Gauge & size
 
-Gauge: about 8 mm per stitch and 7 mm per round in super-bulky chenille. Chenille varies between brands, so measure a 12-stitch swatch (about 10 cm) first. Estimated finished size: about 16 cm tall and 7.5 cm wide. Round height cannot simply be multiplied by the total number of rounds in a shaped piece; measure an assembled sample.
+Untested starting gauge: about 8 mm per stitch and 7 mm per round in super-bulky chenille. A 4.5 mm hook may not suit every #6 yarn; test a workable dense swatch and adjust as needed. Chenille varies between brands, so measure a 12-stitch swatch (about 10 cm) first. Estimated finished size: about 16 cm tall and 7.5 cm wide. Round height cannot simply be multiplied by the total number of rounds in a shaped piece; measure an assembled sample.
 
 ## Abbreviations (US terms)
 
@@ -88,18 +88,18 @@ The waist at R10-R12 and the reflare at R13-R14 separate body from head with no 
 | R13 | [2 sc, inc] x 6 | (24) | - |
 | R14 | [3 sc, inc] x 6 | (30) | head begins |
 | R15 | sc in each st around | (30) | - |
-| R16 | sc in each st around | (30) | eyes at R16 - R17 |
+| R16 | sc in each st around | (30) | provisional beak area |
 | R17 | sc in each st around | (30) | - |
-| R18 | sc in each st around | (30) | beak across R16 - R18 |
+| R18 | sc in each st around | (30) | provisional eye line between R18 and R19 |
 | R19 | sc in each st around | (30) | PAUSE: embroider eyes and attach beak before R20 |
 | R20 | [3 sc, dec] x 6 | (24) | - |
 | R21 | [2 sc, dec] x 6 | (18) | stuff head, shape cheeks |
 | R22 | [sc, dec] x 6 | (12) | add final stuffing |
 | R23 | dec x 6 | (6) | close via FLO |
 
-Immediately after Rnd 9, sew on both wings while the body is empty and the 30-stitch opening lets you knot their tails inside; make a second seam pass. Then begin stuffing with Rnd 10 and continue through Rnd 19. Pause again before the head opening narrows: embroider and knot the eyes inside, then sew on the beak with its tail secured inside. Only then work Rnds 20-23, adding the final stuffing as directed. FO with a long tail; thread through the FLO of the 6 remaining stitches, pull tight, knot and bury.
+Immediately after Rnd 9, sew on both wings while the body is empty and the 30-stitch opening lets you knot their tails inside; make a second seam pass. Stuff the body and waist through Rnd 12. Work Rnds 13–19 without stuffing the head cavity. At the Rnd-19 pause, pin the beak and plan the eye positions, then embroider the eyes, sew the beak and knot and bury the ends through the opening. Stuff the head firmly only after finishing the face and before Rnd 20. Work Rnds 20–23, topping up as directed. FO with a long tail; thread through the FLO of the 6 remaining stitches, pull tight, knot and bury.
 
-Smaller head option: skip the R14 reflare (keep R14-R19 at 24) and close with R20 [2 sc, dec] x 6 (18), R21 [sc, dec] x 6 (12), R22 dec x 6 (6).
+Smaller head option: skip the R14 reflare (keep R14–R19 at 24) and close with R20 [2 sc, dec] x 6 (18), R21 [sc, dec] x 6 (12), R22 dec x 6 (6). As a provisional fit adjustment, place the embroidered eyes about 5 stitch positions apart and make the Rnd-1-only beak (10 sts). Pin and test the full face on a sample; do not assume these positions fit.
 
 ### 2. Wings - yellow chenille (make 2)
 
@@ -108,9 +108,10 @@ Smaller head option: skip the R14 reflare (keep R14-R19 at 24) and close with R2
 | R1 | 6 sc in MR | (6) | - |
 | R2 | inc in each st around | (12) | - |
 | R3 | sc in each st around | (12) | - |
-| R4 | sc in each st around | (12) | flatten, sc 6 across both layers |
+| R4 | sc in each st around | (12) | plain round |
+| Closing row | Flatten and sc 6 through both layers | (6) | closes 12 edge stitches in 6 pairs |
 
-Do not stuff. Flatten and sc 6 across both layers to close (12 sts to 6), leaving a flat half-disc about 30 mm across. Sew to the sides spanning R6-R9, angled slightly back.
+Do not stuff. After R4, flatten and work the closing row of 6 sc through both layers. As a rough, untested calculation at 8 mm per stitch, the closed edge may be about 48 mm across and the half-disc about 25–28 mm deep; yarn, curvature and tension affect the result. Pin the closed edge to the side, centred over Rnds 6–9, with the rounded tip angled slightly back. Confirm fit and orientation on a sample before sewing.
 
 ### 3. Beak - orange (make 1, worked around a chain)
 
@@ -128,13 +129,13 @@ Face & assembly - work in this order:
 
 1. Wings: immediately after Rnd 9 and before stuffing, sew one wing to each side over Rnds 6-9, angled slightly back. Make a second seam pass, knot the tails inside and pull-test both wings.
 
-2. Stuff from Rnd 10: fill the body firmly as the waist begins to close - the neck narrows fast. Continue through Rnd 19, then pause again.
+2. Stuff the body and waist during Rnds 10–12. Keep the head cavity unstuffed while working Rnds 13–19 so the inside remains accessible at the face pause.
 
-3. Eyes: immediately after Rnd 19, embroider black eyes between Rnds 16 and 17, seven stitches apart (56 mm along the stitch line on the 76 mm-diameter head). Knot the floss ends inside while the 30-stitch opening is clear.
+3. Eyes: at the Rnd-19 pause, provisionally mark the eyes between Rnds 18 and 19, about seven stitch positions apart (five for the smaller head). Pin the beak below first and check clearance. A starting embroidery is two satin-stitch ovals, each about two stitches wide by three rounds tall, using two strands of floss; adjust to the actual yarn and face. Embroider and knot the ends inside while the head cavity is unstuffed.
 
-4. Beak: still before Rnd 20, pin horizontally across Rnds 16-18, centred between the eyes, and sew around the outer edge; knot and bury the tail inside.
+4. Beak: at the same pause, provisionally pin it across Rnds 15–17, centred below the eyes. Check separation and proportions before sewing around the edge and knotting the tail inside. For the smaller head, start with the 10-stitch beak. Both placement proposals require sample testing.
 
-5. Close: resume at Rnd 20, top up stuffing through Rnd 22, then work Rnd 23, close via the FLO and bury the end.
+5. Close: after the face is secured, stuff the head firmly before Rnd 20. Resume at Rnd 20, top up through Rnd 22, then work Rnd 23, close via the FLO and bury the end. For the smaller-head option follow its R20–R22 closure instead.
 
 The flat orange beak and embroidered eyes avoid plastic facial parts; all sewn attachments still require secure seams and pull-testing.
 
@@ -142,7 +143,7 @@ The flat orange beak and embroidered eyes avoid plastic facial parts; all sewn a
 
 - **Much taller than 16 cm.** Your chenille is thicker than gauge. A 12-stitch swatch at 10 mm per stitch finishes near 20 cm.
 
-- **Much shorter.** Finer yarn - see the size table; DK on 3.0 mm gives 7-8 cm, not 10-12.
+- **Much shorter.** A smaller hook or finer yarn may change size. The DK option lists 2.5–2.75 mm as starting hooks and 7.5–8.5 cm as an untested target; measure a completed sample rather than predicting its size from hook alone.
 
 - **Wings sit on the neck.** Too high. R6-R9 is the body; R10-R12 is the waist.
 
@@ -150,7 +151,7 @@ The flat orange beak and embroidered eyes avoid plastic facial parts; all sewn a
 
 - **Fill shows / head flops.** Hook too large for the yarn, or the waist was under-packed. Pack R10-R12 firmly before the reflare.
 
-- **Cannot reach the body to fill.** You started too late - begin at Rnd 10 while the waist is still 24 stitches wide.
+- **Cannot reach the body to fill.** Begin filling the body and waist during Rnds 10–12, leaving the head cavity clear through the R19 face pause.
 
 ## Making a smaller duck
 
@@ -273,7 +274,7 @@ Work in a continuous spiral unless a piece says otherwise - no joins, no chain 1
 
 ### 1. Body - one no-sew piece
 
-The base is worked up to 48 stitches before the walls begin; the base size sets the whole cat. Stopping at 36 gives a body about 39 mm across that comes out tall and round no matter how firmly it is filled.
+The base is worked up to 48 stitches before the walls begin; the base size sets the whole cat. At the nominal gauge, a 36-stitch oval could be roughly 34 mm wide by 61 mm long, compared with the 48-stitch base estimate of 52 by 79 mm. These are idealised, unmeasured estimates; check a swatch and finished sample rather than assuming the final shape.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -285,7 +286,7 @@ The base is worked up to 48 stitches before the walls begin; the base size sets 
 | R5 | 3 sc, inc, 6 sc, [3 sc, inc] x 3, 6 sc, [3 sc, inc] x 2 | (42) | - |
 | R6 | 4 sc, inc, 6 sc, [4 sc, inc] x 3, 6 sc, [4 sc, inc] x 2 | (48) | BASE AT FULL SIZE |
 | R7 | BLO sc around | (48) | ridge = base edge |
-| R8 | sc in each st around | (48) | place and lock eyes before stuffing |
+| R8 | sc in each st around | (48) | work through R9 before placing eyes |
 | R9 | sc in each st around | (48) | lock eyes; embroider face/chest/paws; then stuff |
 | R10 | [6 sc, dec] x 6 | (42) | - |
 | R11 | [5 sc, dec] x 6 | (36) | - |
@@ -299,11 +300,11 @@ Finish: thread the tail through the front loop of each of the 6 remaining stitch
 
 ### 2. Ears - worked onto the head (make 2)
 
-After the body is closed, join the main yarn to the surface of Rnd 12, leaving about 6 body stitches between the INNER edges of the two ears. For Row 1, insert the hook under one whole body stitch for each sc; these five surface stitches act as the foundation. Work each ear as three short rows:
+After the body is closed, treat one long side of the oval as the front and centre the ears over the face on that side. On Rnd 12, leave about 6 body stitches between the INNER edges of the two ears. For Row 1, join the yarn with a sc under the first whole body stitch; this joining sc counts as stitch 1. Work one sc under each of the next 4 whole stitches, for 5 sc total. Work each ear as three short rows:
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
-| Row 1 | sc in next 5, ch 1, turn | (5) | - |
+| Row 1 | join with sc in first body stitch, sc in next 4, ch 1, turn | (5) | joining sc counts as stitch 1 |
 | Row 2 | dec, sc, dec, ch 1, turn | (3) | - |
 | Row 3 | dec, sc | (2) | the ear tip |
 
@@ -319,13 +320,13 @@ Join the main yarn to the back of the body at about Rnd 9 on the centre line. **
 
 Face & markings:
 
-Eyes: immediately after Rnd 9, fix the 8 mm eyes between Rnds 8 and 9, about 7 stitches apart, LOW and wide on the front (7 sts is about 32 mm, roughly 60% of the body width). Low eyes read as a cat; high eyes read as a bear. Push the stems through and LOCK the washers from the inside. Before stuffing and continuing to Rnd 10, complete the nose, mouth, whisker dots, chest and paws below, knotting and burying every embroidery end inside.
+Eyes: immediately after Rnd 9, fix the 8 mm eyes between Rnds 8 and 9, about 7 stitch positions apart, centred on one long side of the oval. This may wrap the eyes around the curved ends; pin the entire face and test the fit before installing them. Push the stems through and LOCK the washers from the inside. Before stuffing and continuing to Rnd 10, complete the nose, mouth, whisker dots, chest and paws below, knotting and burying every embroidery end inside.
 
 Nose: at the after-Rnd-9 pause, embroider a small pink triangle centred between and just below the eyes, with two short stitches angled down from the point for the mouth; knot the ends inside.
 
 Whisker dots: at the same pause, make three tiny black French knots on each side of the nose and secure the ends inside.
 
-Chest & paws: with white yarn, embroider a soft oval on the chest and two small ovals at the front of the base for tucked paws. Add enough temporary stuffing to judge placement if needed, keep the 48-stitch opening clear, then knot the ends inside and continue stuffing before Rnd 10.
+Chest & paws: provisionally mark the white chest and two tucked-paw ovals low on the front near the base wall and ridge, below the face. Check available space and visibility on the sample before embroidering; avoid crowding the eyes, nose and whisker dots. Add enough temporary stuffing to judge placement if needed, keep the 48-stitch opening clear, then knot the ends inside and continue stuffing before Rnd 10.
 
 Long, low and wide - the BLO ridge and tucked paws make the loaf read as a folded cat.
 
@@ -400,7 +401,7 @@ Tag your makes with **#NovalityStore** and **#MomoTheLoafCat** - We love seeing 
 
 Three palm-sized amigurumi that slip into a coat pocket - Sunny the Sunflower, Waddle the Penguin and Spud the Potato. They share one easy construction and work up in an evening or two.
 
-**FINISHED SIZE**  Sunny: about 3.0 cm across the petals.  Waddle: about 3.8 cm tall.  Spud: about 2.7 cm long.  #4 worsted on a 3.5 mm hook. Sunny’s petals are worked directly onto her centre; Waddle’s wings, chest and beak are sewn on; Spud starts around a chain and closes with one short seam.
+**FINISHED SIZE**  Unmeasured targets: Sunny about 3.0 cm across the petals, Waddle about 3.8 cm tall and Spud about 2.7 cm long. Gauge and complete samples are needed before relying on these figures.  #4 worsted on a 3.5 mm hook. Sunny’s petals are worked directly onto her centre; Waddle’s wings, chest and beak are sewn on; Spud starts around a chain and closes with one short seam.
 
 ---
 
@@ -412,7 +413,7 @@ No finished trio has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Materials
 
-- Yarn: #4 worsted (~250 m / 100 g). The three toys use roughly 8 m total (under 4 g), so scraps are fine. Golden yellow + chocolate (Sunny); black + cream chest + yellow beak (Waddle); warm tan (Spud).
+- Yarn: #4 worsted; use the metreage shown on the chosen yarn label. Approximately 8 m total is an untested planning estimate, not measured usage. Golden yellow + chocolate (Sunny); black + cream chest + yellow beak (Waddle); warm tan (Spud).
 
 - Hook: 3.5 mm (US E/4).
 
@@ -422,7 +423,7 @@ No finished trio has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Gauge & size
 
-Gauge: about 3.5 mm per stitch and 3.2 mm per round in sc. Pocket size means gauge shows - work a swatch; the stated sizes follow from it.
+The stated 3.5 mm per stitch and 3.2 mm per round are untested starting targets for this particular yarn, hook and tension, not a universal worsted gauge. Make a dense swatch and complete samples; other worsted/3.5 mm combinations can measure differently. If your stitch width is 4.5 rather than 3.5 mm, a simple linear scale factor is about 1.29, but shaping and stuffing mean actual finished dimensions must be measured.
 
 ## Abbreviations (US terms)
 
@@ -463,7 +464,7 @@ FO, thread the tail through the front loops of the six remaining stitches, pull 
 |---|---|---|---|
 | Petal | after closing the centre, join yellow with a sl st in any EXPOSED front loop of Rnd 3 (this counts as the first sl st); (sc, hdc, sc) in next front loop, [sl st in next front loop, (sc, hdc, sc) in next front loop] x 8, sl st to the first sl st, FO | (36) | 9 petals; use Rnd 3 front loops only |
 
-Count check: Rnd 4 was worked BLO, so all 18 front loops of Rnd 3 are visible after the cushion is closed. The joining slip stitch counts as the first of 9 slip stitches. 9 sl sts plus 9 petals of (sc, hdc, sc) = 9 + 27 = 36 stitches, using exactly 2 exposed front loops per petal set. The slip stitch sits in the valley between petals; work this round loosely (use a 4 mm hook for this round only if it pulls tight). FO and weave in.
+Count check: Rnd 4 was worked BLO, so all 18 front loops of Rnd 3 are visible after the cushion is closed. The joining slip stitch counts as the first of 9 slip stitches. 9 valley sl sts plus 9 petals of (sc, hdc, sc) = 9 + 27 = 36 counted stitches, using exactly 2 exposed front loops per petal set. The final closing sl st is an additional uncounted join, separate from the 9 valley sl sts. The slip stitch sits in the valley between petals; work this round loosely (use a 4 mm hook for this round only if it pulls tight). FO and weave in.
 
 Face: if using safety eyes, insert the posts between Rnds 2 and 3, 3 stitches apart, and LOCK the washers immediately after Rnd 4. At the same pause, embroider a smiling mouth across Rnds 2-3 and knot its ends inside before the decreases and stuffing; do not wait until the centre is closed. If embroidering the eyes, 4 stitches apart also fits - complete and secure them at this same pause.
 
@@ -471,7 +472,7 @@ Face: if using safety eyes, insert the posts between Rnds 2 and 3, 3 stitches ap
 
 #### Body - black
 
-**Preparation:** make both wings, the chest patch and the beak from the subsections below before starting the body. They are attached at the Rnd-9 pause while their tails can still be secured inside.
+**Preparation:** make both wings, the chest patch and the beak from the subsections below before starting the body. Begin attaching them at the Rnd-9 pause while their tails can still be secured inside. The provisional chest placement may extend into Rnds 10–11 and require finishing its lower seam after those rounds; test the sequence on a sample.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -479,7 +480,7 @@ Face: if using safety eyes, insert the posts between Rnds 2 and 3, 3 stitches ap
 | R2 | inc in each st around | (12) | - |
 | R3 | [sc, inc] x 6 | (18) | position eyes between Rnds 3 and 4 |
 | R4-6 | sc in each st around (3 rnd) | (18) | - |
-| R7 | [2 sc, inc] x 6 | (24) | chest over R4-8 |
+| R7 | [2 sc, inc] x 6 | (24) | mark provisional chest area; test fit |
 | R8-9 | sc in each st around (2 rnd) | (24) | after R9: lock eyes, attach all pieces and embroider blush before R10 |
 | R10 | [2 sc, dec] x 6 | (18) | - |
 | R11 | [sc, dec] x 6 | (12) | - |
@@ -505,7 +506,7 @@ FO with a 15 cm tail and do not stuff. At the Body Rnd-9 pause, sew the wings to
 | R1 | sc in 2nd ch, 3 sc, 3 sc in last ch, then down the other side 3 sc, 2 sc in last ch | (12) | - |
 | R2 | inc, 3 sc, inc x 3, 3 sc, inc x 2 | (18) | - |
 
-FO with a tail. At the Body Rnd-9 pause, add enough stuffing to round the body while keeping the opening clear, then sew the full oval perimeter onto the front over Rnds 4-8 and knot the tail inside. Do not pull the seam tight: the curved body will let the centre puff naturally. A complete perimeter is more secure than leaving the side edges open.
+FO with a tail. At the Body Rnd-9 pause, add enough stuffing to round the body while keeping the opening clear, then provisionally orient the oval vertically on the front below the face, around Rnds 5–11 if it fits; pin and check available space and eye/beak clearance before sewing the full perimeter and knotting the tail inside. At the R9 pause, Rnds 10–11 are not yet worked: if the patch extends there, secure its tail temporarily, complete R10–11, then finish the seam from outside and weave the tail securely through the body. Test this sequence on a sample. Do not pull the seam tight: the curved body will let the centre puff naturally. A complete perimeter is more secure than leaving the side edges open.
 
 #### Beak - yellow
 
@@ -515,7 +516,7 @@ FO with a tail. At the Body Rnd-9 pause, add enough stuffing to round the body w
 | R2 | inc x 3 | (6) | - |
 | R3 | sc in each st around | (6) | - |
 
-FO and do not stuff. At the Body Rnd-9 pause, place the safety-eye posts between Rnds 3 and 4, 3 stitches apart and LOCK both washers. Sew the beak centred between them, angled slightly down, and knot the tail inside. Add optional short pink blush stitches now and knot their ends inside. Complete all of this before Rnd 10 starts the decreases.
+FO and do not stuff. At the Body Rnd-9 pause, place the safety-eye posts between Rnds 3 and 4, 3 stitches apart and LOCK both washers. Pin the beak centred below the eye line, provisionally around Rnds 5–6 and angled slightly down; check clearance from the eyes and chest patch, then sew it and knot the tail inside. Add optional short pink blush stitches now and knot their ends inside. Complete all of this before Rnd 10 starts the decreases.
 
 ### 3. Spud the Potato
 
@@ -536,7 +537,7 @@ Spud is worked as an oval around a chain, then flat-stitched closed so the seam 
 
 Closing: leave a 20 cm tail. With the body flat, whip-stitch the remaining opening closed along the flat top so the seam reads as the potato's natural crease; weave the end inside.
 
-Face: between Rnds 4 and 5 on the broad side, use 4 or 5 unworked stitches between the two eye-post positions as a provisional starting point. Check the spacing and washer fit on a sample before deciding; the original intended spacing and 27 mm face width are unverified. Immediately after Rnd 6, install washers according to their manufacturer and embroider a small open mouth; knot and bury the floss ends inside before Rnd 7 begins decreasing.
+Face: between Rnds 4 and 5 on the broad side, use 4 or 5 unworked stitches between the two eye-post positions as a provisional starting point. Check the spacing and washer fit on a sample before deciding; positions may wrap around the curved ends. The original intended spacing and 27 mm face width are unverified. Also assess whether the stuffed shape reads as intended. Immediately after Rnd 6, install washers according to their manufacturer and embroider a small open mouth; knot and bury the floss ends inside before Rnd 7 begins decreasing.
 
 ## Finishing & assembly
 
@@ -544,7 +545,7 @@ Before you finish, check each toy: Sunny has 9 even petals and a closed brown ce
 
 ## Troubleshooting
 
-- **Petal edges curl / centre will not close.** Use invisible decreases on the centre's Rnd 5 and pull the closing snug. Nine petal repeats use exactly 18 stitches (two each) - check Rnd 3 is (18) and you slip-stitched once per repeat.
+- **Petal edges curl / centre will not close.** Use invisible decreases on the centre's Rnd 5 and pull the closing snug. Nine petal repeats use exactly 18 exposed front loops (two each) - check Rnd 3 is (18) and you slip-stitched once per repeat.
 
 - **Petals sit flat.** Work the three stitches in one stitch loosely, or use a 4 mm hook for the petal round only.
 
@@ -558,7 +559,7 @@ Before you finish, check each toy: Sunny has 9 even petals and a closed brown ce
 
 ## Making a bigger trio
 
-Use bulky (#5) yarn with a 4.5 mm hook and make a dense swatch targeting about 4.5 mm per sc (about 1.3x the original gauge): Sunny ~3.9 cm, Waddle ~4.9 cm, Spud ~3.5 cm. Stitch counts do not change. Do not hold worsted yarn double on the original 3.5 mm hook; that combination is usually too tight to work safely or evenly.
+For a larger experiment, try bulky (#5) yarn with a 4.5 mm starting hook and make a dense swatch. The former 3.9, 4.9 and 3.5 cm sizes are untested projections, not measured outcomes; measure each completed toy. Stitch counts do not change. Do not hold worsted yarn double on the original 3.5 mm hook; that combination is usually too tight to work safely or evenly.
 
 ## Colorways
 
@@ -637,7 +638,7 @@ No finished Ember has been shown by Novality Store to comply with ASTM F963, EN 
 
 ## Gauge & size
 
-Gauge: about 4.5 mm per stitch and 4.3 mm per round. Check on the body after Rnd 5 - 30 stitches should measure about 43 mm across when filled. If your stitches are wider, crochet more tightly or drop to a 3.0 mm hook or the stuffing will show.
+Gauge: about 4.5 mm per stitch and 4.3 mm per round. Rnd 5 is a flat increase disc: measure the relaxed disc at this point; about 43 mm is an untested gauge-based estimate. Swatch and adjust hook or tension as needed for a dense fabric; measure the completed stuffed sample separately.
 
 ## Abbreviations (US terms)
 
@@ -671,7 +672,7 @@ Finished height, wingspan and tail length are untested targets. Shaping and join
 
 ### 1. Head - main colour (worked top-down)
 
-Worked top-down and LEFT OPEN - stop at 18 stitches, then fasten off without cinching the opening. Place the eye stems after Rnd 8 while the head is still wide open. Leave a long tail if you want a spare sewing strand. A big head is what makes a dragon read as a baby dragon. Two straight rounds only, then the decreases.
+Before starting the head, make the snout in section 2 so it can be pinned while the head is open. Work the head top-down and LEFT OPEN - stop at 18 stitches, then fasten off without cinching the opening. Place the eye stems after Rnd 8 while the head is still wide open, after testing snout clearance. Leave a long tail if you want a spare sewing strand. A big head is what makes a dragon read as a baby dragon. Two straight rounds only, then the decreases.
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
@@ -681,13 +682,13 @@ Worked top-down and LEFT OPEN - stop at 18 stitches, then fasten off without cin
 | R4 | [2 sc, inc] x 6 | (24) | - |
 | R5 | [3 sc, inc] x 6 | (30) | - |
 | R6 | [4 sc, inc] x 6 | (36) | head at full width |
-| R7 | sc in each st around | (36) | eyes at R7 - R8 |
+| R7 | sc in each st around | (36) | proposed eye line between R6 and R7 |
 | R8 | sc in each st around | (36) | insert and LOCK eye washers now |
 | R9 | [4 sc, dec] x 6 | (30) | - |
 | R10 | [3 sc, dec] x 6 | (24) | begin stuffing |
 | R11 | [2 sc, dec] x 6 | (18) | LEAVE OPEN - matches neck |
 
-After Rnd 8, place the eye stems between Rnds 7 and 8, eight stitches apart, and lock both washers while the opening is still wide. Continue Rnds 9-11, stuffing firmly from Rnd 10. After Rnd 11, FO without decreasing or cinching; leave the 18-stitch edge open for sewing to the body's neck. Sew on the snout after the head is shaped. If embroidering eyes instead, complete them before joining the head to the body.
+After Rnd 8, provisionally place the eye stems between Rnds 6 and 7, eight stitches apart, after pinning the snout and checking clearance; and lock both washers while the opening is still wide. Continue Rnds 9-11, stuffing firmly from Rnd 10. After Rnd 11, FO without decreasing or cinching; leave the 18-stitch edge open for sewing to the body's neck. Sew on the snout after the head is shaped. If embroidering eyes instead, complete them before joining the head to the body.
 
 ### 2. Snout (make 1) - main colour
 
@@ -699,7 +700,7 @@ After Rnd 8, place the eye stems between Rnds 7 and 8, eight stitches apart, and
 | R4 | sc in each st around | (12) | - |
 | R5 | sc in each st around | (12) | - |
 
-Finish: FO with a long tail and stuff lightly. Before attaching, embroider two small nostrils at the tip and knot their ends inside through the open 12-stitch edge. Pin the snout centred on Rnds 8-11 of the head, just below the eye line. Pin the head and body together before sewing to check that the snout does not obstruct the 18-stitch neck edge; adjust as needed on a sample. Then sew the snout all the way around. It must project past the curve of the head, not sit flush - a dragon without a projecting snout reads as a bear.
+Finish: FO with a long tail and stuff lightly. Before attaching, embroider two small nostrils at the tip and knot their ends inside through the open 12-stitch edge. Provisionally pin the snout centred on Rnds 8–10 of the head, below the proposed R6–R7 eye line, and check actual clearance. Pin the head and body together before sewing to check that the snout does not obstruct the 18-stitch neck edge; adjust as needed on a sample. Then sew the snout all the way around. It must project past the curve of the head, not sit flush - a dragon without a projecting snout reads as a bear.
 
 ### 3. Body - main colour (worked bottom-up)
 
@@ -716,7 +717,7 @@ Worked bottom-up. The neck is left open at 18 stitches so the head can be seated
 | R7 | sc in each st around | (30) | - |
 | R8 | sc in each st around | (30) | front legs at R8 |
 | R9 | sc in each st around | (30) | - |
-| R10 | [3 sc, dec] x 6 | (24) | wings at R10 - R11 |
+| R10 | [3 sc, dec] x 6 | (24) | provisional side wing placement; test fit |
 | R11 | sc in each st around | (24) | - |
 | R12 | [2 sc, dec] x 6 | (18) | stuff firmly |
 | R13 | sc in each st around | (18) | LEAVE THE NECK OPEN |
@@ -736,7 +737,7 @@ Finish: FO with a 40 cm tail; do not close. When you join the head, ladder-stitc
 | R7 | sc in each st around | (9) | front legs only |
 | R8 | sc in each st around | (9) | front legs only |
 
-Finish: stuff the lower half lightly and leave the top 3 rounds soft; FO with a long tail. Press the 9-stitch opening flat - 4 stitches in front, 4 behind, the odd stitch tucked into the fold - and the leg mouth sews shut when you attach it. The pairs are different lengths on purpose: back legs (6 rnd / 26 mm) attach at Rnd 6, 26 mm up; front legs (8 rnd / 34 mm) attach at Rnd 8, 34 mm up. A higher join needs a longer leg so all four feet reach the table. Sew each pair about eight stitches apart; angle the back legs under as haunches and the front legs slightly forward. The body rests on the table - the legs pose, they don't lift her.
+Finish: stuff the lower half lightly and leave the top 3 rounds soft; FO with a long tail. Press the 9-stitch opening flat - 4 stitches in front, 4 behind, the odd stitch tucked into the fold - and the leg mouth sews shut when you attach it. Provisional placement: back legs attach at Rnd 6 and front legs at Rnd 8. The front legs have two more rounds; this does not establish an exact vertical join height or guarantee contact. Lay the legs forward and outward along the table, with haunches angled under. Pin and adjust all four legs on a sample, checking that the body rests on its base and the legs do not lift it before sewing.
 
 ### 5. Tail - main colour
 
@@ -778,12 +779,12 @@ Ch 11. Work in turned rows (ch 1 and turn at each row end):
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
 | Found. | ch 11 | - | - |
-| Row 1 | from the 2nd ch: sc in 4, hdc in 3, dc in 3 | (10) | - |
-| Row 2 | sc in 3, hdc in 3, dc in 4 | (10) | - |
-| Row 3 | sc in 2, hdc in 4, dc in 4 | (10) | - |
+| Row 1 | from the 2nd ch: sc in 4, hdc in 3, dc in 3; ch 1, turn | (10) | - |
+| Row 2 | sc in 3, hdc in 3, dc in 4; ch 1, turn | (10) | - |
+| Row 3 | sc in 2, hdc in 4, dc in 4; ch 1, turn | (10) | - |
 | Row 4 | sl st in first 2, (sc, hdc, dc, hdc, sc) all in next st, sl st in next 2, (sc, hdc, dc, hdc, sc) all in next st, sl st in last 4 | (18) | scalloped edge - FO with a 25 cm tail |
 
-The scallop maths: the slip-stitch anchors are 2 + 2 + 4 = eight stitches; the two shells each fan from a single stitch (2 more), so all 10 stitches of Row 3 are consumed and nothing is left over. Pin the straight inner edge across Rnds 10-11 and sew the WHOLE edge so the scalloped edge stays free.
+The scallop maths: the slip-stitch anchors are 2 + 2 + 4 = eight stitches; the two shells each fan from a single stitch (2 more), so all 10 stitches of Row 3 are consumed and nothing is left over. Provisionally pin each wing’s straight foundation edge up the side of the body, roughly over Rnds 8–12, keeping at least 4 stitches at back centre free for the spike strip. Check the available length, both wings and spike strip on a complete sample; adjust the edge path if needed before sewing it securely, leaving scallops free. Finished wingspan is unmeasured.
 
 ### 8. Spike strip - contrast colour
 
@@ -801,9 +802,9 @@ At the stated gauge, the foundation is about 13.5-15 cm long. PIN the whole stri
 
 Assembly - work in this order:
 
-1. Eyes were inserted between Rnds 7 and 8 and the washers locked immediately after Rnd 8, before the head was stuffed. If embroidering instead, stitch them now.
+1. Eyes were provisionally positioned between Rnds 6 and 7 after checking the snout, then washers installed immediately after Rnd 8, before the head was stuffed. If embroidering instead, stitch them now.
 
-2. Embroider and secure the nostrils inside the still-open snout, then sew the snout to the shaped head, centred on Rnds 8-11 below the eye line.
+2. Embroider and secure the nostrils inside the still-open snout, then pin the snout on the shaped head around Rnds 8–10 below the proposed eye line. Check that the eyes and the open R11 neck edge stay clear before sewing; adjust the sample if necessary.
 
 3. Horns to the crown, 6 stitches apart, angled back.
 
@@ -813,7 +814,7 @@ Assembly - work in this order:
 
 6. Tail to the back of the body at Rnds 4-6.
 
-7. Wings across Rnds 10-11, sewn along the whole straight edge.
+7. Pin the wings up the sides around Rnds 8–12, keeping the back-centre spike route clear; confirm fit, then sew the straight edges as described in the wing section.
 
 8. Spike strip LAST - pin from crown to tail tip before you sew a single stitch.
 
@@ -821,7 +822,7 @@ Assembly - work in this order:
 
 - **Head flops forward.** Pack the neck firmly before closing and make the second ladder-stitch pass tight. If it still moves, the edges did not match - both head and neck must be open at 18 stitches.
 
-- **Rocks back onto haunches.** The legs are all the same length and they cannot be. Back legs attach 26 mm up, front 34 mm up - work the back legs 6 rounds and the front 8.
+- **Rocks back onto haunches.** Re-pin the six-round back legs and eight-round front legs so the feet and base contact the surface. Rnd numbers on the shaped base are not measured elevations; adjust and test the sample.
 
 - **Will not sit.** Legs sewn too high, or the base is under-stuffed. Back legs on Rnd 6, front on Rnd 8; keep the lower body firm enough to sit on.
 
@@ -831,7 +832,7 @@ Assembly - work in this order:
 
 - **Looks like a bear.** The snout is missing or under-stuffed - it must project past the dome of the head.
 
-- **Stuffing shows through.** Gauge too loose - 30 stitches should measure 43 mm across. Crochet tighter or drop to a 3.0 mm hook.
+- **Stuffing shows through.** Test a denser fabric or smaller hook; the 43 mm flat-disc estimate is not a validated limit.
 
 ## Colorways
 

@@ -18,7 +18,7 @@ The 17-pattern editorial collection is grouped into four Markdown files: NS-01�
 - **NS-15 wreath:** use the latest fresh NS-15 rewrite, not the older 12-stitch draft. The 40-stitch tube, mini designs, hanger and estimated yarn use are provisional.
 - **NS-17 goat/lamb:** distinguish the unmeasured 16–18 cm target from flat-row arithmetic, which cannot prove or disprove assembled height.
 
-Other than the subsequent NS-04 R4/R5 and leg revision described below, no other stitch tables were changed during this grouping. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
+The subsequent NS-01–08 review revisions are described below; the remaining patterns retain their earlier editorial text. Existing wording and measurements in the source may still contain unresolved issues; a targeted edit is not a complete correction of that pattern. Per-pattern reminders in the files identify some, not all, of those issues.
 
 ## NS-01–04 review revision
 
@@ -26,8 +26,17 @@ Applied the supplied placement and contradiction review to the first batch. **NS
 
 The targeted executable `check_review_ns01_04.py` confirmed Coco’s new body transitions R4 18→24, R5 24→30, R6 30→36, R10 36→32 and R11 32→36, plus selected source references. It does **not** recheck every count in the four patterns, verify seam topology or establish physical placement. The supplied review's broad arithmetic assessment has not been independently validated in full. The previous wording “no other stitch tables were changed during this grouping” applies to the original grouping, not this new NS-04 redesign.
 
+## NS-05–08 review revision
+
+- **NS-05 Duck:** body/waist stuffing now precedes an unstuffed-head face pause; head stuffing follows it. Added proposed eye/beak placement, a smaller-head face route, a separately labelled six-stitch wing closure and the review's wing-size calculation as an unmeasured estimate. Updated DK wording and embroidery starting guidance.
+- **NS-06 Momo:** clarified the R9 eye pause and counted joining sc in the ear, centred the face on the long side, and labelled the smaller-base dimensions as idealised estimates. Markings are moved provisionally toward the base and must be checked on a sample.
+- **NS-07 Trio:** retained the original worsted/3.5 mm route, but removed the unsupported metreage and treated its 3.5 mm stitch width and every size as unverified. A different hook or yarn does not determine gauge by itself; no new 4.5 mm measurement or finished size is asserted. Clarified Sunny's extra uncounted join and proposed Waddle/Spud layout checks, including how to finish a chest patch extending into rounds not yet worked at the R9 pause.
+- **NS-08 Ember:** removed nominal leg-height claims, described a provisional posed-leg check and up-the-side wing placement with a clear spike route, proposed raising the eye line and pinning the snout clear of the neck, and made wing turns explicit. The head instructions require making the snout in advance for the R8 clearance check.
+
+The face positions, wing routes, mini dimensions and gauge assumptions are **paper proposals, not made-sample results**. `check_review_ns05_08.py` checks selected source fragments and a few count calculations (duck smaller-head closure, Momo's ear, Sunny's petals and Ember's wing); it does not independently verify every row, physical appearance, geometry or safety.
+
 ## Audit scope and next steps
 
 The earlier table scan parsed 530 of 553 narrowly defined candidate rows; 23 were unsupported and some patterns were outside its recognized table format. Those results are not whole-pattern passes. Selected follow-up arithmetic and approximate stitch-anchor visualizations also did not establish real fabric shape, full construction or safety. Independently review all instructions, variants and assembly, then have complete samples test-crocheted, measured, weighed and assessed for their intended use and market.
 
-For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.
+For reproducibility, run `python deliverables/collection-editorial-batches/build_batches.py` from the repository root. It reads `source_original.txt` and the tracked `deliverables/ns15-from-scratch/NS15_Fresh_Draft.md`, applies the targeted edits in `review_ns01_04.py` and `review_ns05_08.py` and regenerates the four batch files. Source collection SHA-256: `5a582dad05b0e92ca6990a026963f5702c6c5231bb065e9a22d023a4e34a5fe9`.
