@@ -26,6 +26,7 @@ Gauge, yarn, hooks, USâ†”UK conversion, diagrams, 3D simulation, and printa
 - ðŸ“„ **Shareable HTML reports** â€” verdict, stitch-count ladder, findings; printable pattern sheets (WeasyPrint PDF)
 - ðŸŒ **Web app + REST API** â€” FastAPI with CORS, OpenAPI docs at `/docs`, Docker one-command deploy
 - ðŸ”’ **Deterministic & honest** â€” written counts only; estimates always name their assumptions. No photo counting, no invented sizes.
+- 🧩 **Axiom engine** — formal, explainable verification that a pattern is *constructible as written*: proves non-negative counts, executability on the virtual hook, stated-count agreement, a real foundation, bounded growth, form closure and unimodal topology — no physical prototype needed. Axiom sets are pluggable via a safe DSL for other crafts.
 
 ## ðŸš€ Quick start
 
@@ -36,6 +37,9 @@ python -m pip install -e ".[dev]"
 
 # Check a pattern (exit 1 on errors)
 crochet-check check examples/amigurumi.txt
+
+# Prove a pattern is constructible (axiom engine, no physical test)
+crochet-check verify examples/amigurumi.txt
 
 # Web app (UI + API)
 crochet-check serve --port 8000
@@ -57,6 +61,8 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
 | `POST /api/render` Â· `/api/simulate` | Diagrams, stitch maps, 3D simulation |
 | `POST /api/gauge` | Gauge swatch â†’ finished size (estimate) |
 | `POST /api/chart` | Stitch-count ladder and silhouette from written counts |
+| `POST /api/verify` | Axiom-engine proof a pattern is constructible (no physical test) |
+| `GET /api/verify/axioms` | Catalog of axioms that run for a craft |
 | `POST /api/yarn` Â· `GET /api/hooks` | Yardage estimate Â· hook recommendation |
 | `POST /api/convert` | US â†” UK terminology conversion |
 | `POST /api/report` Â· `/api/pdf` | Shareable HTML report Â· printable sheet |
@@ -74,6 +80,7 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
 | `crochet-check measure` / `yarn-calc` / `progress` | Estimates & round checklist |
 | `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
 | `crochet-check serve` | Web app + API |
+| `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
 
 ---
 

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "AX.KNIT.FOUNDATION",
+    "title": "First row casts on",
+    "description": "The first step must create stitches from nothing (a cast-on), not work into a previous row that does not exist.",
+    "severity": "error",
+    "forall": "step",
+    "where": "step.index == 0",
+    "assert": "step.prev is None and step.produced > 0"
+  },
+  {
+    "id": "AX.KNIT.NO_OVERDOUBLE",
+    "title": "No single row more than doubles",
+    "description": "A non-foundation row may not more than double the live stitch count without recording the increases.",
+    "severity": "warning",
+    "forall": "step",
+    "where": "step.prev is not None",
+    "assert": "step.produced <= 2 * step.prev"
+  },
+  {
+    "id": "AX.KNIT.RETAINS_STITCH",
+    "title": "Finished piece retains a stitch",
+    "description": "After binding off, at least one stitch must remain for the piece to be closed.",
+    "severity": "warning",
+    "forall": "trace",
+    "assert": "trace.final_count >= 1"
+  }
+]

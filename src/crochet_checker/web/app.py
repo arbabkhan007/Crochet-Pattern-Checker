@@ -30,6 +30,7 @@ from ..simulation.stitch_sim import simulate_stitches, stitch_map_svg
 from .import_url import ImportError_, import_pattern_page
 from ..validation import validate_pattern
 from ..visualization import measure_pattern, render_2d_preview
+from ..axioms import get_axiom_set, list_crafts, verify_pattern_axioms
 
 app = FastAPI(
     title="Crochet Pattern Checker",
@@ -310,6 +311,49 @@ async def generate_pdf(request: PdfRequest, designer: str | None = None):
         return {"html": html, "status": "success", "template": template, "page_size": page_size, "large_print": bool(request.large_print), "landscape": bool(request.landscape), "duplex": bool(request.duplex), "cards": bool(request.cards)}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+class VerifyRequest(BaseModel):
+    pattern_text: str = Field(min_length=1, max_length=200_000)
+    craft: str = "crochet"
+    dsl_specs: list[dict] | None = None
+
+
+@app.post("/api/verify")
+async def verify_pattern_axioms_endpoint(request: VerifyRequest):
+    """Formal, explainable verification of a pattern via the axiom engine.
+
+    Returns a proof: every axiom's status plus the virtual-hook execution trace.
+    This answers 'can this be constructed as written?' without physical testing.
+    """
+    try:
+        proof = verify_pattern_axioms(
+            request.pattern_text, craft=request.craft, dsl_specs=request.dsl_specs
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return proof.to_dict()
+
+
+@app.get("/api/verify/axioms")
+async def list_axioms(craft: str = "crochet"):
+    """Catalog of axioms that would run for a given craft (generic + craft + DSL)."""
+    axioms = get_axiom_set(craft)
+    return {
+        "craft": craft,
+        "available_crafts": list_crafts(),
+        "axiom_count": len(axioms),
+        "axioms": [
+            {
+                "id": ax.id,
+                "title": ax.title,
+                "severity": ax.severity.value,
+                "kind": ax.kind,
+                "description": ax.description,
+            }
+            for ax in axioms
+        ],
+    }
 
 
 @app.get("/api/health")
