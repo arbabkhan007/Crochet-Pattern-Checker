@@ -1,0 +1,7 @@
+diff --git a/Crochet-Pattern-Checker b/Crochet-Pattern-Checker
+new file mode 160000
+index 000000000..31cfa2877
+--- /dev/null
++++ b/Crochet-Pattern-Checker
+@@ -0,0 +1 @@
++Subproject commit 31cfa2877ef35fe5b4e4602a3f21f57661d34bbc

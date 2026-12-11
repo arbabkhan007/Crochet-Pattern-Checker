@@ -758,6 +758,77 @@ def serve_cmd(host, port):
     uvicorn.run("crochet_checker.web.app:app", host=host, port=port)
 
 
+@cli.command("verify")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.option("--craft", default="crochet", show_default=True,
+              help="Axiom set to use (crochet, knitting, ...). Other crafts need --dsl axioms.")
+@click.option("--dsl", "dsl_file", type=click.Path(exists=True), default=None,
+              help="Optional JSON file of custom DSL axioms for other crafts.")
+@click.option("--json", "output_json", is_flag=True, help="Emit the proof as JSON.")
+def verify_cmd(pattern_file, craft, dsl_file, output_json):
+    """Prove the pattern is constructible via the axiom engine (no physical test).
+
+    Runs the verification machine: builds an execution trace, proves the generic
+    invariants (non-negative counts, executability, stated-count agreement) and
+    the craft axioms (foundation, bounded growth, closure, topology). A FAILED
+    proof points at the exact step that cannot be worked.
+    """
+    from crochet_checker.axioms import verify_pattern_axioms
+    from crochet_checker.utils import read_pattern_file
+
+    text = read_pattern_file(pattern_file)
+    dsl_specs = None
+    if dsl_file:
+        dsl_specs = json.loads(Path(dsl_file).read_text(encoding="utf-8"))
+    proof = verify_pattern_axioms(text, craft=craft, dsl_specs=dsl_specs)
+    if output_json:
+        click.echo(json.dumps(proof.to_dict(), indent=2, default=str))
+        if proof.status == "FAILED":
+            sys.exit(1)
+        return
+    _display_proof(proof)
+    if proof.status == "FAILED":
+        sys.exit(1)
+
+
+def _display_proof(proof):
+    colors = {
+        "PROVED": "green",
+        "PROVED_WITH_WARNINGS": "yellow",
+        "FAILED": "red",
+        "INCONCLUSIVE": "orange3",
+        "NO_AXIOMS": "white",
+    }
+    c = colors.get(proof.status, "white")
+    t = Text()
+    t.append("Axiom proof: ", style="bold")
+    t.append(proof.status, style=f"bold {c}")
+    t.append(
+        f"  |  {proof.proved} proved, {proof.failed} failed, "
+        f"{proof.skipped} skipped, {proof.inconclusive} inconclusive",
+        style="bold",
+    )
+    console.print(Panel(t, title="Axiom Engine", border_style=c))
+
+    table = Table(title=f"Craft: {proof.craft}")
+    table.add_column("Axiom", style="cyan")
+    table.add_column("Severity")
+    table.add_column("Status")
+    table.add_column("Detail")
+    for r in proof.results:
+        detail = r.derivation[0] if r.derivation else (r.location or "")
+        table.add_row(r.axiom_id, r.severity, r.status, detail)
+    console.print(table)
+
+    console.print("\n[bold]Virtual-hook execution trace[/bold]")
+    for line in proof.machine_log:
+        console.print(f"  {line}")
+    console.print(
+        "\n[dim]PROVED means the written pattern is constructible under these axioms; "
+        "it is not a physical swatch or a measurement.[/dim]"
+    )
+
+
 def main():
     cli()
 
