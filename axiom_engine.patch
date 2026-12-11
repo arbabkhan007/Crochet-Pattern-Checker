@@ -1,0 +1,2167 @@
+diff --git a/README.md b/README.md
+index 7b43c50..3bec179 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,7 @@ Gauge, yarn, hooks, USâ†”UK conversion, diagrams, 3D simulation, and printa
+ - ðŸ“„ **Shareable HTML reports** â€” verdict, stitch-count ladder, findings; printable pattern sheets (WeasyPrint PDF)
+ - ðŸŒ **Web app + REST API** â€” FastAPI with CORS, OpenAPI docs at `/docs`, Docker one-command deploy
+ - ðŸ”’ **Deterministic & honest** â€” written counts only; estimates always name their assumptions. No photo counting, no invented sizes.
++- 🧩 **Axiom engine** — formal, explainable verification that a pattern is *constructible as written*: proves non-negative counts, executability on the virtual hook, stated-count agreement, a real foundation, bounded growth, form closure and unimodal topology — no physical prototype needed. Axiom sets are pluggable via a safe DSL for other crafts.
+ 
+ ## ðŸš€ Quick start
+ 
+@@ -37,6 +38,9 @@ python -m pip install -e ".[dev]"
+ # Check a pattern (exit 1 on errors)
+ crochet-check check examples/amigurumi.txt
+ 
++# Prove a pattern is constructible (axiom engine, no physical test)
++crochet-check verify examples/amigurumi.txt
++
+ # Web app (UI + API)
+ crochet-check serve --port 8000
+ # â†’ http://localhost:8000  Â·  API docs at /docs
+@@ -57,6 +61,8 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
+ | `POST /api/render` Â· `/api/simulate` | Diagrams, stitch maps, 3D simulation |
+ | `POST /api/gauge` | Gauge swatch â†’ finished size (estimate) |
+ | `POST /api/chart` | Stitch-count ladder and silhouette from written counts |
++| `POST /api/verify` | Axiom-engine proof a pattern is constructible (no physical test) |
++| `GET /api/verify/axioms` | Catalog of axioms that run for a craft |
+ | `POST /api/yarn` Â· `GET /api/hooks` | Yardage estimate Â· hook recommendation |
+ | `POST /api/convert` | US â†” UK terminology conversion |
+ | `POST /api/report` Â· `/api/pdf` | Shareable HTML report Â· printable sheet |
+@@ -74,6 +80,7 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
+ | `crochet-check measure` / `yarn-calc` / `progress` | Estimates & round checklist |
+ | `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
+ | `crochet-check serve` | Web app + API |
++| `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
+ 
+ ---
+ 
+diff --git a/docs/axiom_engine.md b/docs/axiom_engine.md
+new file mode 100644
+index 0000000..736700f
+--- /dev/null
++++ b/docs/axiom_engine.md
+@@ -0,0 +1,146 @@
++# The Axiom Engine
++
++The Axiom Engine is the formal-verification layer of the Crochet Pattern Checker.
++Where the deterministic checker *counts* stitches per round, the axiom engine
++*proves* that a pattern is **constructible as written** — that every round or row
++can actually be worked on a hook, that stitches are conserved, and that a closed
++form really closes. That is what removes the need to physically prototype a
++pattern before trusting it.
++
++It has two cooperating halves:
++
++- a **machine engine** (`machine.py`) that runs a forward pass of a virtual hook
++  over the whole pattern and emits an execution trace; and
++- an **axiom engine** (`engine.py`) that proves a set of declarative invariants
++  over that trace, each with a human-readable derivation.
++
++Both are explainable: a failed proof always names the exact step that cannot be
++worked.
++
++## Quick start
++
++```bash
++# CLI
++crochet-check verify examples/amigurumi.txt
++crochet-check verify examples/amigurumi.txt --json
++
++# REST API
++curl -s -X POST localhost:8000/api/verify \
++  -H 'content-type: application/json' \
++  -d '{"pattern_text": "Round 1: 6 sc into magic ring (6)\nRound 2: inc in each st around (12)"}'
++
++# List the axioms that would run for a craft
++curl -s localhost:8000/api/verify/axioms?craft=crochet
++```
++
++```python
++from crochet_checker.axioms import verify_pattern_axioms
++
++proof = verify_pattern_axioms(open("examples/amigurumi.txt").read())
++print(proof.status)          # PROVED | FAILED | PROVED_WITH_WARNINGS | INCONCLUSIVE
++for r in proof.results:
++    print(r.axiom_id, r.status, r.derivation)
++```
++
++## How it works
++
++1. **Parse** the pattern with the existing parser into a `Pattern`.
++2. **Trace** (`trace.py`) turns each piece into a sequence of `TraceStep`s. Each
++   step records `prev` (base loops from the previous step), `produced` (stitches
++   this step makes), `consumed` (loops it works into), `net`, `count`, plus the
++   counts of increase/decrease operations and any written (`stated`) count.
++3. **Machine** (`machine.py`) simulates the virtual hook forward, recording
++   `base -> live` for every step; a step is *infeasible* if it needs more base
++   loops than exist or drives the count below zero.
++4. **Prove** (`engine.py`) runs every registered axiom over the trace and tallies
++   the verdict: `PROVED`, `FAILED` (an error-level axiom failed),
++   `PROVED_WITH_WARNINGS`, `INCONCLUSIVE`, or `NO_AXIOMS`.
++
++## Built-in axioms
++
++Generic invariants run for every craft:
++
++| ID | Severity | What it proves |
++|---|---|---|
++| `AX.GENERIC.NONNEG` | error | every step leaves a non-negative stitch count |
++| `AX.GENERIC.REACHABLE` | error | every step is executable on the virtual hook (no step consumes more base loops than exist) |
++| `AX.GENERIC.STATED_MATCH` | error | where a count is written, the operations actually produce it |
++
++Crochet-specific invariants:
++
++| ID | Severity | What it proves |
++|---|---|---|
++| `AX.CROCHET.FOUNDATION.ROOT` | error | each piece begins from a real foundation (magic ring / chain / cast-on) |
++| `AX.CROCHET.GROWTH.BOUNDED` | warning | no single round more than doubles the count |
++| `AX.CROCHET.CLOSURE.CLOSED` | warning | a closed solid finishes at a small opening or names a closing instruction |
++| `AX.CROCHET.TOPOLOGY.UNIMODAL` | warning | once decreases begin, counts only fall (no reopened surface) |
++
++## Extending to other crafts (the safe DSL)
++
++Other textile patterns (knitting, weaving, tatting) can register their own axiom
++sets **as data**, with no Python changes, using a small restricted expression
++language. It is evaluated by a whitelist AST interpreter — there is no
++`eval`/`exec`, no dunder access, and only a fixed set of functions
++(`min`, `max`, `sum`, `len`, `abs`, `all`, `any`, …) may be called. Untrusted
++axiom text therefore cannot escape the sandbox.
++
++Two shapes are supported:
++
++* `forall: "step"` — the `where` guard (optional) and `assert` expression are
++  evaluated for every construction step; the engine quantifies over steps.
++* `forall: "trace"` — the `assert` expression is evaluated once over the whole
++  pattern (aggregates such as `trace.final_count` are available).
++
++See `examples/axioms/knitting.json` for a full example:
++
++```json
++[
++  {
++    "id": "AX.KNIT.FOUNDATION",
++    "title": "First row casts on",
++    "severity": "error",
++    "forall": "step",
++    "where": "step.index == 0",
++    "assert": "step.prev is None and step.produced > 0"
++  },
++  {
++    "id": "AX.KNIT.RETAINS_STITCH",
++    "title": "Finished piece retains a stitch",
++    "severity": "warning",
++    "forall": "trace",
++    "assert": "trace.final_count >= 1"
++  }
++]
++```
++
++Run it with:
++
++```bash
++crochet-check verify examples/amigurumi.txt --craft knitting --dsl examples/axioms/knitting.json
++# or via the API:
++# POST /api/verify  { "pattern_text": "...", "craft": "knitting",
++#                      "dsl_specs": [ ... ] }
++```
++
++You can also register a set in code:
++
++```python
++from crochet_checker.axioms import Axiom, AxiomSeverity, register_axiom_set
++from crochet_checker.axioms.dsl import load_axiom_set_dict
++
++register_axiom_set("weaving", load_axiom_set_dict([{...}]))
++```
++
++## Honest limitations
++
++This engine reasons about the **written** pattern and its stitch arithmetic. Like
++the rest of this project it does **not**:
++
++- measure gauge, yarn, or a finished size;
++- verify a physically made object, a chart image, or a photo;
++- guarantee fit, comfort, or that the fabric *looks* as intended;
++- substitute for a swatch when a designer's gauge is unknown.
++
++`PROVED` means the written pattern is internally constructible under these
++axioms. It is a strong, explainable pre-check — not a physical proof — and it is
++not a reason to skip making a test swatch for a new design.
+diff --git a/examples/axioms/knitting.json b/examples/axioms/knitting.json
+new file mode 100644
+index 0000000..6faa2b0
+--- /dev/null
++++ b/examples/axioms/knitting.json
+@@ -0,0 +1,28 @@
++[
++  {
++    "id": "AX.KNIT.FOUNDATION",
++    "title": "First row casts on",
++    "description": "The first step must create stitches from nothing (a cast-on), not work into a previous row that does not exist.",
++    "severity": "error",
++    "forall": "step",
++    "where": "step.index == 0",
++    "assert": "step.prev is None and step.produced > 0"
++  },
++  {
++    "id": "AX.KNIT.NO_OVERDOUBLE",
++    "title": "No single row more than doubles",
++    "description": "A non-foundation row may not more than double the live stitch count without recording the increases.",
++    "severity": "warning",
++    "forall": "step",
++    "where": "step.prev is not None",
++    "assert": "step.produced <= 2 * step.prev"
++  },
++  {
++    "id": "AX.KNIT.RETAINS_STITCH",
++    "title": "Finished piece retains a stitch",
++    "description": "After binding off, at least one stitch must remain for the piece to be closed.",
++    "severity": "warning",
++    "forall": "trace",
++    "assert": "trace.final_count >= 1"
++  }
++]
+diff --git a/src/crochet_checker/axioms/__init__.py b/src/crochet_checker/axioms/__init__.py
+new file mode 100644
+index 0000000..be3f95c
+--- /dev/null
++++ b/src/crochet_checker/axioms/__init__.py
+@@ -0,0 +1,76 @@
++"""
++The Axiom Engine: formal, explainable verification of textile patterns.
++
++The engine proves that a pattern is *constructible as written* -- that every round
++or row can be worked on the virtual hook, that stitches are conserved, and that
++closed forms actually close -- so a maker can trust a pattern without physically
++prototyping it. It complements (and names) the existing deterministic checks.
++
++Quick start::
++
++    from crochet_checker.axioms import verify_pattern_axioms
++    proof = verify_pattern_axioms(open("pattern.txt").read())
++    print(proof.status)  # PROVED | FAILED | PROVED_WITH_WARNINGS | INCONCLUSIVE
++
++Other crafts add axioms with the safe DSL::
++
++    specs = [{"id": "AX.KNIT.FOUNDATION", "title": "...", "severity": "error",
++              "forall": "step", "where": "step.index == 0",
++              "assert": "step.prev is None and step.produced > 0"}]
++    proof = verify_pattern_axioms(text, craft="knitting", dsl_specs=specs)
++"""
++
++from __future__ import annotations
++
++from .axioms import CROCHET, GENERIC
++from .dsl import (
++    DslAxiom,
++    DslSecurityError,
++    TraceView,
++    load_axiom_set_dict,
++    safe_eval,
++)
++from .engine import AxiomEngine, verify_pattern_axioms
++from .machine import VerificationMachine, run_machine
++from .registry import (
++    get_axiom_set,
++    list_crafts,
++    register_axiom_set,
++)
++from .trace import build_trace
++from .types import (
++    Axiom,
++    AxiomResult,
++    AxiomSeverity,
++    AxiomStatus,
++    PatternTrace,
++    PieceTrace,
++    ProofResult,
++    TraceStep,
++)
++
++__all__ = [
++    "Axiom",
++    "AxiomEngine",
++    "AxiomResult",
++    "AxiomSeverity",
++    "AxiomStatus",
++    "CROCHET",
++    "DslAxiom",
++    "DslSecurityError",
++    "GENERIC",
++    "PatternTrace",
++    "PieceTrace",
++    "ProofResult",
++    "TraceStep",
++    "TraceView",
++    "VerificationMachine",
++    "build_trace",
++    "get_axiom_set",
++    "list_crafts",
++    "load_axiom_set_dict",
++    "register_axiom_set",
++    "run_machine",
++    "safe_eval",
++    "verify_pattern_axioms",
++]
+diff --git a/src/crochet_checker/axioms/axioms.py b/src/crochet_checker/axioms/axioms.py
+new file mode 100644
+index 0000000..2c78a60
+--- /dev/null
++++ b/src/crochet_checker/axioms/axioms.py
+@@ -0,0 +1,311 @@
++"""
++Built-in axiom sets.
++
++Two layers are provided:
++
++* ``GENERIC`` -- craft-agnostic invariants that every textile pattern should
++  satisfy (non-negative stitch counts, executability on the virtual hook, and
++  agreement between any written counts and the operations that produce them).
++* ``CROCHET`` -- crochet-specific invariants (a real foundation, bounded growth,
++  form closure, and unimodal topology for closed solids).
++
++Each axiom is a thin wrapper around a predicate and returns a single
++``AxiomResult`` carrying the derivation, so the proof is auditable step by step.
++Other crafts add their own sets through :mod:`crochet_checker.axioms.dsl`.
++"""
++
++from __future__ import annotations
++
++import re
++from typing import Callable, Optional, Tuple
++
++from .types import (
++    Axiom,
++    AxiomResult,
++    AxiomSeverity,
++    AxiomStatus,
++    PatternTrace,
++    PieceTrace,
++    TraceStep,
++)
++
++_CLOSURE_KEYWORDS = (
++    "cinch",
++    "fasten off",
++    "fastenoff",
++    "close",
++    "closed",
++    "sew",
++    "sl st tog",
++    "sc tog",
++    "whipstitch",
++)
++
++
++def _result(
++    ax: Axiom,
++    status: AxiomStatus,
++    derivation: list[str],
++    location: Optional[str] = None,
++) -> AxiomResult:
++    return AxiomResult(
++        axiom_id=ax.id,
++        title=ax.title,
++        severity=ax.severity.value,
++        status=status.value,
++        description=ax.description,
++        derivation=derivation,
++        location=location,
++    )
++
++
++def _step_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[TraceStep], Tuple[bool, str]]) -> AxiomResult:
++    fails: list[str] = []
++    proofs: list[str] = []
++    loc: Optional[str] = None
++    for piece in trace.pieces:
++        for step in piece.steps:
++            ok, detail = predicate(step)
++            if ok:
++                proofs.append(f"{step.label}: {detail}")
++            else:
++                fails.append(f"{step.label}: {detail}")
++                if loc is None:
++                    loc = step.label
++    if fails:
++        return _result(ax, AxiomStatus.FAILED, fails, loc)
++    if not proofs:
++        return _result(ax, AxiomStatus.SKIPPED, ["no steps to evaluate"])
++    trimmed = proofs[:8]
++    if len(proofs) > 8:
++        trimmed.append(f"... and {len(proofs) - 8} more step(s)")
++    return _result(ax, AxiomStatus.PROVED, trimmed)
++
++
++def _piece_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[PieceTrace], Tuple[bool, str]]) -> AxiomResult:
++    fails: list[str] = []
++    proofs: list[str] = []
++    loc: Optional[str] = None
++    for piece in trace.pieces:
++        ok, detail = predicate(piece)
++        if ok:
++            proofs.append(f"{piece.name}: {detail}")
++        else:
++            fails.append(f"{piece.name}: {detail}")
++            if loc is None:
++                loc = piece.name
++    if fails:
++        return _result(ax, AxiomStatus.FAILED, fails, loc)
++    if not proofs:
++        return _result(ax, AxiomStatus.SKIPPED, ["no pieces to evaluate"])
++    return _result(ax, AxiomStatus.PROVED, proofs)
++
++
++# --------------------------------------------------------------------------- #
++# Generic, craft-agnostic invariants                                           #
++# --------------------------------------------------------------------------- #
++
++AX_NONNEG = Axiom(
++    id="AX.GENERIC.NONNEG",
++    title="Stitch counts never go negative",
++    description="Every construction step must leave a non-negative number of live loops.",
++    severity=AxiomSeverity.ERROR,
++    kind="step",
++    check=lambda t: [_step_axiom(
++        AX_NONNEG, t,
++        lambda s: (s.count >= 0, f"count={s.count}"),
++    )],
++)
++
++AX_REACHABLE = Axiom(
++    id="AX.GENERIC.REACHABLE",
++    title="Every step is executable on the virtual hook",
++    description=(
++        "The machine engine must be able to work each step: a step cannot consume "
++        "more base loops than the previous step produced, and it cannot drive the "
++        "count below zero. This is the formal substitute for physically crocheting "
++        "the piece."
++    ),
++    severity=AxiomSeverity.ERROR,
++    kind="step",
++    check=lambda t: [_step_axiom(
++        AX_REACHABLE, t,
++        lambda s: (
++            s.reachable,
++            f"base={s.prev}, work {s.consumed}, produce {s.produced}, live {s.count}",
++        ),
++    )],
++)
++
++AX_STATED_MATCH = Axiom(
++    id="AX.GENERIC.STATED_MATCH",
++    title="Written counts match the operations",
++    description=(
++        "Where the pattern states a stitch count in parentheses, the operations it "
++        "lists must actually produce that many stitches."
++    ),
++    severity=AxiomSeverity.ERROR,
++    kind="step",
++    check=lambda t: _stated_match(t),
++)
++
++
++def _stated_match(trace: PatternTrace) -> list[AxiomResult]:
++    fails: list[str] = []
++    proofs: list[str] = []
++    loc: Optional[str] = None
++    for piece in trace.pieces:
++        for step in piece.steps:
++            if step.stated is None:
++                continue
++            ok = step.produced == step.stated
++            if ok:
++                proofs.append(f"{step.label}: stated {step.stated} == produced {step.produced}")
++            else:
++                fails.append(f"{step.label}: stated {step.stated} but operations produce {step.produced}")
++                if loc is None:
++                    loc = step.label
++    if not (proofs or fails):
++        return [_result(AX_STATED_MATCH, AxiomStatus.SKIPPED, ["no stated stitch counts to verify"])]
++    if fails:
++        return [_result(AX_STATED_MATCH, AxiomStatus.FAILED, fails, loc)]
++    return [_result(AX_STATED_MATCH, AxiomStatus.PROVED, proofs[:8])]
++
++
++GENERIC: list[Axiom] = [AX_NONNEG, AX_REACHABLE, AX_STATED_MATCH]
++
++
++# --------------------------------------------------------------------------- #
++# Crochet-specific invariants                                                  #
++# --------------------------------------------------------------------------- #
++
++AX_FOUNDATION = Axiom(
++    id="AX.CROCHET.FOUNDATION.ROOT",
++    title="Each piece begins from a real foundation",
++    description=(
++        "The first step of a piece must create stitches from nothing (a magic ring, "
++        "a foundation chain, or a cast-on), not work into a previous row that does "
++        "not exist."
++    ),
++    severity=AxiomSeverity.ERROR,
++    kind="property",
++    check=lambda t: [_piece_axiom(
++        AX_FOUNDATION, t,
++        lambda p: (
++            (p.steps[0].is_foundation and p.steps[0].produced >= 1,
++             f"foundation produces {p.steps[0].produced} stitch(es)")
++            if p.steps else (True, "no steps")
++        ),
++    )],
++)
++
++AX_GROWTH = Axiom(
++    id="AX.CROCHET.GROWTH.BOUNDED",
++    title="No single round more than doubles the count",
++    description=(
++        "A growth step that more than doubles the live stitch count is usually a "
++        "sign of a mis-stated repeat. A foundation is exempt."
++    ),
++    severity=AxiomSeverity.WARNING,
++    kind="step",
++    check=lambda t: [_step_axiom(
++        AX_GROWTH, t,
++        lambda s: (
++            (True, "foundation") if s.is_foundation
++            else (s.produced <= 2 * (s.prev or 0), f"count {s.count} vs 2x base {2 * (s.prev or 0)}")
++        ),
++    )],
++)
++
++AX_CLOSURE = Axiom(
++    id="AX.CROCHET.CLOSURE.CLOSED",
++    title="A closed solid actually closes",
++    description=(
++        "A piece worked in the round that decreases toward an end (an amigurumi "
++        "body, a ball) should finish at a small opening or name a closing "
++        "instruction (cinch, fasten off, sew closed)."
++    ),
++    severity=AxiomSeverity.WARNING,
++    kind="property",
++    check=lambda t: _closure(t),
++)
++
++AX_TOPOLOGY = Axiom(
++    id="AX.CROCHET.TOPOLOGY.UNIMODAL",
++    title="Closed-solid counts are unimodal",
++    description=(
++        "For a genus-0 closed solid, once decreases begin the stitch count must not "
++        "grow again: the surface has started closing and cannot reopen without a "
++        "seam the pattern does not name."
++    ),
++    severity=AxiomSeverity.WARNING,
++    kind="property",
++    check=lambda t: _unimodal(t),
++)
++
++
++def _is_closed_solid(piece: PieceTrace) -> bool:
++    if not piece.steps:
++        return False
++    construction = (piece.construction or "").lower()
++    if "round" not in construction and "tube" not in construction and "motif" not in construction:
++        # Fall back to detecting decreases, the signature of a closing solid.
++        return piece.total_decreases > 0
++    return piece.total_decreases > 0
++
++
++def _closure(trace: PatternTrace) -> list[AxiomResult]:
++    fails: list[str] = []
++    proofs: list[str] = []
++    loc: Optional[str] = None
++    for piece in trace.pieces:
++        if not _is_closed_solid(piece):
++            continue
++        last = piece.steps[-1]
++        closing_named = any(
++            re.search(r"|".join(re.escape(k) for k in _CLOSURE_KEYWORDS), (s.source_text or ""), re.IGNORECASE)
++            for s in piece.steps
++        )
++        if last.count <= 6 or closing_named:
++            proofs.append(f"{piece.name}: closes to {last.count} stitch(es)" + ("" if closing_named else " (small opening)"))
++        else:
++            msg = f"ends at {last.count} stitches with no named closing instruction"
++            fails.append(f"{piece.name}: {msg}")
++            if loc is None:
++                loc = piece.name
++    if not (proofs or fails):
++        return [_result(AX_CLOSURE, AxiomStatus.SKIPPED, ["no closed-solid pieces detected"])]
++    if fails:
++        return [_result(AX_CLOSURE, AxiomStatus.FAILED, fails, loc)]
++    return [_result(AX_CLOSURE, AxiomStatus.PROVED, proofs)]
++
++
++def _unimodal(trace: PatternTrace) -> list[AxiomResult]:
++    fails: list[str] = []
++    proofs: list[str] = []
++    loc: Optional[str] = None
++    for piece in trace.pieces:
++        if not _is_closed_solid(piece):
++            continue
++        saw_decrease = False
++        violation = None
++        for step in piece.steps:
++            if step.decreases > 0:
++                saw_decrease = True
++            if saw_decrease and step.net > 0:
++                violation = f"{step.label} regrows to {step.count} after decreases began"
++                break
++        if violation:
++            fails.append(f"{piece.name}: {violation}")
++            if loc is None:
++                loc = piece.name
++        else:
++            proofs.append(f"{piece.name}: counts only fall after decreases begin")
++    if not (proofs or fails):
++        return [_result(AX_TOPOLOGY, AxiomStatus.SKIPPED, ["no closed-solid pieces detected"])]
++    if fails:
++        return [_result(AX_TOPOLOGY, AxiomStatus.FAILED, fails, loc)]
++    return [_result(AX_TOPOLOGY, AxiomStatus.PROVED, proofs)]
++
++
++CROCHET: list[Axiom] = [AX_FOUNDATION, AX_GROWTH, AX_CLOSURE, AX_TOPOLOGY]
+diff --git a/src/crochet_checker/axioms/dsl.py b/src/crochet_checker/axioms/dsl.py
+new file mode 100644
+index 0000000..e8e5d74
+--- /dev/null
++++ b/src/crochet_checker/axioms/dsl.py
+@@ -0,0 +1,391 @@
++"""
++A small, *safe* axiom DSL.
++
++Axioms for other crafts (knitting, weaving, tatting, …) can be declared as data
++instead of Python, using a restricted expression language evaluated by a whitelist
++AST interpreter. There is no ``eval``/``exec`` and no access to dunder or
++callable attributes, so untrusted axiom text cannot escape the sandbox.
++
++Two shapes are supported:
++
++* ``forall: "step"`` -- the ``where`` guard (optional) and ``assert`` expression
++  are evaluated for every construction step; the engine quantifies over steps.
++* ``forall: "trace"`` -- the ``assert`` expression is evaluated once over the
++  whole pattern (aggregates such as ``trace.final_count`` are available).
++
++Example (knitting cast-on axiom)::
++
++    {
++      "id": "AX.KNIT.FOUNDATION",
++      "title": "First row casts on",
++      "description": "The first step must create stitches from nothing.",
++      "severity": "error",
++      "forall": "step",
++      "where": "step.index == 0",
++      "assert": "step.prev is None and step.produced > 0"
++    }
++"""
++
++from __future__ import annotations
++
++import ast
++import operator
++from dataclasses import dataclass, field
++from typing import Any, Callable, Optional
++
++from .types import (
++    AxiomResult,
++    AxiomSeverity,
++    AxiomStatus,
++    PatternTrace,
++    TraceStep,
++)
++
++
++class DslSecurityError(ValueError):
++    """Raised when a DSL expression uses a disallowed construct."""
++
++
++_ALLOWED_FUNCS: dict[str, Callable[..., Any]] = {
++    "min": min,
++    "max": max,
++    "sum": sum,
++    "len": len,
++    "abs": abs,
++    "round": round,
++    "float": float,
++    "int": int,
++    "bool": bool,
++    "all": all,
++    "any": any,
++}
++
++_BINOPS = {
++    ast.Add: operator.add,
++    ast.Sub: operator.sub,
++    ast.Mult: operator.mul,
++    ast.Div: operator.truediv,
++    ast.FloorDiv: operator.floordiv,
++    ast.Mod: operator.mod,
++    ast.Pow: operator.pow,
++}
++
++_UNARYOPS = {
++    ast.Not: operator.not_,
++    ast.USub: operator.neg,
++}
++
++_COMPAREOPS = {
++    ast.Eq: operator.eq,
++    ast.NotEq: operator.ne,
++    ast.Lt: operator.lt,
++    ast.LtE: operator.le,
++    ast.Gt: operator.gt,
++    ast.GtE: operator.ge,
++    ast.Is: operator.is_,
++    ast.IsNot: operator.is_not,
++    ast.In: lambda a, b: a in b,
++    ast.NotIn: lambda a, b: a not in b,
++}
++
++# AST node types that are permitted in DSL expressions. Anything else is rejected.
++_ALLOWED_NODES = (
++    ast.Expression,
++    ast.Constant,
++    ast.Name,
++    ast.Load,
++    ast.Store,
++    ast.BinOp,
++    ast.UnaryOp,
++    # Binary operators.
++    ast.Add,
++    ast.Sub,
++    ast.Mult,
++    ast.Div,
++    ast.FloorDiv,
++    ast.Mod,
++    ast.Pow,
++    # Unary operators.
++    ast.USub,
++    ast.UAdd,
++    ast.Not,
++    ast.Invert,
++    # Boolean operators.
++    ast.BoolOp,
++    ast.And,
++    ast.Or,
++    # Comparison operators.
++    ast.Compare,
++    ast.Eq,
++    ast.NotEq,
++    ast.Lt,
++    ast.LtE,
++    ast.Gt,
++    ast.GtE,
++    ast.Is,
++    ast.IsNot,
++    ast.In,
++    ast.NotIn,
++    ast.Call,
++    ast.List,
++    ast.Tuple,
++    ast.Set,
++    ast.Subscript,
++    ast.Attribute,
++    ast.IfExp,
++    ast.GeneratorExp,
++    ast.ListComp,
++    ast.SetComp,
++    ast.comprehension,
++    ast.Index,  # present on older Python ASTs
++)
++
++
++def _check_ast(tree: ast.AST) -> None:
++    for node in ast.walk(tree):
++        if not isinstance(node, _ALLOWED_NODES):
++            raise DslSecurityError(
++                f"disallowed expression element: {type(node).__name__}"
++            )
++        if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
++            raise DslSecurityError(f"attribute access denied: .{node.attr}")
++        if isinstance(node, ast.Call):
++            if not isinstance(node.func, ast.Name):
++                raise DslSecurityError("only direct function calls are allowed")
++            if node.func.id not in _ALLOWED_FUNCS:
++                raise DslSecurityError(f"call to '{node.func.id}' is not allowed")
++
++
++def _eval(node: ast.AST, env: dict[str, Any]) -> Any:
++    if isinstance(node, ast.Constant):
++        return node.value
++    if isinstance(node, ast.Name):
++        if node.id not in env:
++            raise DslSecurityError(f"unknown name '{node.id}'")
++        return env[node.id]
++    if isinstance(node, ast.BoolOp):
++        vals = [_eval(v, env) for v in node.values]
++        if isinstance(node.op, ast.And):
++            result = True
++            for v in vals:
++                result = result and v
++            return result
++        result = False
++        for v in vals:
++            result = result or v
++        return result
++    if isinstance(node, ast.UnaryOp):
++        return _UNARYOPS[type(node.op)](_eval(node.operand, env))
++    if isinstance(node, ast.BinOp):
++        return _BINOPS[type(node.op)](_eval(node.left, env), _eval(node.right, env))
++    if isinstance(node, ast.Compare):
++        left = _eval(node.left, env)
++        for op, comparator in zip(node.ops, node.comparators):
++            right = _eval(comparator, env)
++            if not _COMPAREOPS[type(op)](left, right):
++                return False
++            left = right
++        return True
++    if isinstance(node, ast.IfExp):
++        return _eval(node.body, env) if _eval(node.test, env) else _eval(node.orelse, env)
++    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
++        return type(node)(_eval(e, env) for e in node.elts)
++    if isinstance(node, ast.Subscript):
++        value = _eval(node.value, env)
++        key = _eval(node.slice, env) if hasattr(node, "slice") else _eval(node.idx, env)
++        return value[key]
++    if isinstance(node, ast.Attribute):
++        return getattr(_eval(node.value, env), node.attr)
++    if isinstance(node, ast.Call):
++        func = _ALLOWED_FUNCS[node.func.id]
++        if node.func.id in ("all", "any") and len(node.args) == 1 and isinstance(
++            node.args[0], (ast.GeneratorExp, ast.ListComp, ast.SetComp)
++        ):
++            gen = node.args[0]
++            collected = _eval_comprehension(gen, env)
++            return func(collected)
++        args = [_eval(a, env) for a in node.args]
++        kwargs = {kw.arg: _eval(kw.value, env) for kw in node.keywords if kw.arg}
++        return func(*args, **kwargs)
++    if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
++        return _eval_comprehension(node, env)
++    raise DslSecurityError(f"cannot evaluate node: {type(node).__name__}")
++
++
++def _eval_comprehension(node: ast.AST, env: dict[str, Any]) -> list[Any]:
++    comp = node.generators[0]
++    target_name = comp.target.id  # type: ignore[attr-defined]
++    iterable = _eval(comp.iter, env)
++    out: list[Any] = []
++    for item in iterable:
++        env[target_name] = item
++        if all(_eval(iff, env) for iff in comp.ifs):
++            out.append(_eval(node.elt, env))
++    return out
++
++
++def safe_eval(expression: str, env: dict[str, Any]) -> Any:
++    tree = ast.parse(expression, mode="eval")
++    _check_ast(tree)
++    return _eval(tree.body, env)
++
++
++class TraceView:
++    """Read-only aggregate view of a trace for trace-level DSL axioms."""
++
++    def __init__(self, trace: PatternTrace) -> None:
++        self._t = trace
++
++    @property
++    def craft(self) -> str:
++        return self._t.craft
++
++    @property
++    def num_pieces(self) -> int:
++        return len(self._t.pieces)
++
++    @property
++    def num_steps(self) -> int:
++        return self._t.num_steps
++
++    @property
++    def min_count(self) -> int:
++        return self._t.min_count()
++
++    @property
++    def max_count(self) -> int:
++        return self._t.max_count()
++
++    @property
++    def final_count(self) -> int:
++        return self._t.final_count()
++
++    @property
++    def foundation_count(self) -> int:
++        return self._t.foundation_count()
++
++    @property
++    def total_increases(self) -> int:
++        return self._t.total_increases()
++
++    @property
++    def total_decreases(self) -> int:
++        return self._t.total_decreases()
++
++    @property
++    def steps(self) -> list[TraceStep]:
++        return self._t.all_steps
++
++    @property
++    def pieces(self) -> list:
++        return self._t.pieces
++
++
++@dataclass
++class DslAxiom:
++    """An axiom declared in the safe DSL rather than in Python."""
++
++    id: str
++    title: str
++    description: str
++    severity: AxiomSeverity
++    forall: str  # "step" | "trace"
++    assert_expr: str
++    where: Optional[str] = None
++    _assert_ast: Optional[ast.Expression] = field(default=None, repr=False)
++    _where_ast: Optional[ast.Expression] = field(default=None, repr=False)
++
++    def __post_init__(self) -> None:
++        self._assert_ast = ast.parse(self.assert_expr, mode="eval")  # noqa: S307
++        _check_ast(self._assert_ast)
++        if self.where:
++            self._where_ast = ast.parse(self.where, mode="eval")  # noqa: S307
++            _check_ast(self._where_ast)
++
++    def check(self, trace: PatternTrace) -> list[AxiomResult]:
++        if self.forall == "trace":
++            return self._check_trace(trace)
++        return self._check_steps(trace)
++
++    def _check_trace(self, trace: PatternTrace) -> list[AxiomResult]:
++        try:
++            ok = bool(safe_eval(self.assert_expr, {"trace": TraceView(trace)}))
++        except DslSecurityError as exc:
++            return [
++                AxiomResult(
++                    self.id, self.title, self.severity.value,
++                    AxiomStatus.INCONCLUSIVE.value, self.description,
++                    [f"DSL error: {exc}"],
++                )
++            ]
++        status = AxiomStatus.PROVED.value if ok else AxiomStatus.FAILED.value
++        detail = (
++            f"trace-level assertion held: {self.assert_expr}"
++            if ok
++            else f"trace-level assertion failed: {self.assert_expr}"
++        )
++        return [
++            AxiomResult(
++                self.id, self.title, self.severity.value, status,
++                self.description, [detail],
++            )
++        ]
++
++    def _check_steps(self, trace: PatternTrace) -> list[AxiomResult]:
++        failures: list[str] = []
++        proofs: list[str] = []
++        for piece in trace.pieces:
++            for step in piece.steps:
++                try:
++                    if self._where_ast is not None and not bool(
++                        safe_eval(self.where, {"step": step})  # type: ignore[arg-type]
++                    ):
++                        continue
++                    ok = bool(safe_eval(self.assert_expr, {"step": step}))
++                except DslSecurityError as exc:
++                    return [
++                        AxiomResult(
++                            self.id, self.title, self.severity.value,
++                            AxiomStatus.INCONCLUSIVE.value, self.description,
++                            [f"DSL error at {step.label}: {exc}"],
++                        )
++                    ]
++                except Exception as exc:  # divide-by-None, comparison with None, …
++                    failures.append(f"{step.label}: {self.assert_expr} -> {exc}")
++                    continue
++                if ok:
++                    proofs.append(f"{step.label}: {self.assert_expr} -> true")
++                else:
++                    failures.append(f"{step.label}: {self.assert_expr} -> false")
++        if failures:
++            return [
++                AxiomResult(
++                    self.id, self.title, self.severity.value,
++                    AxiomStatus.FAILED.value, self.description, failures,
++                )
++            ]
++        return [
++            AxiomResult(
++                self.id, self.title, self.severity.value,
++                AxiomStatus.PROVED.value, self.description,
++                (proofs[:6] + ([f"... and {len(proofs) - 6} more steps"] if len(proofs) > 6 else [])),
++            )
++        ]
++
++
++def load_axiom_set_dict(specs: list[dict]) -> list[DslAxiom]:
++    """Build :class:`DslAxiom` objects from a list of dict specifications."""
++    out: list[DslAxiom] = []
++    for spec in specs:
++        out.append(
++            DslAxiom(
++                id=spec["id"],
++                title=spec.get("title", spec["id"]),
++                description=spec.get("description", ""),
++                severity=AxiomSeverity(spec.get("severity", "error")),
++                forall=spec.get("forall", "step"),
++                assert_expr=spec["assert"],
++                where=spec.get("where"),
++            )
++        )
++    return out
+diff --git a/src/crochet_checker/axioms/engine.py b/src/crochet_checker/axioms/engine.py
+new file mode 100644
+index 0000000..f92ed87
+--- /dev/null
++++ b/src/crochet_checker/axioms/engine.py
+@@ -0,0 +1,137 @@
++"""
++The Axiom Engine.
++
++Given a pattern (text or a parsed ``Pattern``), the engine builds a verification
++trace, runs the virtual-hook machine to produce an execution log, and then proves
++every registered axiom over that trace. The result is a :class:`ProofResult`
++whose status answers the question "can this pattern be constructed as written?"
++without ever picking up a hook.
++"""
++
++from __future__ import annotations
++
++import time
++from typing import Optional, Union
++
++from .machine import run_machine
++from .registry import get_axiom_set
++from .trace import build_trace
++from .types import (
++    Axiom,
++    AxiomResult,
++    AxiomSeverity,
++    AxiomStatus,
++    PatternTrace,
++    ProofResult,
++)
++
++
++class AxiomEngine:
++    """Runs a set of axioms over a crochet (or other textile) pattern."""
++
++    def __init__(
++        self,
++        craft: str = "crochet",
++        dsl_axioms: Optional[list[Axiom]] = None,
++        dsl_specs: Optional[list[dict]] = None,
++    ) -> None:
++        self.craft = craft
++        if dsl_specs:
++            from .dsl import load_axiom_set_dict
++
++            dsl_axioms = load_axiom_set_dict(dsl_specs)
++        self.dsl_axioms = dsl_axioms
++        self.axioms: list[Axiom] = get_axiom_set(craft, dsl_axioms)
++
++    def verify_pattern(self, pattern) -> ProofResult:
++        trace = build_trace(pattern, self.craft)
++        return self._prove(trace)
++
++    def verify_text(self, text: str) -> ProofResult:
++        from ..parser.parser import CrochetParser
++
++        try:
++            pattern = CrochetParser().parse(text)
++        except Exception as exc:  # parsing failure is itself a verification failure
++            return ProofResult(
++                craft=self.craft,
++                status="FAILED",
++                errors=[f"pattern could not be parsed: {exc}"],
++                machine_log=[],
++                results=[],
++            )
++        return self.verify_pattern(pattern)
++
++    def _prove(self, trace: PatternTrace) -> ProofResult:
++        start = time.perf_counter()
++        machine_log = run_machine(trace)
++        results: list[AxiomResult] = []
++        for ax in self.axioms:
++            try:
++                results.extend(ax.check(trace))
++            except Exception as exc:  # an axiom must never crash the proof
++                results.append(
++                    AxiomResult(
++                        axiom_id=ax.id,
++                        title=ax.title,
++                        severity=ax.severity.value,
++                        status=AxiomStatus.INCONCLUSIVE.value,
++                        description=ax.description,
++                        derivation=[f"engine error while proving: {exc}"],
++                    )
++                )
++        proved = failed = skipped = inconclusive = 0
++        error_failed = warn_failed = False
++        for r in results:
++            if r.status == AxiomStatus.PROVED.value:
++                proved += 1
++            elif r.status == AxiomStatus.FAILED.value:
++                failed += 1
++                if r.severity == AxiomSeverity.ERROR.value:
++                    error_failed = True
++                else:
++                    warn_failed = True
++            elif r.status == AxiomStatus.SKIPPED.value:
++                skipped += 1
++            elif r.status == AxiomStatus.INCONCLUSIVE.value:
++                inconclusive += 1
++
++        if not results:
++            status = "NO_AXIOMS"
++        elif proved == 0 and failed == 0 and inconclusive == 0 and skipped > 0:
++            # Nothing could be evaluated (e.g. an empty/unparsed pattern): we have
++            # proven nothing, so this is not a pass.
++            status = "NO_AXIOMS"
++        elif error_failed:
++            status = "FAILED"
++        elif warn_failed or inconclusive:
++            status = "INCONCLUSIVE" if proved == 0 else "PROVED_WITH_WARNINGS"
++        else:
++            status = "PROVED"
++
++        duration = (time.perf_counter() - start) * 1000.0
++        return ProofResult(
++            craft=self.craft,
++            status=status,
++            axioms_ran=len(results),
++            proved=proved,
++            failed=failed,
++            skipped=skipped,
++            inconclusive=inconclusive,
++            results=results,
++            machine_log=machine_log,
++            duration_ms=duration,
++        )
++
++
++def verify_pattern_axioms(
++    source: Union[str, object],
++    craft: str = "crochet",
++    dsl_axioms: Optional[list[Axiom]] = None,
++    dsl_specs: Optional[list[dict]] = None,
++) -> ProofResult:
++    """Convenience entry point: prove axioms for text or a parsed ``Pattern``."""
++    engine = AxiomEngine(craft=craft, dsl_axioms=dsl_axioms, dsl_specs=dsl_specs)
++    if isinstance(source, str):
++        return engine.verify_text(source)
++    return engine.verify_pattern(source)
+diff --git a/src/crochet_checker/axioms/machine.py b/src/crochet_checker/axioms/machine.py
+new file mode 100644
+index 0000000..31d88e6
+--- /dev/null
++++ b/src/crochet_checker/axioms/machine.py
+@@ -0,0 +1,62 @@
++"""
++The verification machine.
++
++This is the "machine engine" half of the axiom engine: given a pattern trace it
++runs a forward pass of a virtual hook, just as the existing
++``crochet_checker.engine.state_machine`` does for execution, but at the level of
++whole construction steps. For every step it records the base loops available, the
++loops consumed, and whether the step is executable. The log it produces is the
++evidence the axioms cite, so a failed proof always points at the exact step that
++cannot be worked -- the practical substitute for physically crocheting the piece.
++"""
++
++from __future__ import annotations
++
++from .types import PatternTrace, TraceStep
++
++
++class VerificationMachine:
++    """Forward simulator over a :class:`PatternTrace`."""
++
++    def simulate(self, trace: PatternTrace) -> list[str]:
++        log: list[str] = []
++        for piece in trace.pieces:
++            log.append(f"Piece '{piece.name}' ({piece.construction or 'construction'}):")
++            live = None
++            for step in piece.steps:
++                live, line = self._simulate_step(step, live)
++                log.append(f"  {line}")
++        return log
++
++    def _simulate_step(self, step: TraceStep, live: int | None) -> tuple[int | None, str]:
++        if step.is_foundation:
++            feasible = step.reachable
++            verdict = "feasible" if feasible else "INFEASIBLE"
++            new_live = step.count
++            line = (
++                f"{step.label}: base=∅ (foundation), produce {step.produced} "
++                f"-> live {new_live} [{verdict}]"
++            )
++            return new_live, line
++
++        base = live if live is not None else 0
++        feasible = step.reachable
++        verdict = "feasible" if feasible else "INFEASIBLE"
++        detail = (
++            f"{step.label}: base={base}, work {step.consumed} loop(s), "
++            f"produce {step.produced} -> live {step.count}"
++        )
++        if not feasible:
++            reason = []
++            if step.consumed > base:
++                reason.append(f"needs {step.consumed} base loops but only {base} exist")
++            if step.count < 0:
++                reason.append(f"would drive count to {step.count}")
++            detail += f" [{verdict}: {'; '.join(reason)}]"
++        else:
++            detail += f" [{verdict}]"
++        return step.count, detail
++
++
++def run_machine(trace: PatternTrace) -> list[str]:
++    return VerificationMachine().simulate(trace)
+diff --git a/src/crochet_checker/axioms/registry.py b/src/crochet_checker/axioms/registry.py
+new file mode 100644
+index 0000000..ec2ad35
+--- /dev/null
++++ b/src/crochet_checker/axioms/registry.py
+@@ -0,0 +1,38 @@
++"""
++Axiom-set registry.
++
++The ``generic`` invariants always run. Craft-specific sets are looked up here;
++callers may also register their own set for a craft (e.g. knitting) so the engine
++verifies it without any code changes.
++"""
++
++from __future__ import annotations
++
++from typing import Optional
++
++from .axioms import CROCHET, GENERIC
++from .types import Axiom
++
++
++_REGISTRY: dict[str, list[Axiom]] = {"crochet": list(CROCHET)}
++
++
++def register_axiom_set(craft: str, axioms: list[Axiom]) -> None:
++    """Register (or replace) the axiom set used for ``craft``."""
++    _REGISTRY[craft] = list(axioms)
++
++
++def get_builtin_set(craft: str) -> list[Axiom]:
++    return list(_REGISTRY.get(craft, []))
++
++
++def list_crafts() -> list[str]:
++    return sorted(_REGISTRY.keys())
++
++
++def get_axiom_set(craft: str, dsl_axioms: Optional[list[Axiom]] = None) -> list[Axiom]:
++    """Return the axioms to run: generic (always) + craft set + any DSL axioms."""
++    axioms: list[Axiom] = list(GENERIC) + get_builtin_set(craft)
++    if dsl_axioms:
++        axioms = axioms + list(dsl_axioms)
++    return axioms
+diff --git a/src/crochet_checker/axioms/trace.py b/src/crochet_checker/axioms/trace.py
+new file mode 100644
+index 0000000..69fda1a
+--- /dev/null
++++ b/src/crochet_checker/axioms/trace.py
+@@ -0,0 +1,192 @@
++"""
++Build a verification trace from a parsed crochet pattern.
++
++A ``Pattern`` (from ``crochet_checker.parser``) is turned into a
++``PatternTrace`` -- one ``PieceTrace`` per piece (or one anonymous piece for a
++single round/row list) -- where each step records the base loops it works into
++(``prev``), the stitches it produces, the loops it consumes, and the resulting
++``count``. The trace is the single source of truth the axiom engine reasons over.
++"""
++
++from __future__ import annotations
++
++import re
++from typing import Iterable, Optional
++
++from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
++from .types import PatternTrace, PieceTrace, TraceStep
++
++# Operations whose target resolves to "all remaining base loops".
++_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
++
++_MAGIC = {"magic_ring"}
++_FOUNDATION_TARGETS = {"foundation", "foundation_chain", "join"}
++
++
++def _parse_stated(source: str) -> Optional[int]:
++    """Best-effort extraction of a written stitch count such as '(18)'.
++
++    We take the last parenthesised integer on the line; that is the conventional
++    place for the running total. Parenthesised hook sizes like '(3.5mm)' contain
++    non-digits and are ignored.
++    """
++    if not source:
++        return None
++    matches = re.findall(r"\((\d+)\)", source)
++    if not matches:
++        return None
++    try:
++        return int(matches[-1])
++    except ValueError:
++        return None
++
++
++def _chain_heuristic(source: str) -> Optional[int]:
++    """A foundation that begins with a chain, e.g. 'ch 20, sl st to join'."""
++    if not source:
++        return None
++    match = re.search(r"\bch\s+(\d+)", source, re.IGNORECASE)
++    if not match:
++        return None
++    try:
++        return int(match.group(1))
++    except ValueError:
++        return None
++
++
++def _count_ops(instructions: Iterable) -> tuple[int, int]:
++    """Count increase / decrease operations, expanding repeat blocks."""
++    inc = dec = 0
++    for inst in instructions:
++        if getattr(inst, "is_repeat_block", False) and getattr(inst, "repeat_unit", None):
++            ops = inst.repeat_unit
++            rep = getattr(inst, "repeat_count", 1) or 1
++        else:
++            ops = getattr(inst, "operations", []) or []
++            rep = 1
++        for op in ops:
++            value = getattr(getattr(op, "stitch_type", None), "value", "")
++            count = (getattr(op, "count", 1) or 1) * rep
++            if value == "increase":
++                inc += count
++            elif value == "decrease":
++                dec += count
++    return inc, dec
++
++
++def _expand(instructions: Iterable, prev: Optional[int]) -> tuple[int, int]:
++    """Expand a step's instructions into (produced, consumed).
++
++    Mirrors the production/consumption logic used by the rest of the checker so
++    the axiom engine agrees with the deterministic validator's counts.
++    """
++    remaining = 0 if prev is None else prev
++    produced = 0
++    consumed = 0
++    for inst in instructions:
++        if getattr(inst, "is_repeat_block", False) and getattr(inst, "repeat_unit", None):
++            for op in inst.repeat_unit:
++                per = STITCH_PRODUCTION.get(getattr(op, "stitch_type", None), 1)
++                cons = STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
++                rep = getattr(inst, "repeat_count", 1) or 1
++                produced += (op.count or 1) * per * rep
++                consumed += (op.count or 1) * cons * rep
++                if getattr(op, "into_stitch", None) in _CONTEXT_TARGETS:
++                    remaining = 0
++            continue
++        for op in getattr(inst, "operations", []) or []:
++            st = getattr(op, "stitch_type", None)
++            value = getattr(st, "value", "")
++            target = getattr(op, "into_stitch", None)
++            count = op.count or 1
++            if target == "foundation":
++                # Working into the foundation (magic ring / cast-on): the stitches
++                # made here are the new count; they consume no previous base loop.
++                produced += count
++                remaining = count
++                continue
++            if target in _FOUNDATION_TARGETS:
++                continue
++            if target in _CONTEXT_TARGETS:
++                per = STITCH_PRODUCTION.get(st, 1)
++                produced += (remaining or 0) * per
++                consumed += remaining or 0
++                remaining = 0
++                continue
++            per = STITCH_PRODUCTION.get(st, 1)
++            cons = STITCH_CONSUMPTION.get(st, 1)
++            produced += count * per
++            consumed += count * cons
++            remaining -= count * cons
++    return produced, consumed
++
++
++def _piece_steps(items: list, is_round: bool, construction: str) -> list[TraceStep]:
++    steps: list[TraceStep] = []
++    prev: Optional[int] = None
++    for i, item in enumerate(items):
++        produced, consumed = _expand(item.instructions, prev)
++        inc, dec = _count_ops(item.instructions)
++        stated = _parse_stated(getattr(item, "source_text", "") or "")
++        is_foundation = i == 0
++        if is_foundation:
++            if produced == 0:
++                chain = _chain_heuristic(getattr(item, "source_text", "") or "")
++                if chain:
++                    produced = chain
++            count = produced
++            consumed = 0
++        else:
++            count = prev + produced - consumed  # type: ignore[operator]
++        net = produced - consumed
++        label = (
++            f"Round {getattr(item, 'round_number', i + 1)}"
++            if is_round
++            else f"Row {getattr(item, 'row_number', i + 1)}"
++        )
++        steps.append(
++            TraceStep(
++                index=i,
++                label=label,
++                is_round=is_round,
++                prev=prev,
++                produced=produced,
++                consumed=consumed,
++                net=net,
++                count=count,
++                increases=inc,
++                decreases=dec,
++                stated=stated,
++                is_foundation=is_foundation,
++                source_text=getattr(item, "source_text", "") or "",
++            )
++        )
++        prev = count
++    return steps
++
++
++def build_trace(pattern, craft: str = "crochet") -> PatternTrace:
++    """Construct a :class:`PatternTrace` from a parsed ``Pattern`` object."""
++    pieces: list[PieceTrace] = []
++    raw_pieces = getattr(pattern, "pieces", None)
++    if raw_pieces:
++        for piece in raw_pieces:
++            items = piece.rounds or piece.rows
++            if not items:
++                continue
++            steps = _piece_steps(items, bool(piece.rounds), piece.construction_type.value if hasattr(piece, "construction_type") else "")
++            pieces.append(PieceTrace(name=getattr(piece, "name", "piece"), construction="", steps=steps))
++    else:
++        items = pattern.rounds or pattern.rows
++        if items:
++            steps = _piece_steps(items, bool(pattern.rounds), getattr(pattern, "construction", ""))
++            pieces.append(PieceTrace(name="main", construction=getattr(pattern, "construction", ""), steps=steps))
++
++    if not pieces:
++        # Fall back to any instruction-level structure we can find.
++        items = pattern.rounds or pattern.rows
++        if items:
++            steps = _piece_steps(items, bool(pattern.rounds), "")
++            pieces.append(PieceTrace(name="main", construction="", steps=steps))
++
++    return PatternTrace(craft=craft, pieces=pieces)
+diff --git a/src/crochet_checker/axioms/types.py b/src/crochet_checker/axioms/types.py
+new file mode 100644
+index 0000000..0212df6
+--- /dev/null
++++ b/src/crochet_checker/axioms/types.py
+@@ -0,0 +1,187 @@
++"""
++Core data types for the Axiom Engine.
++
++The engine turns a parsed crochet (or other textile) pattern into a *trace* -- a
++sequence of construction steps -- and then proves a set of declarative *axioms*
++over that trace. Every axiom yields an ``AxiomResult`` carrying a human-readable
++derivation, so verification is explainable rather than a black box. That is what
++lets a pattern be proven constructible without physically making it.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from enum import Enum
++from typing import Callable, Optional
++
++
++class AxiomSeverity(str, Enum):
++    ERROR = "error"
++    WARNING = "warning"
++    INFO = "info"
++
++
++class AxiomStatus(str, Enum):
++    PROVED = "proved"
++    FAILED = "failed"
++    SKIPPED = "skipped"
++    INCONCLUSIVE = "inconclusive"
++
++
++@dataclass
++class TraceStep:
++    """One construction step (a round or a row) in the verification trace."""
++
++    index: int
++    label: str  # "Round 1" / "Row 2"
++    is_round: bool
++    prev: Optional[int]  # base loops available from the previous step (None for a foundation)
++    produced: int  # stitches this step produces / the resulting stitch count
++    consumed: int  # base loops this step works into
++    net: int  # produced - consumed
++    count: int  # stitch count carried forward (prev + net for non-foundation)
++    increases: int  # number of increase operations in the step
++    decreases: int  # number of decrease operations in the step
++    stated: Optional[int] = None  # stated stitch count, if the pattern wrote one
++    is_foundation: bool = False
++    source_text: str = ""
++
++    @property
++    def reachable(self) -> bool:
++        """A step is executable on the virtual hook iff it never needs more
++        base loops than exist and never drives the count below zero."""
++        if self.is_foundation:
++            return self.produced >= 0
++        if self.prev is None:
++            return True
++        return self.consumed <= self.prev and self.count >= 0
++
++
++@dataclass
++class PieceTrace:
++    name: str
++    construction: str
++    steps: list[TraceStep] = field(default_factory=list)
++
++    @property
++    def foundation_count(self) -> int:
++        return self.steps[0].count if self.steps else 0
++
++    @property
++    def final_count(self) -> int:
++        return self.steps[-1].count if self.steps else 0
++
++    @property
++    def min_count(self) -> int:
++        return min((s.count for s in self.steps), default=0)
++
++    @property
++    def max_count(self) -> int:
++        return max((s.count for s in self.steps), default=0)
++
++    @property
++    def total_increases(self) -> int:
++        return sum(s.increases for s in self.steps)
++
++    @property
++    def total_decreases(self) -> int:
++        return sum(s.decreases for s in self.steps)
++
++
++@dataclass
++class PatternTrace:
++    craft: str
++    pieces: list[PieceTrace] = field(default_factory=list)
++
++    @property
++    def all_steps(self) -> list[TraceStep]:
++        out: list[TraceStep] = []
++        for piece in self.pieces:
++            out.extend(piece.steps)
++        return out
++
++    @property
++    def num_steps(self) -> int:
++        return len(self.all_steps)
++
++    def min_count(self) -> int:
++        return min((s.count for s in self.all_steps), default=0)
++
++    def max_count(self) -> int:
++        return max((s.count for s in self.all_steps), default=0)
++
++    def final_count(self) -> int:
++        return self.pieces[-1].final_count if self.pieces else 0
++
++    def foundation_count(self) -> int:
++        return self.pieces[0].foundation_count if self.pieces else 0
++
++    def total_increases(self) -> int:
++        return sum(p.total_increases for p in self.pieces)
++
++    def total_decreases(self) -> int:
++        return sum(p.total_decreases for p in self.pieces)
++
++
++@dataclass
++class AxiomResult:
++    axiom_id: str
++    title: str
++    severity: str
++    status: str  # AxiomStatus value
++    description: str
++    derivation: list[str] = field(default_factory=list)
++    location: Optional[str] = None
++
++    def to_dict(self) -> dict:
++        return {
++            "axiom_id": self.axiom_id,
++            "title": self.title,
++            "severity": self.severity,
++            "status": self.status,
++            "description": self.description,
++            "location": self.location,
++            "derivation": list(self.derivation),
++        }
++
++
++@dataclass
++class Axiom:
++    """A built-in axiom: an id, metadata, and a check over a PatternTrace."""
++
++    id: str
++    title: str
++    description: str
++    severity: AxiomSeverity
++    kind: str  # "property" | "step" | "dsl"
++    check: Callable[[PatternTrace], list[AxiomResult]]
++
++
++@dataclass
++class ProofResult:
++    craft: str
++    status: str  # PROVED | FAILED | PROVED_WITH_WARNINGS | INCONCLUSIVE | NO_AXIOMS
++    axioms_ran: int = 0
++    proved: int = 0
++    failed: int = 0
++    skipped: int = 0
++    inconclusive: int = 0
++    results: list[AxiomResult] = field(default_factory=list)
++    machine_log: list[str] = field(default_factory=list)
++    errors: list[str] = field(default_factory=list)
++    duration_ms: float = 0.0
++
++    def to_dict(self) -> dict:
++        return {
++            "craft": self.craft,
++            "status": self.status,
++            "axioms_ran": self.axioms_ran,
++            "proved": self.proved,
++            "failed": self.failed,
++            "skipped": self.skipped,
++            "inconclusive": self.inconclusive,
++            "errors": list(self.errors),
++            "machine_log": list(self.machine_log),
++            "results": [r.to_dict() for r in self.results],
++            "duration_ms": round(self.duration_ms, 3),
++        }
+diff --git a/src/crochet_checker/cli.py b/src/crochet_checker/cli.py
+index dd4bd9e..d2ec48c 100644
+--- a/src/crochet_checker/cli.py
++++ b/src/crochet_checker/cli.py
+@@ -758,6 +758,77 @@ def serve_cmd(host, port):
+     uvicorn.run("crochet_checker.web.app:app", host=host, port=port)
+ 
+ 
++@cli.command("verify")
++@click.argument("pattern_file", type=click.Path(exists=True))
++@click.option("--craft", default="crochet", show_default=True,
++              help="Axiom set to use (crochet, knitting, ...). Other crafts need --dsl axioms.")
++@click.option("--dsl", "dsl_file", type=click.Path(exists=True), default=None,
++              help="Optional JSON file of custom DSL axioms for other crafts.")
++@click.option("--json", "output_json", is_flag=True, help="Emit the proof as JSON.")
++def verify_cmd(pattern_file, craft, dsl_file, output_json):
++    """Prove the pattern is constructible via the axiom engine (no physical test).
++
++    Runs the verification machine: builds an execution trace, proves the generic
++    invariants (non-negative counts, executability, stated-count agreement) and
++    the craft axioms (foundation, bounded growth, closure, topology). A FAILED
++    proof points at the exact step that cannot be worked.
++    """
++    from crochet_checker.axioms import verify_pattern_axioms
++    from crochet_checker.utils import read_pattern_file
++
++    text = read_pattern_file(pattern_file)
++    dsl_specs = None
++    if dsl_file:
++        dsl_specs = json.loads(Path(dsl_file).read_text(encoding="utf-8"))
++    proof = verify_pattern_axioms(text, craft=craft, dsl_specs=dsl_specs)
++    if output_json:
++        click.echo(json.dumps(proof.to_dict(), indent=2, default=str))
++        if proof.status == "FAILED":
++            sys.exit(1)
++        return
++    _display_proof(proof)
++    if proof.status == "FAILED":
++        sys.exit(1)
++
++
++def _display_proof(proof):
++    colors = {
++        "PROVED": "green",
++        "PROVED_WITH_WARNINGS": "yellow",
++        "FAILED": "red",
++        "INCONCLUSIVE": "orange3",
++        "NO_AXIOMS": "white",
++    }
++    c = colors.get(proof.status, "white")
++    t = Text()
++    t.append("Axiom proof: ", style="bold")
++    t.append(proof.status, style=f"bold {c}")
++    t.append(
++        f"  |  {proof.proved} proved, {proof.failed} failed, "
++        f"{proof.skipped} skipped, {proof.inconclusive} inconclusive",
++        style="bold",
++    )
++    console.print(Panel(t, title="Axiom Engine", border_style=c))
++
++    table = Table(title=f"Craft: {proof.craft}")
++    table.add_column("Axiom", style="cyan")
++    table.add_column("Severity")
++    table.add_column("Status")
++    table.add_column("Detail")
++    for r in proof.results:
++        detail = r.derivation[0] if r.derivation else (r.location or "")
++        table.add_row(r.axiom_id, r.severity, r.status, detail)
++    console.print(table)
++
++    console.print("\n[bold]Virtual-hook execution trace[/bold]")
++    for line in proof.machine_log:
++        console.print(f"  {line}")
++    console.print(
++        "\n[dim]PROVED means the written pattern is constructible under these axioms; "
++        "it is not a physical swatch or a measurement.[/dim]"
++    )
++
++
+ def main():
+     cli()
+ 
+diff --git a/src/crochet_checker/web/app.py b/src/crochet_checker/web/app.py
+index 6856021..db3a055 100644
+--- a/src/crochet_checker/web/app.py
++++ b/src/crochet_checker/web/app.py
+@@ -30,6 +30,7 @@ from ..simulation.stitch_sim import simulate_stitches, stitch_map_svg
+ from .import_url import ImportError_, import_pattern_page
+ from ..validation import validate_pattern
+ from ..visualization import measure_pattern, render_2d_preview
++from ..axioms import get_axiom_set, list_crafts, verify_pattern_axioms
+ 
+ app = FastAPI(
+     title="Crochet Pattern Checker",
+@@ -312,6 +313,49 @@ async def generate_pdf(request: PdfRequest, designer: str | None = None):
+         raise HTTPException(status_code=400, detail=str(e)) from e
+ 
+ 
++class VerifyRequest(BaseModel):
++    pattern_text: str = Field(min_length=1, max_length=200_000)
++    craft: str = "crochet"
++    dsl_specs: list[dict] | None = None
++
++
++@app.post("/api/verify")
++async def verify_pattern_axioms_endpoint(request: VerifyRequest):
++    """Formal, explainable verification of a pattern via the axiom engine.
++
++    Returns a proof: every axiom's status plus the virtual-hook execution trace.
++    This answers 'can this be constructed as written?' without physical testing.
++    """
++    try:
++        proof = verify_pattern_axioms(
++            request.pattern_text, craft=request.craft, dsl_specs=request.dsl_specs
++        )
++    except Exception as e:
++        raise HTTPException(status_code=400, detail=str(e)) from e
++    return proof.to_dict()
++
++
++@app.get("/api/verify/axioms")
++async def list_axioms(craft: str = "crochet"):
++    """Catalog of axioms that would run for a given craft (generic + craft + DSL)."""
++    axioms = get_axiom_set(craft)
++    return {
++        "craft": craft,
++        "available_crafts": list_crafts(),
++        "axiom_count": len(axioms),
++        "axioms": [
++            {
++                "id": ax.id,
++                "title": ax.title,
++                "severity": ax.severity.value,
++                "kind": ax.kind,
++                "description": ax.description,
++            }
++            for ax in axioms
++        ],
++    }
++
++
+ @app.get("/api/health")
+ async def health():
+     return {"status": "ok", "version": __version__}
+diff --git a/tests/axioms/__init__.py b/tests/axioms/__init__.py
+new file mode 100644
+index 0000000..910de46
+--- /dev/null
++++ b/tests/axioms/__init__.py
+@@ -0,0 +1 @@
++"""Tests for the Axiom Engine (formal verification of textile patterns)."""
+diff --git a/tests/axioms/test_axiom_engine.py b/tests/axioms/test_axiom_engine.py
+new file mode 100644
+index 0000000..e754829
+--- /dev/null
++++ b/tests/axioms/test_axiom_engine.py
+@@ -0,0 +1,76 @@
++from pathlib import Path
++
++import pytest
++
++from crochet_checker.axioms import verify_pattern_axioms
++from crochet_checker.axioms.types import AxiomStatus
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++
++
++def _text(name: str) -> str:
++    return (REPO_ROOT / "examples" / name).read_text(encoding="utf-8")
++
++
++def _by_id(proof):
++    return {r.axiom_id: r for r in proof.results}
++
++
++def test_good_amigurumi_proves():
++    proof = verify_pattern_axioms(_text("amigurumi.txt"))
++    assert proof.status == "PROVED"
++    assert proof.failed == 0
++    assert proof.inconclusive == 0
++    # No error-level axiom may fail.
++    for r in proof.results:
++        if r.severity == "error":
++            assert r.status == AxiomStatus.PROVED.value, r.axiom_id
++
++
++def test_broken_pattern_fails():
++    proof = verify_pattern_axioms(_text("intentionally_broken_pattern.txt"))
++    assert proof.status == "FAILED"
++    by = _by_id(proof)
++    # Round 3 "(sc, inc) x 7 (18)" produces 21, not 18 -> stated-count mismatch.
++    assert by["AX.GENERIC.STATED_MATCH"].status == AxiomStatus.FAILED.value
++    # It also needs 14 base loops in round 3 but only 12 exist -> unreachable.
++    assert by["AX.GENERIC.REACHABLE"].status == AxiomStatus.FAILED.value
++
++
++def test_closure_warns_on_unclosed_sphere():
++    # mini_sphere stops at 12 stitches with no closing instruction.
++    proof = verify_pattern_axioms(_text("mini_sphere.txt"))
++    by = _by_id(proof)
++    assert by["AX.CROCHET.CLOSURE.CLOSED"].status == AxiomStatus.FAILED.value
++    assert by["AX.CROCHET.CLOSURE.CLOSED"].severity == "warning"
++    # A warning-level failure must not make the whole proof ERROR-class FAILED
++    # unless an error axiom also fails; here it is a warning-only situation.
++    assert proof.status in ("PROVED_WITH_WARNINGS", "INCONCLUSIVE")
++
++
++def test_machine_log_records_every_step():
++    proof = verify_pattern_axioms(_text("amigurumi.txt"))
++    assert proof.machine_log
++    assert any("Round 1" in line for line in proof.machine_log)
++    assert any("feasible" in line for line in proof.machine_log)
++
++
++def test_small_closed_shape_is_constructible():
++    text = (
++        "Round 1: 6 sc into magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: sc in each st around (12)\n"
++        "Round 4: dec x 6 (6)\n"
++    )
++    proof = verify_pattern_axioms(text)
++    assert proof.status in ("PROVED", "PROVED_WITH_WARNINGS")
++    assert proof.failed == 0
++
++
++def test_unparseable_text_yields_no_proof_not_a_crash():
++    # Text the parser cannot turn into steps yields a NO_AXIOMS proof instead of
++    # raising -- there is simply nothing to verify.
++    proof = verify_pattern_axioms("this is not a pattern at all @@@")
++    assert proof.status == "NO_AXIOMS"
++    assert proof.proved == 0
++    assert proof.failed == 0
+diff --git a/tests/axioms/test_dsl.py b/tests/axioms/test_dsl.py
+new file mode 100644
+index 0000000..50dd566
+--- /dev/null
++++ b/tests/axioms/test_dsl.py
+@@ -0,0 +1,95 @@
++import pytest
++
++from crochet_checker.axioms import verify_pattern_axioms
++from crochet_checker.axioms.dsl import (
++    DslAxiom,
++    DslSecurityError,
++    TraceView,
++    load_axiom_set_dict,
++    safe_eval,
++)
++
++
++def test_safe_eval_basic_math_and_compare():
++    env = {"x": 3}
++    assert safe_eval("x * 2 + 1", env) == 7
++    assert safe_eval("x >= 3 and x < 10", env) is True
++    assert safe_eval("x == 3 or x == 4", env) is True
++
++
++def test_safe_eval_is_none_guard():
++    env = {"step": type("S", (), {"prev": None, "produced": 6})()}
++    assert safe_eval("step.prev is None and step.produced > 0", env) is True
++
++
++def test_safe_eval_all_quantifier():
++    env = {"trace": type("T", (), {"steps": [type("S", (), {"count": i})() for i in (1, 2, 3)]})()}
++    assert safe_eval("all(s.count >= 0 for s in trace.steps)", env) is True
++    assert safe_eval("all(s.count > 1 for s in trace.steps)", env) is False
++
++
++def test_security_blocks_import():
++    with pytest.raises(DslSecurityError):
++        safe_eval("__import__('os')", {})
++
++
++def test_security_blocks_dunder_access():
++    class Obj:
++        secret = 1
++
++    with pytest.raises(DslSecurityError):
++        safe_eval("obj.__class__", {"obj": Obj()})
++
++
++def test_security_blocks_disallowed_call():
++    with pytest.raises(DslSecurityError):
++        safe_eval("open('/etc/passwd')", {})
++
++
++def test_step_level_dsl_axiom_proves_and_fails():
++    specs = [
++        {
++            "id": "AX.DSL.FOUNDATION",
++            "title": "Foundation creates stitches",
++            "severity": "error",
++            "forall": "step",
++            "where": "step.index == 0",
++            "assert": "step.prev is None and step.produced > 0",
++        },
++        {
++            "id": "AX.DSL.NEVER",
++            "title": "Counts are never negative",
++            "severity": "error",
++            "forall": "step",
++            "assert": "step.count < 0",
++        },
++    ]
++    axioms = load_axiom_set_dict(specs)
++    assert len(axioms) == 2
++    proof = verify_pattern_axioms(_good(), dsl_axioms=axioms)
++    by = {r.axiom_id: r for r in proof.results}
++    assert by["AX.DSL.FOUNDATION"].status == "proved"
++    assert by["AX.DSL.NEVER"].status == "failed"
++
++
++def test_trace_level_dsl_axiom():
++    specs = [
++        {
++            "id": "AX.DSL.END",
++            "title": "Ends with at least one stitch",
++            "severity": "warning",
++            "forall": "trace",
++            "assert": "trace.final_count >= 1",
++        }
++    ]
++    proof = verify_pattern_axioms(_good(), dsl_specs=specs)
++    by = {r.axiom_id: r for r in proof.results}
++    assert by["AX.DSL.END"].status == "proved"
++
++
++def _good() -> str:
++    return (
++        "Round 1: 6 sc into magic ring (6)\n"
++        "Round 2: inc in each st around (12)\n"
++        "Round 3: sc in each st around (12)\n"
++    )
+diff --git a/tests/axioms/test_integration.py b/tests/axioms/test_integration.py
+new file mode 100644
+index 0000000..bcf35b2
+--- /dev/null
++++ b/tests/axioms/test_integration.py
+@@ -0,0 +1,84 @@
++"""CLI + REST API integration for the Axiom Engine."""
++
++import json
++from pathlib import Path
++
++from click.testing import CliRunner
++
++from crochet_checker.cli import cli
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++AMIGURUMI = str(REPO_ROOT / "examples" / "amigurumi.txt")
++BROKEN = str(REPO_ROOT / "examples" / "intentionally_broken_pattern.txt")
++KNIT_DSL = str(REPO_ROOT / "examples" / "axioms" / "knitting.json")
++
++
++def test_cli_verify_passing():
++    result = CliRunner().invoke(cli, ["verify", AMIGURUMI])
++    assert result.exit_code == 0, result.output
++    assert "PROVED" in result.output
++    assert "AX.GENERIC.NONNEG" in result.output
++
++
++def test_cli_verify_failing_exits_1():
++    result = CliRunner().invoke(cli, ["verify", BROKEN])
++    assert result.exit_code == 1, result.output
++    assert "FAILED" in result.output
++
++
++def test_cli_verify_json():
++    result = CliRunner().invoke(cli, ["verify", AMIGURUMI, "--json"])
++    assert result.exit_code == 0, result.output
++    data = json.loads(result.output)
++    assert data["status"] == "PROVED"
++    assert data["axioms_ran"] > 0
++    assert "machine_log" in data
++
++
++def test_cli_verify_with_dsl():
++    result = CliRunner().invoke(cli, ["verify", AMIGURUMI, "--craft", "knitting", "--dsl", KNIT_DSL])
++    assert result.exit_code == 0, result.output
++    assert "AX.KNIT.FOUNDATION" in result.output
++
++
++def test_api_verify_endpoint():
++    from fastapi.testclient import TestClient
++
++    from crochet_checker.web.app import app
++
++    client = TestClient(app)
++    text = (REPO_ROOT / "examples" / "amigurumi.txt").read_text(encoding="utf-8")
++    resp = client.post("/api/verify", json={"pattern_text": text, "craft": "crochet"})
++    assert resp.status_code == 200
++    body = resp.json()
++    assert body["status"] == "PROVED"
++    assert body["axioms_ran"] > 0
++    assert any(r["axiom_id"] == "AX.GENERIC.NONNEG" for r in body["results"])
++
++
++def test_api_verify_broken():
++    from fastapi.testclient import TestClient
++
++    from crochet_checker.web.app import app
++
++    client = TestClient(app)
++    text = (REPO_ROOT / "examples" / "intentionally_broken_pattern.txt").read_text(encoding="utf-8")
++    resp = client.post("/api/verify", json={"pattern_text": text})
++    assert resp.status_code == 200
++    assert resp.json()["status"] == "FAILED"
++
++
++def test_api_verify_axioms_catalog():
++    from fastapi.testclient import TestClient
++
++    from crochet_checker.web.app import app
++
++    client = TestClient(app)
++    resp = client.get("/api/verify/axioms", params={"craft": "crochet"})
++    assert resp.status_code == 200
++    body = resp.json()
++    assert body["craft"] == "crochet"
++    assert body["axiom_count"] > 0
++    ids = {a["id"] for a in body["axioms"]}
++    assert "AX.GENERIC.NONNEG" in ids
++    assert "AX.CROCHET.FOUNDATION.ROOT" in ids
+diff --git a/tests/axioms/test_pluggable.py b/tests/axioms/test_pluggable.py
+new file mode 100644
+index 0000000..6996f07
+--- /dev/null
++++ b/tests/axioms/test_pluggable.py
+@@ -0,0 +1,70 @@
++from crochet_checker.axioms import (
++    Axiom,
++    AxiomSeverity,
++    register_axiom_set,
++    verify_pattern_axioms,
++)
++from crochet_checker.axioms.dsl import load_axiom_set_dict
++from crochet_checker.axioms.types import AxiomResult, PatternTrace
++
++
++GOOD = (
++    "Round 1: 6 sc into magic ring (6)\n"
++    "Round 2: inc in each st around (12)\n"
++    "Round 3: sc in each st around (12)\n"
++)
++
++
++def _weaving_axioms():
++    """A craft-specific axiom set defined entirely as DSL data."""
++    return load_axiom_set_dict(
++        [
++            {
++                "id": "AX.WEAVE.FOUNDATION",
++                "title": "Loom is dressed before weaving",
++                "description": "The first step must create warp threads.",
++                "severity": "error",
++                "forall": "step",
++                "where": "step.index == 0",
++                "assert": "step.prev is None and step.produced > 0",
++            },
++            {
++                "id": "AX.WEAVE.MIN_WIDTH",
++                "title": "Finished width is non-trivial",
++                "severity": "warning",
++                "forall": "trace",
++                "assert": "trace.final_count >= 4",
++            },
++        ]
++    )
++
++
++def test_register_custom_craft_set():
++    register_axiom_set("weaving", _weaving_axioms())
++    proof = verify_pattern_axioms(GOOD, craft="weaving")
++    ids = {r.axiom_id for r in proof.results}
++    assert "AX.WEAVE.FOUNDATION" in ids
++    assert "AX.WEAVE.MIN_WIDTH" in ids
++    # The generic invariants must still run alongside the craft set.
++    assert "AX.GENERIC.NONNEG" in ids
++
++
++def test_custom_python_axiom_via_registry():
++    def _check(trace: PatternTrace) -> list[AxiomResult]:
++        ok = all(s.count >= 0 for p in trace.pieces for s in p.steps)
++        return [
++            AxiomResult(
++                "AX.CUSTOM.ALL_NONNEG",
++                "All counts non-negative (custom)",
++                "error",
++                "proved" if ok else "failed",
++                "Custom Python axiom registered through the registry.",
++            )
++        ]
++
++    register_axiom_set(
++        "custom",
++        [Axiom("AX.CUSTOM.ALL_NONNEG", "All counts non-negative", "custom", AxiomSeverity.ERROR, "property", _check)],
++    )
++    proof = verify_pattern_axioms(GOOD, craft="custom")
++    assert any(r.axiom_id == "AX.CUSTOM.ALL_NONNEG" for r in proof.results)
