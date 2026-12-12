@@ -1,0 +1,101 @@
+diff --git a/src/crochet_checker/simulation/stitch_sim.py b/src/crochet_checker/simulation/stitch_sim.py
+index d17bdbf..7b1e010 100644
+--- a/src/crochet_checker/simulation/stitch_sim.py
++++ b/src/crochet_checker/simulation/stitch_sim.py
+@@ -23,6 +23,21 @@ HONESTY = (
+ )
+ 
+ _EACH = {"each_stitch_around", "each_stitch_across", "remaining"}
++
++
++def _chain_hook_offset(text: str) -> int:
++    """Return the explicitly skipped foundation-chain sites before the hook."""
++    if re.search(
++        r"\b(?:3rd|third)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE
++    ):
++        return 2
++    if re.search(
++        r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE
++    ):
++        return 1
++    return 0
++
++
+ _SKIP_TYPES = {
+     StitchType.MAGIC_RING,
+     StitchType.SKIP,
+@@ -331,6 +346,7 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
+     }
+     raw: list[MappedStitch] = []
+     cursor = 0
++    foundation_chain_sites: int | None = None
+     number = getattr(unit, "round_number", None)
+     if number is None:
+         number = getattr(unit, "row_number", 0)
+@@ -361,6 +377,8 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
+             for op in group:
+                 kind = op.stitch_type
+                 into = op.into_stitch or ""
++                if into == "foundation_chain" and kind == StitchType.CHAIN:
++                    foundation_chain_sites = (foundation_chain_sites or 0) + max(op.count, 0)
+                 if into == "join":
+                     flags["join_skipped"] = True
+                     continue
+@@ -371,6 +389,35 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
+                             flags["unmatched"] = True
+                         cursor += step
+                     continue
++                if into == "each_chain":
++                    source = instruction.source_text or getattr(unit, "source_text", "") or ""
++                    offset = _chain_hook_offset(source)
++                    if foundation_chain_sites is not None:
++                        available = max(foundation_chain_sites - offset, 0)
++                        first_parent = None
++                    else:
++                        first_parent = cursor + offset
++                        available = max(previous_count - first_parent, 0)
++                    per = STITCH_PRODUCTION.get(kind, 1)
++                    if per <= 0:
++                        per = 1 if kind == StitchType.CHAIN else 0
++                    if available == 0 or per == 0:
++                        flags["unmatched"] = True
++                        cursor = previous_count if first_parent is not None else cursor
++                        continue
++                    for index in range(available):
++                        parents = []
++                        if first_parent is not None:
++                            parent = first_parent + index
++                            if parent < previous_count:
++                                parents = [parent]
++                            else:
++                                flags["unmatched"] = True
++                        for _ in range(per):
++                            add(kind.value, parents, kind != StitchType.CHAIN)
++                    if first_parent is not None:
++                        cursor = previous_count
++                    continue
+                 if into in _EACH:
+                     remaining = max(previous_count - cursor, 0)
+                     per = STITCH_PRODUCTION.get(kind, 1)
+diff --git a/tests/golden_fixtures/manifest.json b/tests/golden_fixtures/manifest.json
+index 17dd4aa..dc5b3f8 100644
+--- a/tests/golden_fixtures/manifest.json
++++ b/tests/golden_fixtures/manifest.json
+@@ -6,7 +6,7 @@
+   "ruleset_sources": [
+     {
+       "path": "src/crochet_checker/validation/validator.py",
+-      "sha256": "1072e5b2a4cfa944edcdd718d71a1dc707db1291a8d268cdfb4cfca30d8deec4"
++      "sha256": "f266859152d08392cabc976b94cff51558ff208df196800f3f283964cee28941"
+     },
+     {
+       "path": "src/crochet_checker/validation/audit_rules.py",
+@@ -26,7 +26,7 @@
+     },
+     {
+       "path": "src/crochet_checker/parser/parser.py",
+-      "sha256": "5c02ebd7ae037b2e37aa0afdd5c88afcaea94e8dddb88c99948fc62371d8547d"
++      "sha256": "0f58384194b47769103b5808a857db7c04d1924d1d4a0482c6809ec9d5ce7483"
+     },
+     {
+       "path": "src/crochet_checker/parser/grammar.py",
