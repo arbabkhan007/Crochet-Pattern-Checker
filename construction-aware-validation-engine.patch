@@ -1,0 +1,2393 @@
+diff --git a/src/crochet_checker/parser/parser.py b/src/crochet_checker/parser/parser.py
+index 9d58166..f9c3629 100644
+--- a/src/crochet_checker/parser/parser.py
++++ b/src/crochet_checker/parser/parser.py
+@@ -13,7 +13,7 @@ import re
+ from ..model.instruction import Instruction, ParsedOperation
+ from ..model.pattern import ConstructionType, Pattern, PatternMetadata
+ from ..model.row import Round, Row
+-from ..model.stitch import ABBREVIATION_MAP, StitchType
++from ..model.stitch import ABBREVIATION_MAP, STITCH_PRODUCTION, StitchType
+ from ..model.yarn import Gauge, Hook, Yarn
+ from .normalizer import sanitize_pattern_text
+ from .grammar import (
+@@ -605,6 +605,14 @@ class CrochetParser:
+ 
+         Handles semicolons, periods between instructions, and "then" connections.
+         """
++        # Keep a terminal stitch total attached to its instruction when a
++        # writer puts a period before the parenthesis: "sc around. (12 sts)".
++        text = re.sub(
++            r"\.\s+([\[(]\s*\d+\s*(?:sts?|stitches?)?\s*[\])])",
++            r" \1",
++            text,
++            flags=re.IGNORECASE,
++        )
+         # Remove trailing period
+         text = text.rstrip(".")
+ 
+@@ -647,14 +655,37 @@ class CrochetParser:
+         clauses = self._split_top_level_commas(clean_text)
+         if len(clauses) > 1:
+             operations = []
++            unparsed_clauses = []
+             for clause in clauses:
+-                operations.extend(self._parse_clause_operations(clause))
++                clause_operations = self._parse_clause_operations(clause)
++                operations.extend(clause_operations)
++                if not clause_operations and self._looks_like_count_clause(clause):
++                    unparsed_clauses.append(clause)
+             if operations:
+                 instruction.operations = operations
+                 self._apply_foundation_count(instruction, clean_text)
+-                instruction.confidence = 0.85
++                if unparsed_clauses:
++                    instruction.is_ambiguous = True
++                    instruction.parse_warnings.extend(
++                        f"Could not fully parse clause: '{clause.strip()}'"
++                        for clause in unparsed_clauses
++                    )
++                instruction.confidence = 0.85 if not unparsed_clauses else 0.55
+                 return instruction
+ 
++        if self._try_parse_magic_ring(clean_text, instruction):
++            return instruction
++        if self._try_parse_chain_from_hook_across(clean_text, instruction):
++            return instruction
++        if self._try_parse_compact_around_repeat(clean_text, instruction):
++            return instruction
++
++        clause_operations = self._parse_clause_operations(clean_text)
++        if clause_operations:
++            instruction.operations = clause_operations
++            instruction.confidence = 0.9
++            return instruction
++
+         # Try different parsing strategies in order of specificity
+ 
+         # Strategy 1: Magic ring start - "6 sc into magic ring"
+@@ -748,15 +779,65 @@ class CrochetParser:
+             parts.append(tail)
+         return parts
+ 
++    @staticmethod
++    def _looks_like_count_clause(clause: str) -> bool:
++        """Whether an unparsed comma clause looks like stitch-work syntax."""
++        value = clause.strip()
++        if not value or re.fullmatch(r"turn|join|to join", value, re.IGNORECASE):
++            return False
++        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", value, re.IGNORECASE):
++            return False
++        if re.match(r"^(?:with|switch|change|continue|attach|join|fasten)\b", value, re.IGNORECASE):
++            return False
++        return bool(
++            re.search(
++                r"\b(?:sc|hdc|dc|tr|sl\s*st|ch|inc|dec|sc2tog|dc2tog|skip|miss)\b",
++                value,
++                re.IGNORECASE,
++            )
++        )
++
+     def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
+-        """Parse one comma-separated clause into operations."""
++        """Parse one comma-separated clause into count-aware operations."""
+         text = re.sub(r"^(?:then\s+)", "", clause.strip(), flags=re.IGNORECASE)
+         text = re.sub(r"^turn\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
+         if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
+             return []
+-        # Loop-placement prefixes do not add a separate stitch operation.
+         text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
+ 
++        temp = Instruction(source_text=text, normalized_text=text)
++        if self._try_parse_chain_from_hook_across(text, temp):
++            return temp.operations
++        if self._try_parse_compact_around_repeat(text, temp):
++            return temp.operations
++        if self._try_parse_magic_ring(text, temp):
++            return temp.operations
++
++        if re.search(r"\beach\s+row[- ]end\b", text, re.IGNORECASE):
++            unit_match = re.search(r"\*\s*(.+?)\s*\*\s*(?:into|in)\s+each\s+row[- ]end", text, re.IGNORECASE)
++            if unit_match:
++                unit_text = unit_match.group(1).strip().strip("[]() ")
++                unit_operations = self._parse_operation_sequence(unit_text)
++                per_edge = sum(
++                    operation.count * STITCH_PRODUCTION.get(operation.stitch_type, 1)
++                    for operation in unit_operations
++                )
++                if unit_operations:
++                    return [
++                        ParsedOperation(
++                            stitch_type=StitchType.SLIP_STITCH,
++                            count=per_edge,
++                            into_stitch="each_row_end",
++                        )
++                    ]
++            return [
++                ParsedOperation(
++                    stitch_type=StitchType.SLIP_STITCH,
++                    count=1,
++                    into_stitch="each_row_end",
++                )
++            ]
++
+         exact_next = NEXT_N.match(text)
+         if exact_next:
+             return [
+@@ -772,7 +853,7 @@ class CrochetParser:
+             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
+             text,
+             re.IGNORECASE,
+-        ):
++        ) or re.match(r"join\s+(?:with\s+)?sl\s*st\b", text, re.IGNORECASE):
+             return [
+                 ParsedOperation(
+                     stitch_type=StitchType.SLIP_STITCH,
+@@ -781,6 +862,18 @@ class CrochetParser:
+                 )
+             ]
+ 
++        # Explicitly skipped base stitches consume the old round but make no
++        # new stitch. Kept as an operation so the interpreter can detect a
++        # dropped/held input site instead of silently ignoring the clause.
++        skipped = re.match(r"(?:skip|sk|miss)\s+(\d+)\b", text, re.IGNORECASE)
++        if skipped:
++            return [
++                ParsedOperation(
++                    stitch_type=StitchType.SKIP,
++                    count=int(skipped.group(1)),
++                )
++            ]
++
+         each = re.match(
+             r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
+             r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
+@@ -796,11 +889,9 @@ class CrochetParser:
+                 into = "each_stitch_across"
+             else:
+                 into = "each_stitch_around"
+-            return [
+-                ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)
+-            ]
++            return [ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)]
+ 
+-        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE):
++        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+             return []
+ 
+         times = re.match(
+@@ -829,21 +920,25 @@ class CrochetParser:
+                 )
+             ]
+ 
+-        counted = re.match(
++        # Both "4 sc across Body" and "sc 4 across Body" occur in written
++        # patterns. Preserve the explicit count and classify only sites which
++        # are demonstrably external to the current round.
++        counted_before = re.match(
+             r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b",
+             text,
+             re.IGNORECASE,
+         )
+-        if counted and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
++        if counted_before and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
+             return [
+                 ParsedOperation(
+-                    stitch_type=self._resolve_stitch(counted.group(2)),
+-                    count=int(counted.group(1)),
++                    stitch_type=self._resolve_stitch(counted_before.group(2)),
++                    count=int(counted_before.group(1)),
++                    into_stitch=self._site_target(text),
+                 )
+             ]
+ 
+-        counted_after = re.fullmatch(
+-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)",
++        counted_after = re.match(
++            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\b",
+             text,
+             re.IGNORECASE,
+         )
+@@ -852,6 +947,23 @@ class CrochetParser:
+                 ParsedOperation(
+                     stitch_type=self._resolve_stitch(counted_after.group(1)),
+                     count=int(counted_after.group(2)),
++                    into_stitch=self._site_target(text),
++                )
++            ]
++
++        counted_in = re.match(
++            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+in\s+"
++            r"(?:(?:all|each)(?:\s+of)?\s+)?(?:the\s+)?(\d+)\s+"
++            r"(?:(?:skipped|held|unworked)\s+)?(?:st|sts|stitch|stitches|base\s+sts?)\b",
++            text,
++            re.IGNORECASE,
++        )
++        if counted_in:
++            return [
++                ParsedOperation(
++                    stitch_type=self._resolve_stitch(counted_in.group(1)),
++                    count=int(counted_in.group(2)),
++                    into_stitch=self._site_target(text),
+                 )
+             ]
+ 
+@@ -882,10 +994,25 @@ class CrochetParser:
+                 ParsedOperation(
+                     stitch_type=self._resolve_stitch(bare.group(1)),
+                     count=1,
++                    into_stitch=self._site_target(text),
+                 )
+             ]
+         return []
+ 
++    def _site_target(self, text: str) -> str | None:
++        """Classify explicitly named non-current-row stitch sites."""
++        lower = text.casefold()
++        if re.search(r"\braw\s+row[- ]end(?:s)?\b|\brow[- ]end\s+edge\b", lower):
++            return "row_end"
++        if re.search(r"\b(?:outer|inner)\s+edge\b", lower):
++            return "attachment_edge"
++        if re.search(
++            r"\b(?:held|skipped|unworked)\b|\b(?:underside|top)\s+of\s+(?:the\s+)?ch(?:ain)?[- ]?\d*\s+bridge\b",
++            lower,
++        ):
++            return "held_edge"
++        return None
++
+     def _apply_foundation_count(self, instruction: Instruction, text: str) -> None:
+         """A starting chain is the stitch count only when nothing is worked into it.
+ 
+@@ -899,21 +1026,27 @@ class CrochetParser:
+         if not chains:
+             return
+         chain_n = chains[0].count
+-        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE) and re.search(
+-            r"each\s+ch", text, re.IGNORECASE
+-        ):
+-            stitch = StitchType.SINGLE_CROCHET
+-            found = re.search(
+-                r"(sc|hdc|dc|tr)\s+in\s+each\s+ch", text, re.IGNORECASE
++        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
++            each_chain = next(
++                (op for op in instruction.operations if op.into_stitch == "each_chain"),
++                None,
+             )
++            if each_chain is not None:
++                instruction.operations = [
++                    op.model_copy(update={"into_stitch": "foundation_chain"})
++                    if op is chains[0]
++                    else op
++                    for op in instruction.operations
++                ]
++                return
++            # Legacy wording may leave the across-clause implicit. Keep the
++            # first chain as foundation and explicitly account for the rest.
++            stitch = StitchType.SINGLE_CROCHET
++            found = re.search(r"\b(sc|hdc|dc|tr)\b", text, re.IGNORECASE)
+             if found:
+                 stitch = self._resolve_stitch(found.group(1))
+             instruction.operations = [
+-                ParsedOperation(
+-                    stitch_type=StitchType.CHAIN,
+-                    count=chain_n,
+-                    into_stitch="foundation_chain",
+-                ),
++                ParsedOperation(stitch_type=StitchType.CHAIN, count=chain_n, into_stitch="foundation_chain"),
+                 ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
+             ]
+             return
+@@ -941,15 +1074,23 @@ class CrochetParser:
+         """Try to parse 'N sc into magic ring' style instructions."""
+         match = MAGIC_RING_START.match(text)
+         if not match:
+-            # Also try just "N sc in MR"
+-            match2 = re.match(
++            # Also try just "N sc in MR" and the common "magic ring 6 sc" order.
++            match = re.match(
+                 r"(\d+)\s+(sc|hdc|dc|tr)\s+(?:in|into)\s+MR",
+                 text,
+                 re.IGNORECASE,
+             )
+-            if not match2:
+-                return False
+-            match = match2
++        reversed_order = False
++        if not match:
++            match = re.search(
++                r"(?:magic\s+ring|magic\s+circle|MR)\s*[,;:]?\s*"
++                r"(\d+)\s+(sc|hdc|dc|tr)\b",
++                text,
++                re.IGNORECASE,
++            )
++            reversed_order = bool(match)
++        if not match:
++            return False
+ 
+         count = int(match.group(1))
+         stitch = self._resolve_stitch(match.group(2))
+@@ -1086,6 +1227,49 @@ class CrochetParser:
+                 return list(temp.operations)
+         return self._parse_operation_sequence(text)
+ 
++    def _try_parse_chain_from_hook_across(self, text: str, instruction: Instruction) -> bool:
++        """Parse first-chain-from-hook phrasing as a chain-context operation."""
++        match = re.search(
++            r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
++            r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+"
++            r"(?:(?:each|every)\s+(?:ch|chain)\s+)?across\b",
++            text.strip().rstrip("."),
++            re.IGNORECASE,
++        )
++        if not match:
++            # A frequently used shortened form omits "each chain" after "and".
++            match = re.search(
++                r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
++                r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+across\b",
++                text.strip().rstrip("."),
++                re.IGNORECASE,
++            )
++        if not match:
++            return False
++        instruction.operations = [
++            ParsedOperation(
++                stitch_type=self._resolve_stitch(match.group(1)),
++                count=1,
++                into_stitch="each_chain",
++            )
++        ]
++        instruction.confidence = 0.95
++        return True
++
++    def _try_parse_compact_around_repeat(self, text: str, instruction: Instruction) -> bool:
++        """Parse compact forms such as '[inc] around' using actual row context."""
++        match = re.fullmatch(r"\s*[\[(]\s*([^\])]+?)\s*[\])]\s+around\s*", text.strip().rstrip("."), re.IGNORECASE)
++        if not match:
++            return False
++        unit = self._parse_operation_sequence(match.group(1))
++        if len(unit) != 1 or unit[0].count != 1:
++            return False
++        instruction.operations = [
++            unit[0].model_copy(update={"into_stitch": "each_stitch_around"})
++        ]
++        instruction.confidence = 0.9
++        return True
++
+     def _try_parse_each_around(self, text: str, instruction: Instruction) -> bool:
+         """Try to parse 'sc in each st around' style instructions."""
+         normalized = re.sub(r"^(?:BLO|FLO)\s+", "", text.strip(), flags=re.IGNORECASE)
+diff --git a/src/crochet_checker/validation/__init__.py b/src/crochet_checker/validation/__init__.py
+index af59f2c..4c5fde3 100644
+--- a/src/crochet_checker/validation/__init__.py
++++ b/src/crochet_checker/validation/__init__.py
+@@ -77,11 +77,15 @@ from .validator import (
+ try:
+     from .stitch_counts import (
+         StitchCountReport,
++        StitchCountValidator,
+         validate_stitch_counts,
+     )
++    from .text_counts import validate_stitch_counts_text
+ except ImportError:
+     validate_stitch_counts = None
++    validate_stitch_counts_text = None
+     StitchCountReport = None
++    StitchCountValidator = None
+ 
+ 
+ class OverallStatus(str, _Enum):
+@@ -100,6 +104,8 @@ __all__.extend(
+         "CompilerSeverity",
+         "OverallStatus",
+         "StitchCountReport",
++        "StitchCountValidator",
++        "validate_stitch_counts_text",
+         "ValidationReport",
+         "validate_pattern",
+         "validate_stitch_counts",
+diff --git a/src/crochet_checker/validation/execution.py b/src/crochet_checker/validation/execution.py
+new file mode 100644
+index 0000000..bfc63cb
+--- /dev/null
++++ b/src/crochet_checker/validation/execution.py
+@@ -0,0 +1,515 @@
++"""Deterministic stitch-accounting primitives used by the validation engine.
++
++The interpreter keeps actual execution state separate from printed totals and
++from foundation/bridge setup. Unknown or invalid state stays unknown; a declared
++count never repairs it.
++"""
++
++from __future__ import annotations
++
++import re
++from dataclasses import dataclass, field
++from enum import Enum
++from typing import Any, Iterable
++
++from ..model.instruction import Instruction, ParsedOperation
++from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION, StitchType
++
++
++class PropagationStatus(str, Enum):
++    VERIFIED = "Verified"
++    CONDITIONAL = "Conditional"
++    BLOCKED = "Blocked"
++    INDEPENDENT = "Independently verifiable"
++
++
++@dataclass(frozen=True)
++class ExecutionIssue:
++    rule_id: str
++    message: str
++    severity: str = "ERROR"
++    expected: int | None = None
++    actual: int | None = None
++
++
++@dataclass
++class ExecutionTrace:
++    actual_start_count: int | None = None
++    declared_start_count: int | None = None
++    actual_stitches_produced: int | None = None
++    computed_stitches_produced: int | None = None
++    actual_end_count: int | None = None
++    declared_count: int | None = None
++    stitches_consumed: int | None = None
++    unworked_input_stitches: int | None = None
++    chain_stitches: int = 0
++    skipped_input_stitches: int = 0
++    held_input_stitches: int = 0
++    held_sites_worked: int = 0
++    edge_stitches_produced: int = 0
++    raw_edge_stitches_produced: int = 0
++    has_foundation_anchor: bool = False
++    intentional_partial: bool = False
++    unresolved: bool = False
++    blocked: bool = False
++    count_convention_ambiguous: bool = False
++    chain_bridge_explained: bool = False
++    external_site_only: bool = False
++    issues: list[ExecutionIssue] = field(default_factory=list)
++    notes: list[str] = field(default_factory=list)
++
++
++_CONTEXT_TARGETS = {
++    "each_stitch_around",
++    "each_stitch_across",
++    "each_chain",
++    "each_row_end",
++    "remaining",
++}
++_NO_EFFECT_TARGETS = {"join", "foundation_setup"}
++_FOUNDATION_TARGETS = {"foundation", "foundation_chain"}
++_VOID_STITCHES = {
++    StitchType.COLOR_CHANGE,
++    StitchType.FASTEN_OFF,
++    StitchType.REPEAT,
++    StitchType.JOIN,
++    StitchType.MAGIC_RING,
++    StitchType.TURNING_CHAIN,
++}
++_LOOP_MODIFIERS = {StitchType.FRONT_LOOP_ONLY, StitchType.BACK_LOOP_ONLY}
++_POST_STITCHES = {StitchType.FRONT_POST, StitchType.BACK_POST}
++
++
++def _value(value: Any) -> str:
++    return str(getattr(value, "value", value)).strip().lower()
++
++
++def _operation_sequence(instruction: Instruction) -> Iterable[ParsedOperation]:
++    """Yield a repeated unit once per written repetition, without double-counting
++    the parser's convenience-expanded ``operations`` list.
++    """
++    if instruction.is_repeat_block and instruction.repeat_unit and instruction.repeat_count:
++        for _ in range(instruction.repeat_count):
++            yield from instruction.repeat_unit
++    else:
++        yield from instruction.operations
++
++
++def _stitch_effect(operation: ParsedOperation) -> tuple[int | None, int | None]:
++    """Return count of consumed and produced sites for a single operation."""
++    stitch_type = operation.stitch_type
++    if stitch_type in _VOID_STITCHES or stitch_type in _LOOP_MODIFIERS:
++        return 0, 0
++    if stitch_type in _POST_STITCHES:
++        return operation.count, operation.count
++    if stitch_type == StitchType.CHAIN:
++        return 0, 0
++    if stitch_type == StitchType.SKIP:
++        return operation.count, 0
++    consumed_per = STITCH_CONSUMPTION.get(stitch_type)
++    produced_per = STITCH_PRODUCTION.get(stitch_type)
++    if consumed_per is None or produced_per is None:
++        return None, None
++    return operation.count * consumed_per, operation.count * produced_per
++
++
++def _stated_count(item: Any) -> int | None:
++    for instruction in getattr(item, "instructions", []) or []:
++        if instruction.stated_stitch_count is not None:
++            return int(instruction.stated_stitch_count)
++    expected = getattr(item, "expected_ending_stitch_count", None)
++    return int(expected) if expected is not None else None
++
++
++def _explicitly_turns(source: str) -> bool:
++    """Recognize a turn instruction without mistaking 'do not turn' for one."""
++    negative = re.compile(
++        r"\b(?:do\s+not|don't|never|without|not)\s*$", re.IGNORECASE
++    )
++    for match in re.finditer(r"\bturn(?:ed|ing)?\b", source, re.IGNORECASE):
++        prefix = source[max(0, match.start() - 16) : match.start()]
++        if not negative.search(prefix):
++            return True
++    return False
++
++
++def _is_partial_work(source: str) -> bool:
++    """Recognize short rows without treating held limb sites as row leftovers."""
++    if re.search(
++        r"\b(?:short\s+row|partial\s+row|partial)\b",
++        source,
++        re.IGNORECASE,
++    ):
++        return True
++    return bool(
++        re.search(
++            r"\b(?:hold|holding)\s+(?:the\s+)?(?:next\s+)?\d+\s+(?:sts?|stitches?)\b"
++            r"|\b\d+\s+(?:sts?|stitches?)\s+(?:on\s+hold|held\s+for\s+(?:the\s+)?(?:next|round|row))\b",
++            source,
++            re.IGNORECASE,
++        )
++    )
++
++
++def _chain_from_hook_offset(source: str) -> int:
++    """Count explicitly omitted foundation chains before the first worked one."""
++    if re.search(r"\b(?:3rd|third)\s+(?:ch|chain)\s+from\s+hook\b", source, re.I):
++        return 2
++    if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", source, re.I):
++        return 1
++    return 0
++
++
++def _bridge_explanation_present(source: str) -> bool:
++    """Detect an explicit note describing both sides of a shared chain bridge."""
++    normalized = re.sub(r"\s+", " ", source)
++    shared_bridge = re.search(
++        r"\bbridge\b.{0,250}\bshared\b|\bshared\b.{0,250}\bbridge\b",
++        normalized,
++        re.IGNORECASE,
++    )
++    return bool(
++        shared_bridge
++        and re.search(r"\btop\b", source, re.IGNORECASE)
++        and re.search(r"\bunderside\b", source, re.IGNORECASE)
++    )
++
++
++def _explicit_held_site_count(source: str) -> int:
++    """Read only explicitly written held/leftover stitch counts."""
++    total = 0
++    for match in re.finditer(
++        r"(?:leaving\s+)?(\d+)\s+(?:(?:inner|outer)\s+)?"
++        r"(?:(?:sts?|stitches?)\s+)?(?:held|unworked|remaining)",
++        source,
++        re.IGNORECASE,
++    ):
++        total += int(match.group(1))
++    return total
++
++
++def interpret_item(
++    item: Any,
++    previous_actual_count: int | None,
++    row_end_sites: int | None = None,
++) -> ExecutionTrace:
++    """Execute one row/round against its preceding *actual* output.
++
++    Printed ending and starting counts are retained for comparison only.
++    """
++    source = str(getattr(item, "source_text", "") or "")
++    instructions: list[Instruction] = list(getattr(item, "instructions", []) or [])
++    trace = ExecutionTrace(
++        actual_start_count=previous_actual_count,
++        declared_start_count=getattr(item, "starting_stitch_count", None),
++        declared_count=_stated_count(item),
++        intentional_partial=_is_partial_work(source),
++        held_input_stitches=_explicit_held_site_count(source),
++        chain_bridge_explained=_bridge_explanation_present(source),
++    )
++    if not instructions:
++        trace.unresolved = True
++        trace.notes.append("No parsed stitch operations are available for this row/round.")
++
++    all_operations: list[tuple[ParsedOperation, Instruction]] = []
++    parse_incomplete = not instructions
++    for instruction in instructions:
++        if instruction.is_ambiguous or not instruction.operations:
++            trace.unresolved = True
++            parse_incomplete = True
++            trace.notes.append("At least one instruction could not be interpreted completely.")
++            continue
++        if instruction.parse_warnings:
++            trace.unresolved = True
++            parse_incomplete = True
++            trace.notes.extend(instruction.parse_warnings)
++        all_operations.extend((op, instruction) for op in _operation_sequence(instruction))
++
++    has_magic_ring = any(op.stitch_type == StitchType.MAGIC_RING for op, _ in all_operations)
++    foundation_chain = next(
++        (
++            op.count
++            for op, _ in all_operations
++            if op.into_stitch == "foundation_chain" and op.stitch_type == StitchType.CHAIN
++        ),
++        None,
++    )
++    foundation_sites = next(
++        (
++            op.count
++            for op, _ in all_operations
++            if op.into_stitch == "foundation" and op.stitch_type == StitchType.CHAIN
++        ),
++        None,
++    )
++    if (
++        previous_actual_count is None
++        and foundation_chain is None
++        and foundation_sites is None
++        and not has_magic_ring
++    ):
++        bare_chain_count = sum(
++            op.count for op, _ in all_operations if op.stitch_type == StitchType.CHAIN
++        )
++        has_non_chain_work = any(
++            op.stitch_type not in (_VOID_STITCHES | _LOOP_MODIFIERS | {StitchType.CHAIN})
++            and str(op.into_stitch or "").strip().lower()
++            not in (_NO_EFFECT_TARGETS | _FOUNDATION_TARGETS)
++            for op, _ in all_operations
++        )
++        if bare_chain_count > 0 and not has_non_chain_work:
++            # A standalone opening chain is the base for a following row.
++            foundation_sites = bare_chain_count
++
++    external_targets = {"attachment_edge", "held_edge", "row_end", "each_row_end"}
++    has_held_edge = any(
++        str(op.into_stitch or "").strip().lower() in external_targets
++        for op, _ in all_operations
++    )
++    has_held_input = any(
++        str(op.into_stitch or "").strip().lower() in {"held_edge", "row_end"}
++        for op, _ in all_operations
++    )
++    trace.has_foundation_anchor = bool(
++        has_magic_ring
++        or foundation_chain is not None
++        or foundation_sites is not None
++        or has_held_edge
++    )
++
++    remaining = previous_actual_count
++    foundation_mode = False
++    magic_ring_mode = False
++    if has_magic_ring:
++        remaining = None
++        foundation_mode = True
++        magic_ring_mode = True
++    elif foundation_chain is not None:
++        # Keep the full chain length here. A contextual each-chain operation
++        # applies the explicitly omitted hook chain exactly once below.
++        remaining = foundation_chain
++        foundation_mode = True
++    elif foundation_sites is not None:
++        remaining = foundation_sites
++        foundation_mode = True
++
++    trace.stitches_consumed = 0
++    produced = 0
++    initial_available = remaining
++    unresolved_count = parse_incomplete
++    overconsumed = False
++    work_started = False
++
++    for operation, instruction in all_operations:
++        target = str(operation.into_stitch or "").strip().lower()
++        stitch_type = operation.stitch_type
++        if target in _NO_EFFECT_TARGETS:
++            continue
++        if target in _FOUNDATION_TARGETS:
++            continue
++        if target in {"attachment_edge", "held_edge", "row_end", "each_row_end"}:
++            _external_consumed, external_output = _stitch_effect(operation)
++            if target == "each_row_end":
++                if row_end_sites is None:
++                    external_output = None
++                    trace.notes.append(
++                        "The row-end instruction names a per-edge repeat, but the number of available row ends is unknown."
++                    )
++                else:
++                    external_output = None if external_output is None else external_output * row_end_sites
++                    trace.notes.append(f"Applied the edge repeat to {row_end_sites} explicit row-end site(s).")
++            if external_output is None:
++                unresolved_count = True
++                trace.unresolved = True
++            else:
++                produced += external_output
++                trace.edge_stitches_produced += external_output
++                if target == "held_edge":
++                    trace.held_sites_worked += operation.count
++                if target in {"row_end", "each_row_end"}:
++                    trace.raw_edge_stitches_produced += external_output
++                work_started = work_started or external_output > 0
++            continue
++        if stitch_type == StitchType.MAGIC_RING:
++            continue
++        if stitch_type in _VOID_STITCHES or stitch_type in _LOOP_MODIFIERS:
++            continue
++
++        if target in _CONTEXT_TARGETS:
++            if remaining is None:
++                unresolved_count = True
++                trace.unresolved = True
++                trace.notes.append(
++                    f"'{target}' requires a known actual starting count; no declared total was substituted."
++                )
++                continue
++            operation_consumed = remaining
++            working_sites = operation_consumed
++            if target == "each_chain":
++                # The first chain from the hook is skipped only when it is
++                # explicitly named. A foundation-chain count still includes it.
++                offset = _chain_from_hook_offset(source)
++                working_sites = max(operation_consumed - offset, 0)
++            consumed_per = STITCH_CONSUMPTION.get(stitch_type)
++            produced_per = STITCH_PRODUCTION.get(stitch_type)
++            if stitch_type in _POST_STITCHES:
++                consumed_per = produced_per = 1
++            if consumed_per is None or produced_per is None:
++                unresolved_count = True
++                trace.unresolved = True
++                continue
++            if stitch_type == StitchType.INCREASE:
++                produced += working_sites * 2
++            elif stitch_type == StitchType.DECREASE:
++                if working_sites % 2:
++                    unresolved_count = True
++                    trace.unresolved = True
++                    trace.notes.append(
++                        "A decrease across an odd number of remaining stitches is under-specified."
++                    )
++                produced += working_sites // 2
++            else:
++                produced += working_sites * produced_per
++            trace.stitches_consumed += working_sites if target == "each_chain" else operation_consumed
++            remaining = 0
++            work_started = work_started or operation_consumed > 0
++            continue
++
++        consumed, output = _stitch_effect(operation)
++        if consumed is None or output is None:
++            trace.unresolved = True
++            unresolved_count = True
++            trace.notes.append(
++                f"The output count for '{_value(stitch_type)}' depends on a stitch definition not present in the pattern model."
++            )
++            continue
++        if stitch_type == StitchType.CHAIN:
++            trace.chain_stitches += operation.count
++            # A starting chain is usually foundation/turning setup. A chain
++            # after worked stitches can create a bridge/space with ambiguous
++            # cross-round count semantics.
++            instruction_source = instruction.source_text or ""
++            if (
++                work_started
++                and not _explicitly_turns(source)
++                and not _explicitly_turns(instruction_source)
++            ):
++                trace.count_convention_ambiguous = True
++            continue
++
++        if remaining is not None and not magic_ring_mode and consumed > remaining:
++            overconsumed = True
++            remaining = 0
++        elif remaining is not None and not magic_ring_mode:
++            remaining -= consumed
++        trace.stitches_consumed += consumed
++        if stitch_type == StitchType.SKIP:
++            trace.skipped_input_stitches += operation.count
++        produced += output
++        work_started = work_started or consumed > 0 or output > 0
++
++    if overconsumed:
++        context_label = "foundation sites" if foundation_mode else "preceding actual stitch count"
++        trace.issues.append(
++            ExecutionIssue(
++                "CPC.STITCH.OVERCONSUMPTION",
++                f"This row/round consumes {trace.stitches_consumed} stitches, "
++                f"but only {initial_available or 0} {context_label} are available.",
++                expected=initial_available or 0,
++                actual=trace.stitches_consumed,
++            )
++        )
++
++    trace.external_site_only = has_held_input and trace.stitches_consumed == 0
++    if trace.external_site_only and previous_actual_count is not None:
++        trace.notes.append(
++            "This line names held/base/bridge sites rather than the preceding round's stitches; their cross-round reuse is conditional in the parsed text."
++        )
++    trace.computed_stitches_produced = None if unresolved_count else produced
++    trace.actual_stitches_produced = None if unresolved_count or overconsumed else produced
++    trace.unworked_input_stitches = remaining
++    if remaining is not None and remaining > 0 and _explicitly_turns(source):
++        trace.intentional_partial = True
++        trace.notes.append(
++            "An explicit turn leaves input sites unworked; they are treated as a partial row, not as a completed full row."
++        )
++
++    if trace.count_convention_ambiguous and not trace.intentional_partial:
++        trace.actual_end_count = None
++        trace.notes.append(
++            "A non-turning chain bridge is present; the number of next-round working sites depends on how the pattern treats the chain space."
++        )
++    elif overconsumed or unresolved_count:
++        trace.actual_end_count = None
++        trace.blocked = True
++    elif foundation_sites is not None and produced == 0:
++        trace.actual_end_count = foundation_sites
++    else:
++        trace.actual_end_count = produced
++
++    if foundation_sites is not None and produced == 0 and not overconsumed:
++        trace.actual_stitches_produced = foundation_sites
++        trace.actual_end_count = foundation_sites
++        trace.stitches_consumed = 0
++        trace.unworked_input_stitches = 0
++
++    if (
++        remaining is not None
++        and remaining > 0
++        and not trace.intentional_partial
++        and not magic_ring_mode
++        and not (has_held_input and trace.stitches_consumed == 0)
++        and not (foundation_sites is not None and produced == 0)
++        and not overconsumed
++        and not trace.unresolved
++    ):
++        trace.issues.append(
++            ExecutionIssue(
++                "CPC.STITCH.UNWORKED_INPUT",
++                f"This row/round leaves {remaining} available input stitch(es) unworked without an explicit turn, hold, or partial-row instruction.",
++                expected=0,
++                actual=remaining,
++            )
++        )
++
++    if (
++        trace.declared_count is not None
++        and trace.actual_stitches_produced is not None
++        and not overconsumed
++        and trace.declared_count != trace.actual_stitches_produced
++    ):
++        if trace.count_convention_ambiguous:
++            chain_inclusive = trace.actual_stitches_produced + trace.chain_stitches
++            if trace.declared_count == chain_inclusive:
++                trace.notes.append(
++                    "The stated total matches a chain-inclusive convention; the pattern does not say whether the bridge chains count as stitches."
++                )
++            else:
++                trace.notes.append(
++                    "The stated total differs from countable crochet stitches, but a bridge-chain counting convention is not specified; review the total manually."
++                )
++        else:
++            trace.issues.append(
++                ExecutionIssue(
++                    "CPC.STITCH.STATED_COUNT_MISMATCH",
++                    f"The row/round states {trace.declared_count} stitches, but countable stitch operations produce {trace.actual_stitches_produced}.",
++                    expected=trace.declared_count,
++                    actual=trace.actual_stitches_produced,
++                )
++            )
++    if trace.count_convention_ambiguous:
++        if trace.chain_bridge_explained:
++            trace.notes.append(
++                "The written note describes the shared bridge sides; the fork total remains conditional on its chain-count convention."
++            )
++        else:
++            trace.issues.append(
++                ExecutionIssue(
++                    "CPC.STITCH.CHAIN_BRIDGE_AMBIGUOUS",
++                    "A non-turning chain bridge is present without an explicit description of how each branch uses it; the fork count remains conditional.",
++                    severity="WARNING",
++                )
++            )
++    if trace.unresolved and not trace.blocked:
++        trace.blocked = trace.actual_end_count is None
++    return trace
+diff --git a/src/crochet_checker/validation/reporter.py b/src/crochet_checker/validation/reporter.py
+index 0f39982..cd21baa 100644
+--- a/src/crochet_checker/validation/reporter.py
++++ b/src/crochet_checker/validation/reporter.py
+@@ -104,6 +104,7 @@ class PatternReporter:
+                 f"{piece}_round_{round_num}": count
+                 for (piece, round_num), count in result.stitch_counts.items()
+             },
++            "stitch_count_report": result.stitch_count_report,
+             "errors": [
+                 {
+                     "line": error.line_number,
+diff --git a/src/crochet_checker/validation/stitch_counts.py b/src/crochet_checker/validation/stitch_counts.py
+index d14e2db..ffa0323 100644
+--- a/src/crochet_checker/validation/stitch_counts.py
++++ b/src/crochet_checker/validation/stitch_counts.py
+@@ -1,25 +1,21 @@
+-"""
+-Stitch count validation engine.
+-
+-This is the core mathematical validation that checks whether stitch counts
+-are consistent across rows/rounds. It is fully deterministic - no AI involved.
+-"""
++"""Deterministic stitch-count validation with explicit count-state propagation."""
+ 
+ from __future__ import annotations
+ 
++import hashlib
++import re
++from dataclasses import replace
+ from enum import Enum
++from typing import Any
+ 
+ from pydantic import BaseModel, Field
+ 
+-from ..model.instruction import Instruction
+ from ..model.pattern import Pattern
+ from ..model.row import Round, Row
+-from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION, StitchType
++from .execution import ExecutionIssue, PropagationStatus, interpret_item
+ 
+ 
+ class Severity(str, Enum):
+-    """Severity level for validation findings."""
+-
+     INFO = "INFO"
+     WARNING = "WARNING"
+     ERROR = "ERROR"
+@@ -27,7 +23,7 @@ class Severity(str, Enum):
+ 
+ 
+ class ValidationFinding(BaseModel):
+-    """A single finding from the validation engine."""
++    """Machine-readable finding with stable identity and root-cause lineage."""
+ 
+     validator: str
+     severity: Severity
+@@ -38,24 +34,28 @@ class ValidationFinding(BaseModel):
+     actual: int | None = None
+     suggested_fix: str | None = None
+     confidence: float = 1.0
++    rule_id: str = "CPC.STITCH.UNCLASSIFIED"
++    finding_id: str = ""
++    root_error_id: str | None = None
++    impacted_locations: list[str] = Field(default_factory=list)
++    is_primary: bool = True
++    counts_toward_score: bool = True
++    evidence_type: str = "deterministic_count"
+ 
+ 
+ class StitchCountReport(BaseModel):
+-    """Report of stitch count validation for the entire pattern."""
++    """Report of actual counts, declared counts, and verification status."""
+ 
+     pattern_title: str = ""
+     is_consistent: bool = True
+     total_rows_checked: int = 0
+     findings: list[ValidationFinding] = Field(default_factory=list)
+     row_by_row: list[dict] = Field(default_factory=list)
++    parser_coverage_caveats: list[str] = Field(default_factory=list)
+ 
+     @property
+     def errors(self) -> list[ValidationFinding]:
+-        return [
+-            f
+-            for f in self.findings
+-            if f.severity in (Severity.ERROR, Severity.CRITICAL)
+-        ]
++        return [f for f in self.findings if f.severity in (Severity.ERROR, Severity.CRITICAL)]
+ 
+     @property
+     def warnings(self) -> list[ValidationFinding]:
+@@ -63,342 +63,425 @@ class StitchCountReport(BaseModel):
+ 
+     @property
+     def has_errors(self) -> bool:
+-        return len(self.errors) > 0
++        return bool(self.errors)
+ 
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "pattern_title": self.pattern_title,
++            "is_consistent": self.is_consistent,
++            "total_rows_checked": self.total_rows_checked,
++            "findings": [item.model_dump(mode="json") for item in self.findings],
++            "row_by_row": self.row_by_row,
++            "parser_coverage_caveats": list(self.parser_coverage_caveats),
++        }
+ 
+-class StitchCountValidator:
+-    """
+-    Validates stitch counts across all rows/rounds of a pattern.
+ 
+-    For each row/round, calculates:
+-    - Expected starting count (from previous row's ending count)
+-    - Stitches consumed from previous row
+-    - Stitches produced in current row
+-    - Expected ending count
+-    - Stated ending count (if provided)
++class StitchCountValidator:
++    """Execute each row/round against actual—not declared—preceding output.
+ 
+-    Then checks consistency between all of these.
++    Local count defects are primary findings. Consequences of an unknown count
++    state retain their root lineage and do not become duplicate score penalties.
+     """
+ 
+     def __init__(self) -> None:
+         self.findings: list[ValidationFinding] = []
++        self._finding_index: dict[tuple, ValidationFinding] = {}
++        self._root_index: dict[str, ValidationFinding] = {}
++        self._propagated_index: dict[tuple, ValidationFinding] = {}
+ 
+     def _detect_pieces(self, rounds: list) -> list[tuple[int, int]]:
+-        """Detect piece boundaries based on round number resets."""
+-        pieces = []
+-        current_start = 0
+-
+-        for i in range(1, len(rounds)):
+-            # If round number decreases, it's a new piece
+-            if rounds[i].round_number < rounds[i - 1].round_number:
+-                pieces.append((current_start, i))
+-                current_start = i
+-
+-        # Add last piece
+-        pieces.append((current_start, len(rounds)))
+-        return pieces
++        """Compatibility helper: return flattened offsets at numbering resets."""
++        groups = _split_at_resets(rounds)
++        offsets: list[tuple[int, int]] = []
++        start = 0
++        for group in groups:
++            offsets.append((start, start + len(group)))
++            start += len(group)
++        return offsets
+ 
+     def validate(self, pattern: Pattern) -> StitchCountReport:
+-        """Run full stitch count validation on a pattern."""
+-        self.findings = []
+-        report = StitchCountReport(
+-            pattern_title=pattern.metadata.title or "Untitled Pattern"
++        report = StitchCountReport(pattern_title=pattern.metadata.title or "Untitled Pattern")
++        sequences = _pattern_sequences(pattern)
++        return self.validate_sequences(
++            [(component, items) for component, items, _is_round in sequences],
++            pattern_title=report.pattern_title,
++            report=report,
+         )
+ 
+-        if pattern.rounds:
+-            self._validate_rounds(pattern.rounds, report)
+-        elif pattern.rows:
+-            self._validate_rows(pattern.rows, report)
+-        else:
+-            self.findings.append(
+-                ValidationFinding(
+-                    validator="stitch_counts",
+-                    severity=Severity.WARNING,
+-                    message="Pattern has no rows or rounds to validate.",
+-                )
++    def validate_sequences(
++        self,
++        sequences: list[tuple[str, list[Round | Row]]],
++        pattern_title: str = "",
++        report: StitchCountReport | None = None,
++    ) -> StitchCountReport:
++        """Validate explicitly ordered mixed row/round sequences."""
++        self.findings = []
++        self._finding_index = {}
++        self._root_index = {}
++        self._propagated_index = {}
++        result = report or StitchCountReport(pattern_title=pattern_title or "Untitled Pattern")
++        result.row_by_row = []
++        result.findings = []
++        result.total_rows_checked = 0
++        if not sequences:
++            self._record(
++                rule_id="CPC.STITCH.NO_INSTRUCTIONS",
++                severity=Severity.WARNING,
++                component="Pattern",
++                location="",
++                source="",
++                message="Pattern has no rows or rounds to validate.",
++                primary=False,
++                counts_toward_score=False,
+             )
+-
+-        report.findings = self.findings
+-        report.total_rows_checked = report.total_rows_checked
+-        report.is_consistent = not report.has_errors
+-
+-        return report
+-
+-    def _validate_rounds(self, rounds: list[Round], report: StitchCountReport) -> None:
+-        """Validate stitch counts across rounds."""
+-        if not rounds:
+-            return
+-
+-        expected_next_start: int | None = None
+-
+-        for i, current_round in enumerate(rounds):
+-            round_num = current_round.round_number
+-            location = f"Round {round_num}"
+-
+-            # Calculate what this round produces
+-            produced = 0
+-            consumed = 0
+-            has_ambiguous = False
+-
+-            for inst in current_round.instructions:
+-                if inst.is_ambiguous:
+-                    has_ambiguous = True
+-                    continue
+-
+-                # Check for "each st around" or "remaining" which need context
+-                for op in inst.operations:
+-                    if op.into_stitch in ("each_stitch_around", "remaining"):
+-                        has_ambiguous = True
+-                        continue
+-
+-                inst_produced = inst.total_stitches_produced
+-                inst_consumed = inst.total_stitches_consumed
+-
+-                # If instruction has "each st around", resolve against expected start
+-                if self._has_context_dependent_ops(inst):
+-                    if expected_next_start is not None:
+-                        # Recalculate with context
+-                        resolved_produced = self._resolve_context_dependent(
+-                            inst, expected_next_start
+-                        )
+-                        resolved_consumed = expected_next_start
+-                        produced += resolved_produced
+-                        consumed += resolved_consumed
+-                    else:
+-                        has_ambiguous = True
+-                else:
+-                    produced += inst_produced
+-                    consumed += inst_consumed
+-
+-            # Record row-by-row data
+-            row_data = {
+-                "round": round_num,
+-                "source_text": current_round.source_text,
+-                "stitches_produced": produced,
+-                "stitches_consumed": consumed,
+-                "expected_start": expected_next_start,
+-            }
+-
+-            # Check 1: Does starting count match what previous round produced?
+-            if expected_next_start is not None:
+-                if consumed != expected_next_start and not has_ambiguous:
+-                    self.findings.append(
+-                        ValidationFinding(
+-                            validator="stitch_counts",
+-                            severity=Severity.ERROR,
+-                            location=location,
+-                            message=(
+-                                f"Round {round_num} consumes {consumed} stitches "
+-                                f"but Round {round_num - 1} produced {expected_next_start} stitches."
+-                            ),
+-                            expected=expected_next_start,
+-                            actual=consumed,
+-                            suggested_fix=f"Review instructions in Round {round_num} for missing or extra stitches.",
+-                        )
++        else:
++            for component, items in sequences:
++                for index, subset in enumerate(_split_at_resets(items), start=1):
++                    name = component if index == 1 else f"{component} {index}"
++                    self._validate_sequence(name, subset, result)
++        result.findings = self.findings
++        result.is_consistent = not result.has_errors
++        return result
++
++    def _validate_sequence(
++        self, component: str, items: list[Round | Row], report: StitchCountReport
++    ) -> None:
++        previous_actual: int | None = None
++        previous_count_location: str | None = None
++        active_roots: list[str] = []
++        conditional_bridge_pending = False
++        completed_rows = 0
++
++        for item in items:
++            is_round = isinstance(item, Round) or hasattr(item, "round_number")
++            _label, location = _item_location(item, is_round)
++            source = str(getattr(item, "source_text", "") or "")
++            inherited_roots = list(active_roots)
++            row_end_sites = completed_rows if isinstance(item, Row) or hasattr(item, "row_number") else None
++            trace = interpret_item(item, previous_actual, row_end_sites=row_end_sites)
++            row_finding_ids: list[str] = []
++
++            if trace.unresolved and not any(
++                issue.rule_id == "CPC.STITCH.UNRESOLVED_COUNT" for issue in trace.issues
++            ):
++                trace.issues.append(
++                    ExecutionIssue(
++                        "CPC.STITCH.UNRESOLVED_COUNT",
++                        "The complete stitch sequence is not deterministically interpretable; the declared total was not used as a substitute.",
++                        severity="WARNING",
+                     )
+-                row_data["start_matches"] = (
+-                    consumed == expected_next_start or has_ambiguous
+                 )
+ 
+-            # Check 2: Does stated count match computed count?
+-            stated = self._get_stated_total(current_round)
+-            if stated is not None and not has_ambiguous:
+-                if stated != produced:
+-                    self.findings.append(
+-                        ValidationFinding(
+-                            validator="stitch_counts",
+-                            severity=Severity.ERROR,
+-                            location=location,
+-                            message=(
+-                                f"Round {round_num} states {stated} stitches "
+-                                f"but instructions produce {produced} stitches."
+-                            ),
+-                            expected=stated,
+-                            actual=produced,
+-                            original_instruction=current_round.source_text,
+-                            suggested_fix=f"Check if the instructions in Round {round_num} are correct.",
+-                        )
++            if previous_actual is None and inherited_roots and not trace.has_foundation_anchor:
++                trace.blocked = True
++                trace.actual_end_count = None
++                trace.actual_stitches_produced = None
++                trace.issues.append(
++                    ExecutionIssue(
++                        "CPC.STITCH.SEQUENCE_BLOCKED",
++                        "This row/round is blocked because its preceding actual stitch count is unknown; a declared total cannot restore execution state.",
++                        severity="WARNING",
+                     )
+-                row_data["stated_count_matches"] = stated == produced
+-                row_data["stated_count"] = stated
+-            elif stated is not None and has_ambiguous:
+-                row_data["stated_count"] = stated
+-                row_data["stated_count_matches"] = None  # Can't verify
+-
+-            # Check 3: First round special handling
+-            if i == 0 and expected_next_start is None:
+-                # First round - check if it starts from magic ring or chain
+-                first_stitches = (
+-                    current_round.instructions[0].operations
+-                    if current_round.instructions
+-                    else []
+                 )
+-                if any(
+-                    op.stitch_type == StitchType.MAGIC_RING for op in first_stitches
+-                ):
+-                    # Magic ring - the produced count becomes the starting count for next round
+-                    row_data["starts_from_magic_ring"] = True
+-                else:
+-                    self.findings.append(
+-                        ValidationFinding(
+-                            validator="stitch_counts",
+-                            severity=Severity.INFO,
+-                            location=location,
+-                            message="First round does not start from a magic ring. Starting count unknown.",
+-                        )
+-                    )
+-
+-            # Update expected_next_start for next round
+-            if not has_ambiguous:
+-                expected_next_start = produced
+-            else:
+-                # If we have a stated count, use that as the expected next start
+-                if stated is not None:
+-                    expected_next_start = stated
+ 
+-            row_data["expected_end"] = expected_next_start
+-            report.row_by_row.append(row_data)
+-            report.total_rows_checked += 1
+-
+-            if has_ambiguous:
+-                self.findings.append(
+-                    ValidationFinding(
+-                        validator="stitch_counts",
+-                        severity=Severity.WARNING,
+-                        location=location,
+-                        message=f"Round {round_num} contains context-dependent operations that cannot be fully verified without stitch count context.",
+-                        confidence=0.7,
++            if (
++                conditional_bridge_pending
++                and previous_actual is None
++                and not trace.has_foundation_anchor
++                and not trace.chain_bridge_explained
++            ):
++                self._record(
++                    rule_id="CPC.STITCH.BRIDGE_DEPENDENT_BRANCH",
++                    severity=Severity.WARNING,
++                    component=component,
++                    location=location,
++                    source=source,
++                    message=(
++                        "This branch follows a fork whose chain-bridge count is conditional; "
++                        "its explicit base/bridge sites are countable, but the branch interface needs manual review."
++                    ),
++                    primary=False,
++                    counts_toward_score=False,
++                )
++            if trace.count_convention_ambiguous:
++                conditional_bridge_pending = not trace.chain_bridge_explained
++            elif conditional_bridge_pending:
++                conditional_bridge_pending = False
++
++            for issue in trace.issues:
++                if issue.rule_id == "CPC.STITCH.OVERCONSUMPTION" and previous_count_location:
++                    issue = replace(
++                        issue,
++                        message=(
++                            f"{location} consumes {issue.actual} stitches but "
++                            f"{previous_count_location} produced {issue.expected} stitches."
++                        ),
+                     )
++                propagated = bool(previous_actual is None and inherited_roots) and issue.rule_id in {
++                    "CPC.STITCH.OVERCONSUMPTION",
++                    "CPC.STITCH.UNWORKED_INPUT",
++                    "CPC.STITCH.SEQUENCE_BLOCKED",
++                    "CPC.STITCH.UNRESOLVED_COUNT",
++                }
++                finding = self._record_issue(
++                    issue=issue,
++                    component=component,
++                    location=location,
++                    source=source,
++                    inherited_roots=inherited_roots,
++                    propagated=propagated,
+                 )
++                root_id = finding.root_error_id or (finding.finding_id if finding.is_primary else None)
++                if root_id:
++                    row_finding_ids.append(root_id)
++                if propagated and finding.root_error_id:
++                    self._add_impact(finding.root_error_id, _format_location(component, location))
++            row_finding_ids = list(dict.fromkeys(item for item in row_finding_ids if item))
++
++            if trace.blocked or (
++                trace.actual_end_count is None and not trace.count_convention_ambiguous
++            ):
++                status = PropagationStatus.BLOCKED
++            elif trace.count_convention_ambiguous:
++                status = PropagationStatus.CONDITIONAL
++            elif trace.has_foundation_anchor and previous_actual is None:
++                status = PropagationStatus.INDEPENDENT
++            elif (
++                trace.unresolved
++                or trace.issues
++                or (trace.unworked_input_stitches and not trace.intentional_partial)
++            ):
++                status = PropagationStatus.CONDITIONAL
++            elif previous_actual is None:
++                status = PropagationStatus.CONDITIONAL
++            else:
++                status = PropagationStatus.VERIFIED
+ 
+-    def _validate_rows(self, rows: list[Row], report: StitchCountReport) -> None:
+-        """Validate stitch counts across rows."""
+-        if not rows:
+-            return
+-
+-        expected_next_start: int | None = None
+-
+-        for i, current_row in enumerate(rows):
+-            row_num = current_row.row_number
+-            location = f"Row {row_num}"
+-
+-            produced = 0
+-            consumed = 0
+-            has_ambiguous = False
+-
+-            for inst in current_row.instructions:
+-                if inst.is_ambiguous:
+-                    has_ambiguous = True
+-                    continue
++            stated_matches: bool | None = None
++            if trace.declared_count is not None and trace.actual_stitches_produced is not None:
++                stated_matches = trace.declared_count == trace.actual_stitches_produced
++                if trace.count_convention_ambiguous and not stated_matches:
++                    stated_matches = None
+ 
+-                if self._has_context_dependent_ops(inst):
+-                    has_ambiguous = True
+-                else:
+-                    produced += inst.total_stitches_produced
+-                    consumed += inst.total_stitches_consumed
++            start_matches: bool | None = None
++            if trace.actual_start_count is not None and trace.stitches_consumed is not None:
++                start_matches = trace.stitches_consumed == trace.actual_start_count
++            elif trace.has_foundation_anchor:
++                start_matches = True
+ 
++            number = getattr(item, "round_number", getattr(item, "row_number", None))
+             row_data = {
+-                "row": row_num,
+-                "source_text": current_row.source_text,
+-                "stitches_produced": produced,
+-                "stitches_consumed": consumed,
+-                "expected_start": expected_next_start,
++                "component": component,
++                "round" if is_round else "row": number,
++                "source_text": source,
++                # Keep the historical field as the operation-derived total;
++                # the new actual_* field is None when execution itself blocks.
++                "stitches_produced": trace.computed_stitches_produced,
++                "computed_stitches_produced": trace.computed_stitches_produced,
++                "stitches_consumed": trace.stitches_consumed,
++                "expected_start": trace.actual_start_count,
++                "expected_end": trace.actual_end_count,
++                "actual_start_count": trace.actual_start_count,
++                "declared_start_count": trace.declared_start_count,
++                "actual_stitches_produced": trace.actual_stitches_produced,
++                "actual_end_count": trace.actual_end_count,
++                "declared_count": trace.declared_count,
++                "stated_count": trace.declared_count,
++                "stated_count_matches": stated_matches,
++                "start_matches": start_matches,
++                "unworked_input_stitches": trace.unworked_input_stitches,
++                "chain_stitches": trace.chain_stitches,
++                "skipped_input_stitches": trace.skipped_input_stitches,
++                "held_input_stitches": trace.held_input_stitches,
++                "held_sites_worked": trace.held_sites_worked,
++                "edge_stitches_produced": trace.edge_stitches_produced,
++                "raw_edge_stitches_produced": trace.raw_edge_stitches_produced,
++                "foundation_anchor": trace.has_foundation_anchor,
++                "external_site_only": trace.external_site_only,
++                "intentional_partial": trace.intentional_partial,
++                "propagation_status": status.value,
++                "root_error_ids": row_finding_ids,
++                "notes": list(dict.fromkeys(trace.notes)),
+             }
+-
+-            if expected_next_start is not None and not has_ambiguous:
+-                if consumed != expected_next_start:
+-                    self.findings.append(
+-                        ValidationFinding(
+-                            validator="stitch_counts",
+-                            severity=Severity.ERROR,
+-                            location=location,
+-                            message=(
+-                                f"Row {row_num} consumes {consumed} stitches "
+-                                f"but Row {row_num - 1} produced {expected_next_start} stitches."
+-                            ),
+-                            expected=expected_next_start,
+-                            actual=consumed,
+-                        )
+-                    )
+-
+-            stated = self._get_stated_total(current_row)
+-            if stated is not None and not has_ambiguous:
+-                if stated != produced:
+-                    self.findings.append(
+-                        ValidationFinding(
+-                            validator="stitch_counts",
+-                            severity=Severity.ERROR,
+-                            location=location,
+-                            message=(
+-                                f"Row {row_num} states {stated} stitches "
+-                                f"but instructions produce {produced} stitches."
+-                            ),
+-                            expected=stated,
+-                            actual=produced,
+-                        )
+-                    )
+-                row_data["stated_count"] = stated
+-                row_data["stated_count_matches"] = stated == produced
+-
+-            if not has_ambiguous:
+-                expected_next_start = produced
+-            elif stated is not None:
+-                expected_next_start = stated
+-
+-            row_data["expected_end"] = expected_next_start
+             report.row_by_row.append(row_data)
+             report.total_rows_checked += 1
+ 
+-    def _has_context_dependent_ops(self, instruction: Instruction) -> bool:
+-        """Check if an instruction has operations that depend on row context."""
+-        for op in instruction.operations:
+-            if op.into_stitch in ("each_stitch_around", "remaining"):
+-                return True
+-        return False
+-
+-    def _resolve_context_dependent(
+-        self, instruction: Instruction, available_stitches: int
+-    ) -> int:
+-        """
+-        Resolve context-dependent operations given the available stitch count.
+-
+-        For "sc in each st around" with N stitches available, produces N stitches.
+-        """
+-        total = 0
+-        remaining = available_stitches
+-
+-        for op in instruction.operations:
+-            if op.into_stitch == "each_stitch_around":
+-                # Each stitch around = use all remaining stitches
+-                produced_per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+-                total += remaining * produced_per
+-                remaining = 0
+-            elif op.into_stitch == "remaining":
+-                produced_per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+-                total += remaining * produced_per
+-                remaining = 0
++            if trace.actual_end_count is None:
++                active_roots = list(dict.fromkeys(row_finding_ids or inherited_roots))
++                previous_actual = None
+             else:
+-                produced_per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+-                consumed_per = STITCH_CONSUMPTION.get(op.stitch_type, 1)
+-                total += op.count * produced_per
+-                remaining -= op.count * consumed_per
+-
+-        return total
+-
+-    def _get_stated_total(self, row_or_round) -> int | None:
+-        """Get the stated total stitch count from a row or round."""
+-        # Check if any instruction has a stated count at the end
+-        for inst in row_or_round.instructions:
+-            if inst.stated_stitch_count is not None:
+-                return inst.stated_stitch_count
+-
+-        # Check the expected ending count on the row/round itself
+-        if hasattr(row_or_round, "expected_ending_stitch_count"):
+-            return row_or_round.expected_ending_stitch_count
+-        return None
++                previous_actual = trace.actual_end_count
++                previous_count_location = location
++                active_roots = [
++                    finding.finding_id
++                    for finding in self.findings
++                    if finding.location == _format_location(component, location) and finding.is_primary
++                ]
++            if isinstance(item, Row) or hasattr(item, "row_number"):
++                completed_rows += 1
++
++    def _record_issue(
++        self,
++        issue: ExecutionIssue,
++        component: str,
++        location: str,
++        source: str,
++        inherited_roots: list[str],
++        propagated: bool,
++    ) -> ValidationFinding:
++        severity = Severity(issue.severity)
++        inherited_root = inherited_roots[0] if propagated and inherited_roots else None
++        primary = inherited_root is None and issue.rule_id not in {
++            "CPC.STITCH.CHAIN_BRIDGE_AMBIGUOUS",
++            "CPC.STITCH.BRIDGE_DEPENDENT_BRANCH",
++        }
++        score_eligible = severity in (Severity.ERROR, Severity.CRITICAL) and primary
++        message = issue.message
++        propagated_key = None
++        if inherited_root:
++            message = f"Propagated consequence of {inherited_root}: {message}"
++            propagated_key = (issue.rule_id, inherited_root, component.casefold())
++            if propagated_key in self._propagated_index:
++                return self._propagated_index[propagated_key]
++        finding = self._record(
++            rule_id=issue.rule_id,
++            severity=severity,
++            component=component,
++            location=location,
++            source=source,
++            message=message,
++            expected=issue.expected,
++            actual=issue.actual,
++            primary=primary,
++            root_error_id=inherited_root,
++            counts_toward_score=score_eligible,
++        )
++        if propagated_key is not None:
++            self._propagated_index[propagated_key] = finding
++        return finding
++
++    def _record(
++        self,
++        rule_id: str,
++        severity: Severity | str,
++        component: str,
++        location: str,
++        source: str,
++        message: str,
++        expected: int | None = None,
++        actual: int | None = None,
++        primary: bool = True,
++        root_error_id: str | None = None,
++        counts_toward_score: bool = True,
++    ) -> ValidationFinding:
++        severity_value = Severity(severity)
++        normalized_source = re.sub(r"\s+", " ", source.strip()).casefold()
++        key = (rule_id, component.casefold(), location.casefold(), expected, actual, normalized_source)
++        if key in self._finding_index:
++            return self._finding_index[key]
++        identity = "|".join(
++            (rule_id, component.casefold(), location.casefold(), str(expected), str(actual), normalized_source)
++        )
++        finding_id = f"{rule_id}:{hashlib.sha256(identity.encode('utf-8')).hexdigest()[:16]}"
++        if root_error_id is None and primary:
++            root_error_id = finding_id
++        finding = ValidationFinding(
++            validator="stitch_counts",
++            severity=severity_value,
++            location=_format_location(component, location),
++            message=message,
++            original_instruction=source or None,
++            expected=expected,
++            actual=actual,
++            rule_id=rule_id,
++            finding_id=finding_id,
++            root_error_id=root_error_id,
++            impacted_locations=[_format_location(component, location)] if primary and location else [],
++            is_primary=primary,
++            counts_toward_score=counts_toward_score,
++            evidence_type="deterministic_count" if severity_value in (Severity.ERROR, Severity.CRITICAL) else "count_review",
++        )
++        self._finding_index[key] = finding
++        self.findings.append(finding)
++        if primary:
++            self._root_index[finding_id] = finding
++        return finding
++
++    def _add_impact(self, root_error_id: str, location: str) -> None:
++        root = self._root_index.get(root_error_id)
++        if root is not None and location not in root.impacted_locations:
++            root.impacted_locations.append(location)
++
++
++def _split_at_resets(items: list[Round | Row]) -> list[list[Round | Row]]:
++    if not items:
++        return []
++    sequences: list[list[Round | Row]] = []
++    current: list[Round | Row] = []
++    previous_number: int | None = None
++    previous_suffix = ""
++    for item in items:
++        number = getattr(item, "round_number", getattr(item, "row_number", None))
++        source = str(getattr(item, "source_text", "") or "")
++        suffix = _number_suffix(source)
++        same_alpha_branch = bool(
++            number is not None and previous_number == number and suffix and previous_suffix and suffix != previous_suffix
++        )
++        if current and number is not None and previous_number is not None and number <= previous_number and not same_alpha_branch:
++            sequences.append(current)
++            current = []
++        current.append(item)
++        previous_number = number
++        previous_suffix = suffix
++    if current:
++        sequences.append(current)
++    return sequences
++
++
++def _number_suffix(source: str) -> str:
++    match = re.search(r"\b(?:round|rnd|row|r)\s*\d+\s*([a-z])\b", source, re.IGNORECASE)
++    return match.group(1).casefold() if match else ""
++
++
++def _pattern_sequences(pattern: Pattern) -> list[tuple[str, list[Round | Row], bool]]:
++    sequences: list[tuple[str, list[Round | Row], bool]] = []
++    if pattern.rounds:
++        groups = _split_at_resets(list(pattern.rounds))
++        for index, items in enumerate(groups, start=1):
++            name = "Pattern" if len(groups) == 1 else f"Piece {index}"
++            sequences.append((name, items, True))
++    elif pattern.rows:
++        groups = _split_at_resets(list(pattern.rows))
++        for index, items in enumerate(groups, start=1):
++            name = "Pattern" if len(groups) == 1 else f"Piece {index}"
++            sequences.append((name, items, False))
++    else:
++        for piece in pattern.pieces:
++            items = piece.rounds or piece.rows
++            for index, subset in enumerate(_split_at_resets(list(items)), start=1):
++                name = piece.name if index == 1 else f"{piece.name} {index}"
++                sequences.append((name, subset, bool(piece.rounds)))
++    return sequences
++
++
++def _format_location(component: str, location: str) -> str:
++    """Keep the legacy single-pattern location while qualifying real pieces."""
++    if not component or component == "Pattern":
++        return location or component
++    return f"{component}: {location}" if location else component
++
++
++def _item_location(item: Round | Row, is_round: bool) -> tuple[str, str]:
++    source = str(getattr(item, "source_text", "") or "")
++    label = "Round" if is_round else "Row"
++    match = re.search(r"\b(?:round|rnd|row|r)\s*(\d+\s*[a-z]?)", source, re.IGNORECASE)
++    if match:
++        matched_number = re.sub(r"\s+", "", match.group(1))
++        return label, f"{label} {matched_number}"
++    number = getattr(item, "round_number", getattr(item, "row_number", "?"))
++    return label, f"{label} {number}"
+ 
+ 
+ def validate_stitch_counts(pattern: Pattern) -> StitchCountReport:
+-    """Convenience function to validate stitch counts."""
+-    validator = StitchCountValidator()
+-    return validator.validate(pattern)
++    """Convenience function to validate stitch counts in a parsed Pattern."""
++    return StitchCountValidator().validate(pattern)
+diff --git a/src/crochet_checker/validation/text_counts.py b/src/crochet_checker/validation/text_counts.py
+new file mode 100644
+index 0000000..dc12293
+--- /dev/null
++++ b/src/crochet_checker/validation/text_counts.py
+@@ -0,0 +1,263 @@
++"""Conservative text adapter for the deterministic stitch execution engine.
++
++Only numbered rows/rounds and explicit bullet/line continuations are opened;
++freeform prose is not guessed into stitch operations.
++"""
++
++from __future__ import annotations
++
++import re
++from collections import OrderedDict
++
++from ..model.pattern import Pattern, PatternMetadata, PatternPiece
++from ..model.row import Round, Row
++from ..parser.normalizer import sanitize_pattern_text
++from ..parser.parser import CrochetParser
++from .stitch_counts import StitchCountReport, StitchCountValidator
++
++
++_HEADER = re.compile(
++    r"^\s*(?:[-*+]\s*)?(?:#{1,6}\s*)?"
++    r"(?P<label>rounds?|rnds?|rows?|r)\.?\s*"
++    r"(?P<start>\d+)(?:\s*[a-z])?"
++    r"(?:\s*[-–—]\s*(?:r)?(?P<end>\d+)(?:\s*[a-z])?)?"
++    r"(?P<rest>.*)$",
++    re.IGNORECASE,
++)
++_STATED = re.compile(
++    r"(?:\(\s*(\d+)\s*(?:sts?|stitches?)?\s*\)|"
++    r"\[\s*(\d+)\s*(?:sts?|stitches?)?\s*\])",
++    re.IGNORECASE,
++)
++
++
++def _heading_name(line: str) -> tuple[int, str] | None:
++    match = re.match(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$", line)
++    if not match:
++        return None
++    title = re.sub(r"\s*\(.*?\)\s*$", "", match.group(2)).strip(" :#\t")
++    title = re.sub(r"^\d+[.)]?\s*", "", title).strip()
++    return len(match.group(1)), title
++
++
++def _stated_count(body: str) -> tuple[str, int | None]:
++    """Remove a parenthesized or bracketed total, even before trailing prose."""
++    matches = list(_STATED.finditer(body))
++    if not matches:
++        return body.strip(), None
++    match = matches[-1]
++    count = int(match.group(1) or match.group(2))
++    parse_body = (body[: match.start()] + " " + body[match.end() :]).strip()
++    return parse_body.rstrip(" ,."), count
++
++
++def _has_open_group(text: str) -> bool:
++    return text.count("[") > text.count("]") or text.count("(") > text.count(")")
++
++
++def _instruction_text(body: str) -> str:
++    value = body.strip()
++    value = re.sub(r"^\([^)]*\)\s*:\s*", "", value)
++    value = re.sub(r"^[-*+]\s+", "", value)
++    return value.strip()
++
++
++def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round | Row]]]]:
++    """Build a small Pattern model while preserving written mixed chronology."""
++    parser = CrochetParser()
++    groups: OrderedDict[str, dict[str, list]] = OrderedDict()
++    current_component = "Pattern"
++    current_level = 0
++    pending: dict | None = None
++
++    def flush_pending() -> None:
++        nonlocal pending
++        if pending is None:
++            return
++        body = _instruction_text("\n".join(pending["body_lines"]))
++        parse_body, stated = _stated_count(body)
++        parse_body = re.sub(
++            r"\((?:working|leaving|held|remaining|outer|inner|partial|fork|rejoining)\b[^)]*\)",
++            " ",
++            parse_body,
++            flags=re.IGNORECASE,
++        )
++        parse_body = re.sub(
++            r"^\s*(?:switch|change)\s+(?:to\s+)?(?:color|colour)\b[^,.;:]*[,.;:]\s*",
++            "",
++            parse_body,
++            flags=re.IGNORECASE,
++        )
++        # A first color/setup sentence is discarded above. This trims only
++        # trailing narrative after the first complete stitch-work sentence.
++        parse_body = re.split(r"\.\s+(?=[A-Z])", parse_body, maxsplit=1)[0]
++        logical_lines: list[str] = []
++        for physical_line in parse_body.splitlines():
++            if logical_lines and _has_open_group(logical_lines[-1]):
++                logical_lines[-1] += " " + physical_line.strip()
++            else:
++                logical_lines.append(physical_line)
++        instructions = []
++        for instruction_line in logical_lines:
++            cleaned_line = _instruction_text(instruction_line)
++            if cleaned_line:
++                instructions.extend(parser._parse_instruction_text(cleaned_line, pending["source"]))
++        if stated is not None and instructions:
++            instructions[-1] = instructions[-1].model_copy(update={"stated_stitch_count": stated})
++
++        source_text = pending["source"]
++        if pending["body_lines"]:
++            source_text += "\n" + "\n".join(pending["body_lines"])
++        if pending.get("count_context"):
++            source_text += "\n" + "\n".join(pending["count_context"])
++        common = {
++            "instructions": instructions,
++            "source_text": source_text,
++            "expected_ending_stitch_count": stated,
++        }
++        target = groups.setdefault(
++            current_component, {"rounds": [], "rows": [], "ordered": []}
++        )
++        end = pending["end"] if pending["end"] is not None else pending["start"]
++        numbers = range(pending["start"], end + 1)
++        if pending["kind"] == "round":
++            for number in numbers:
++                item = Round(round_number=number, **common)
++                target["rounds"].append(item)
++                target["ordered"].append(item)
++        else:
++            for number in numbers:
++                item = Row(row_number=number, **common)
++                target["rows"].append(item)
++                target["ordered"].append(item)
++        pending = None
++
++    for raw in text.splitlines():
++        if raw.strip().startswith(("```", "~~~")):
++            continue
++        if raw.strip().startswith(">"):
++            note = raw.strip().lstrip("> ").strip()
++            if pending is not None:
++                quote_lines = pending.setdefault("quote_buffer", [])
++                quote_lines.append(note)
++                combined_note = " ".join(quote_lines)
++                bridge_note = bool(
++                    re.search(r"\bbridge\b", combined_note, re.IGNORECASE)
++                    and re.search(r"\bshared\b", combined_note, re.IGNORECASE)
++                    and re.search(r"\btop\b", combined_note, re.IGNORECASE)
++                    and re.search(r"\bunderside\b", combined_note, re.IGNORECASE)
++                )
++                if bridge_note:
++                    pending.setdefault("count_context", []).extend(quote_lines)
++                    pending["quote_buffer"] = []
++            else:
++                bridge_note = bool(
++                    re.search(r"\bbridge\b", note, re.IGNORECASE)
++                    and re.search(r"\bshared\b", note, re.IGNORECASE)
++                    and re.search(r"\btop\b", note, re.IGNORECASE)
++                    and re.search(r"\bunderside\b", note, re.IGNORECASE)
++                )
++                if bridge_note:
++                    completed = groups.get(current_component, {}).get("ordered", [])
++                    if completed:
++                        completed[-1].source_text += "\n" + note
++            continue
++        heading = _heading_name(raw)
++        if heading:
++            flush_pending()
++            level, name = heading
++            if level == 2:
++                current_component = name or "Pattern"
++                current_level = level
++            elif level < current_level:
++                current_component = "Pattern"
++                current_level = level
++            continue
++
++        clean = sanitize_pattern_text(raw).strip()
++        if not clean:
++            continue
++        header = _HEADER.match(clean)
++        if header:
++            flush_pending()
++            rest = header.group("rest").strip()
++            if rest.startswith("("):
++                annotation = re.match(r"^\([^)]*\)\s*:?\s*(.*)$", rest)
++                if annotation:
++                    rest = annotation.group(1)
++            rest = re.sub(r"^:\s*", "", rest).strip()
++            label = header.group("label").lower()
++            pending = {
++                "kind": "row" if label.startswith("row") else "round",
++                "start": int(header.group("start")),
++                "end": int(header.group("end")) if header.group("end") else None,
++                "source": raw.strip(),
++                "body_lines": [rest] if rest else [],
++                "collect_bullets": not rest or rest.endswith((":", "—", ",")),
++                "continuation_required": bool(
++                    re.search(r"\b(?:and|to|of|into|across|form|with|the|a|an|in)\s*$", rest, re.IGNORECASE)
++                ),
++                "count_context": [],
++            }
++            continue
++
++        if pending is None:
++            continue
++        bullet = re.match(r"^\s*[-*+]\s+(.+)$", clean)
++        if bullet and (pending["collect_bullets"] or pending["body_lines"]):
++            pending["body_lines"].append(bullet.group(1).strip())
++            pending["collect_bullets"] = True
++            pending["continuation_required"] = False
++            continue
++        if pending.get("continuation_required"):
++            pending["body_lines"].append(clean)
++            pending["continuation_required"] = False
++            continue
++        if pending["body_lines"] and _has_open_group("\n".join(pending["body_lines"])):
++            pending["body_lines"].append(clean)
++            continue
++        if pending["collect_bullets"] and re.search(
++            r"\b(?:sc|hdc|dc|tr|ch|inc|dec|skip|sl\s*st|fpdc|bpdc)\b",
++            clean,
++            re.IGNORECASE,
++        ):
++            pending["body_lines"].append(clean)
++            continue
++        flush_pending()
++
++    flush_pending()
++    pieces: list[PatternPiece] = []
++    sequences: list[tuple[str, list[Round | Row]]] = []
++    for name, items in groups.items():
++        if items["rounds"] or items["rows"]:
++            pieces.append(PatternPiece(name=name, rounds=items["rounds"], rows=items["rows"]))
++            sequences.append((name, items["ordered"]))
++    pattern = Pattern(
++        metadata=PatternMetadata(title="Parsed pattern text"),
++        source_text=text,
++        pieces=pieces,
++    )
++    return pattern, sequences
++
++
++def parse_numbered_text(text: str) -> Pattern:
++    """Build a Pattern from explicit numbered row/round text."""
++    return _parse_numbered_text(text)[0]
++
++
++def validate_stitch_counts_text(text: str) -> StitchCountReport:
++    """Validate stitch counts directly from written pattern text."""
++    pattern, sequences = _parse_numbered_text(text)
++    report = StitchCountValidator().validate_sequences(
++        sequences,
++        pattern_title=pattern.metadata.title or "Parsed pattern text",
++    )
++    try:
++        from ..verification.limits import parser_coverage_notes
++
++        report.parser_coverage_caveats = parser_coverage_notes(text)
++    except Exception:
++        report.parser_coverage_caveats = [
++            "Parser-coverage audit could not complete; manually review every row/round body."
++        ]
++    return report
+diff --git a/src/crochet_checker/validation/validator.py b/src/crochet_checker/validation/validator.py
+index 5df742c..48c9ade 100644
+--- a/src/crochet_checker/validation/validator.py
++++ b/src/crochet_checker/validation/validator.py
+@@ -38,6 +38,7 @@ class ValidationResult:
+     info: list[ValidationError] = field(default_factory=list)
+     stitch_counts: dict[int, int] = field(default_factory=dict)
+     execution_time: float = 0.0
++    stitch_count_report: dict | None = None
+ 
+ 
+ class PatternValidator:
+@@ -97,6 +98,22 @@ class PatternValidator:
+                 )
+         validation_result.is_valid = not validation_result.errors
+ 
++        # Detailed actual-vs-declared accounting is additive. It is attached
++        # for inspection but does not alter the compatibility verdict above.
++        try:
++            from .text_counts import validate_stitch_counts_text
++
++            validation_result.stitch_count_report = validate_stitch_counts_text(
++                pattern_text
++            ).to_dict()
++        except Exception:
++            validation_result.stitch_count_report = {
++                "availability": "unavailable",
++                "parser_coverage_caveats": [
++                    "Detailed stitch-count execution did not complete; manually review every row/round body."
++                ],
++            }
++
+         execution_time = time.time() - start_time
+         validation_result.execution_time = execution_time
+ 
+@@ -513,6 +530,7 @@ class ValidationReport:
+     not_checked: list[str] = field(default_factory=list)
+     findings: list[FindingRecord] = field(default_factory=list)
+     ruleset_id: str = RULESET_ID
++    stitch_count_report: dict | None = None
+ 
+     @property
+     def has_errors(self) -> bool:
+@@ -544,6 +562,7 @@ class ValidationReport:
+             "consistency": self.consistency,
+             "not_checked": list(self.not_checked),
+             "findings": [finding.to_dict() for finding in self.findings],
++            "stitch_count_report": self.stitch_count_report,
+             "ruleset_id": self.ruleset_id,
+         }
+ 
+@@ -612,7 +631,7 @@ def _build_finding_records(errors, warnings, not_checked, source_text):
+     return records
+ 
+ 
+-_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
++_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "each_chain", "remaining")
+ 
+ 
+ def _needs_previous_round(instruction) -> bool:
+@@ -633,27 +652,35 @@ def _produced_with_context(instruction, previous: int | None) -> int:
+     ops = getattr(instruction, "operations", []) or []
+     targets = {getattr(op, "into_stitch", None) for op in ops}
+     has_foundation = "foundation" in targets
++    has_foundation_chain = "foundation_chain" in targets
+     needs_context = bool(targets & set(_CONTEXT_TARGETS))
+-    if not has_foundation and not needs_context and not targets & {"join", "foundation_chain"}:
++    if not has_foundation and not has_foundation_chain and not needs_context and not targets & {"join"}:
+         return instruction.total_stitches_produced
+-    if needs_context and previous is None and not has_foundation:
++    if needs_context and previous is None and not has_foundation and not has_foundation_chain:
+         return instruction.total_stitches_produced
+ 
+     from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
+ 
+     remaining = 0 if previous is None else previous
+     total = 0
++    skips_first_chain = bool(re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", instruction.source_text or "", re.IGNORECASE))
+     for op in ops:
+         target = getattr(op, "into_stitch", None)
+         if target == "foundation":
+             total += op.count
+             remaining = op.count
+             continue
+-        if target in ("join", "foundation_chain"):
++        if target == "foundation_chain":
++            remaining = max(int(op.count) - (1 if skips_first_chain else 0), 0)
++            continue
++        if target == "join":
+             continue
+         if target in _CONTEXT_TARGETS:
+             per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+-            total += remaining * per
++            sites = remaining
++            if target == "each_chain" and not has_foundation_chain and skips_first_chain:
++                sites = max(sites - 1, 0)
++            total += sites * per
+             remaining = 0
+             continue
+         per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+@@ -858,6 +885,7 @@ def validate_pattern(pattern_input, strict=False):
+         overall_status=status,
+         stitch_counts=dict(result.stitch_counts),
+         consistency=not bool(errors),
++        stitch_count_report=result.stitch_count_report,
+     )
+ 
+     try:
+diff --git a/tests/validation/test_execution_engine.py b/tests/validation/test_execution_engine.py
+new file mode 100644
+index 0000000..897c58e
+--- /dev/null
++++ b/tests/validation/test_execution_engine.py
+@@ -0,0 +1,150 @@
++"""Regression tests for actual-count execution and additive reporting."""
++
++import json
++
++from crochet_checker.parser.parser import parse_instruction
++from crochet_checker.validation.reporter import PatternReporter
++from crochet_checker.validation.text_counts import validate_stitch_counts_text
++from crochet_checker.validation.validator import PatternValidator, validate_pattern
++
++
++def _row(report, label, number, component="Pattern"):
++    key = "row" if label.lower() == "row" else "round"
++    return next(
++        item
++        for item in report.row_by_row
++        if item["component"] == component and item.get(key) == number
++    )
++
++
++def test_second_chain_from_hook_forms_are_contextual_without_warnings():
++    for text in (
++        "sc in 2nd ch from hook and across",
++        "sc in second chain from hook and each chain across",
++    ):
++        instruction = parse_instruction(text)
++        assert len(instruction.operations) == 1
++        operation = instruction.operations[0]
++        assert operation.stitch_type.value == "single_crochet"
++        assert operation.count == 1
++        assert operation.into_stitch == "each_chain"
++        assert instruction.parse_warnings == []
++        assert instruction.is_ambiguous is False
++
++
++def test_foundation_chain_and_contextual_instructions_produce_actual_count():
++    text = "Row 1: ch 11, sc in 2nd chain from hook and each chain across (10 sts)"
++    report = validate_stitch_counts_text(text)
++    row = _row(report, "row", 1)
++    assert row["foundation_anchor"] is True
++    assert row["actual_stitches_produced"] == 10
++    assert row["declared_count"] == 10
++    assert row["stated_count_matches"] is True
++    assert row["propagation_status"] == "Independently verifiable"
++    assert report.findings == []
++
++
++def test_repeat_and_context_sensitive_operations_use_actual_previous_count():
++    text = "\n".join(
++        (
++            "Round 1: magic ring 6 sc (6)",
++            "Round 2: [inc] around (12)",
++            "Round 3: (sc 1, inc) x 6 (18)",
++            "Round 4: (sc 1, dec) x 6 (12)",
++        )
++    )
++    report = validate_stitch_counts_text(text)
++    assert [item["actual_stitches_produced"] for item in report.row_by_row] == [6, 12, 18, 12]
++    assert [item["actual_start_count"] for item in report.row_by_row] == [None, 6, 12, 18]
++    assert report.findings == []
++
++
++def test_declared_total_never_repairs_overconsumption_or_blocked_execution():
++    text = "\n".join(
++        (
++            "Round 1: magic ring 6 sc (6)",
++            "Round 2: sc 7 (7)",
++            "Round 3: sc in each st around (99)",
++        )
++    )
++    report = validate_stitch_counts_text(text)
++    round_two = _row(report, "round", 2)
++    round_three = _row(report, "round", 3)
++    overconsumption = [
++        finding for finding in report.errors
++        if finding.rule_id == "CPC.STITCH.OVERCONSUMPTION"
++    ]
++    assert len(overconsumption) == 1
++    assert overconsumption[0].expected == 6
++    assert overconsumption[0].actual == 7
++    assert round_two["declared_count"] == 7
++    assert round_two["actual_stitches_produced"] is None
++    assert round_two["actual_end_count"] is None
++    assert round_three["declared_count"] == 99
++    assert round_three["actual_start_count"] is None
++    assert round_three["actual_stitches_produced"] is None
++    assert round_three["propagation_status"] == "Blocked"
++
++
++def test_short_row_holds_and_external_edge_sites_are_counted_separately():
++    text = "\n".join(
++        (
++            "Round 1: magic ring 12 sc (12)",
++            "Row 2: sc 6, turn (6)",
++            "Row 3: dec, sc 2, dec, turn (4)",
++            "Round 4: sc 4 across Row 3, sc 2 down raw row-end edge, "
++            "sc 8 across the unworked Round 1 sts, sc 2 up raw row-end edge (16)",
++        )
++    )
++    report = validate_stitch_counts_text(text)
++    short_row = _row(report, "row", 2)
++    rejoin = _row(report, "round", 4)
++    assert short_row["intentional_partial"] is True
++    assert short_row["unworked_input_stitches"] == 6
++    assert short_row["actual_stitches_produced"] == 6
++    assert rejoin["actual_start_count"] == 4
++    assert rejoin["stitches_consumed"] == 4
++    assert rejoin["held_sites_worked"] == 8
++    assert rejoin["raw_edge_stitches_produced"] == 4
++    assert rejoin["edge_stitches_produced"] == 12
++    assert rejoin["actual_stitches_produced"] == 16
++    assert rejoin["stated_count_matches"] is True
++    assert report.errors == []
++
++
++def test_chain_bridge_is_conditional_and_does_not_seed_next_round_from_total():
++    text = "\n".join(
++        (
++            "Round 1: magic ring 8 sc (8)",
++            "Round 2: sc 6, ch 2, skip 2 sts (8)",
++            "Round 3: sc in each st around (88)",
++        )
++    )
++    report = validate_stitch_counts_text(text)
++    fork = _row(report, "round", 2)
++    next_round = _row(report, "round", 3)
++    assert fork["skipped_input_stitches"] == 2
++    assert fork["chain_stitches"] == 2
++    assert fork["propagation_status"] == "Conditional"
++    assert fork["actual_end_count"] is None
++    assert fork["stated_count_matches"] is None
++    assert any("chain bridge" in note for note in fork["notes"])
++    assert next_round["actual_start_count"] is None
++    assert next_round["actual_stitches_produced"] is None
++    assert next_round["propagation_status"] == "Blocked"
++
++
++def test_detailed_count_report_is_additive_to_compatibility_and_json_reports():
++    text = "Round 1: magic ring 6 sc (6)\nRound 2: [inc] around (12)"
++    compatibility = validate_pattern(text)
++    assert compatibility.overall_status == "PASS"
++    assert compatibility.score == 100
++    assert compatibility.errors == []
++    detailed = compatibility.to_dict()["stitch_count_report"]
++    assert detailed["total_rows_checked"] == 2
++    assert detailed["findings"] == []
++
++    compiled = PatternValidator().validate(text)
++    payload = json.loads(PatternReporter().generate_report(compiled, "json"))
++    assert payload["stitch_count_report"]["total_rows_checked"] == 2
++    assert payload["summary"]["error_count"] == 0
+diff --git a/tests/validation/test_leviathan_counts.py b/tests/validation/test_leviathan_counts.py
+new file mode 100644
+index 0000000..e0756dd
+--- /dev/null
++++ b/tests/validation/test_leviathan_counts.py
+@@ -0,0 +1,104 @@
++"""Construction-aware count regression tests for the Leviathan review fixtures."""
++
++from pathlib import Path
++
++from crochet_checker.validation.text_counts import validate_stitch_counts_text
++from crochet_checker.validation.validator import validate_pattern
++
++
++FIXTURES = Path(__file__).parents[2] / "reviews" / "abyssal-leviathan"
++
++
++def _fixture(name: str) -> str:
++    return (FIXTURES / f"abyssal-leviathan-{name}.md").read_text(encoding="utf-8")
++
++
++def _row(report, component_fragment: str, label: str, number: int):
++    key = "row" if label.lower() == "row" else "round"
++    return next(
++        item
++        for item in report.row_by_row
++        if component_fragment.casefold() in item["component"].casefold()
++        and item.get(key) == number
++    )
++
++
++def test_leviathan_original_and_corrected_stitch_count_execution():
++    original_text = _fixture("ORIGINAL")
++    corrected_text = _fixture("CORRECTED")
++    original = validate_stitch_counts_text(original_text)
++    corrected = validate_stitch_counts_text(corrected_text)
++
++    assert original.total_rows_checked == 108
++    assert len(original.errors) == 6
++    assert len(original.warnings) == 4
++    assert len(original.findings) == 10
++    assert corrected.total_rows_checked == 115
++    assert corrected.findings == []
++
++    # The old cranial decrease consumes only 42 of 44 available stitches.
++    old_round_19 = _row(original, "Cranial Vault", "round", 19)
++    assert old_round_19["actual_start_count"] == 44
++    assert old_round_19["stitches_consumed"] == 42
++    assert old_round_19["actual_stitches_produced"] == 36
++    assert old_round_19["unworked_input_stitches"] == 2
++    assert any(
++        finding.rule_id == "CPC.STITCH.UNWORKED_INPUT"
++        and "Round 19" in finding.location
++        for finding in original.errors
++    )
++
++    # Corrected short-row rejoin and subsequent count sequence are executed
++    # from actual output and explicitly named held/edge sites.
++    rejoin = _row(corrected, "Cranial Vault", "round", 18)
++    corrected_round_19 = _row(corrected, "Cranial Vault", "round", 19)
++    assert rejoin["actual_stitches_produced"] == 44
++    assert rejoin["held_sites_worked"] == 26
++    assert rejoin["raw_edge_stitches_produced"] == 6
++    assert corrected_round_19["actual_start_count"] == 44
++    assert corrected_round_19["stitches_consumed"] == 44
++    assert corrected_round_19["actual_stitches_produced"] == 36
++
++    # Body R15 distinguishes worked body sites, skipped body sites, external
++    # limb-edge stitches, and the actual round total.
++    old_body_15 = _row(original, "Segmented Abyssal Body", "round", 15)
++    new_body_15 = _row(corrected, "Segmented Abyssal Body", "round", 15)
++    assert old_body_15["actual_stitches_produced"] == 48
++    assert old_body_15["unworked_input_stitches"] == 20
++    assert new_body_15["stitches_consumed"] == 48
++    assert new_body_15["held_input_stitches"] == 20
++    assert new_body_15["skipped_input_stitches"] == 20
++    assert new_body_15["edge_stitches_produced"] == 36
++    assert new_body_15["actual_stitches_produced"] == 64
++    assert [
++        _row(corrected, "Segmented Abyssal Body", "round", number)["actual_stitches_produced"]
++        for number in (15, 16, 17, 18)
++    ] == [64, 64, 56, 48]
++
++    # A shared chain bridge remains conditional; its printed total is not
++    # treated as a verified next-round stitch count.
++    fork = _row(corrected, "Bifurcating Primary Tentacle", "round", 21)
++    assert fork["propagation_status"] == "Conditional"
++    assert fork["actual_end_count"] is None
++    assert fork["chain_stitches"] == 2
++
++    # The text-level parser's limits stay visible even for a clean count report.
++    assert original.parser_coverage_caveats
++    assert corrected.parser_coverage_caveats
++
++
++def test_detailed_count_report_does_not_replace_compatibility_verdict():
++    original = validate_pattern(_fixture("ORIGINAL"))
++    corrected = validate_pattern(_fixture("CORRECTED"))
++
++    # These are the existing compatibility verdicts. The separate detailed
++    # count report is attached without re-scoring or replacing them.
++    assert (original.overall_status, original.score) == ("ERROR", 50)
++    assert (corrected.overall_status, corrected.score) == ("ERROR", 25)
++    assert original.stitch_count_report["total_rows_checked"] == 108
++    assert corrected.stitch_count_report["total_rows_checked"] == 115
++    assert corrected.stitch_count_report["findings"] == []
++    assert original.not_checked
++    assert corrected.not_checked
++    assert original.stitch_count_report["parser_coverage_caveats"]
++    assert corrected.stitch_count_report["parser_coverage_caveats"]
