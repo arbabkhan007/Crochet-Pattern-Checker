@@ -13,7 +13,7 @@ import re
 from ..model.instruction import Instruction, ParsedOperation
 from ..model.pattern import ConstructionType, Pattern, PatternMetadata
 from ..model.row import Round, Row
-from ..model.stitch import ABBREVIATION_MAP, StitchType
+from ..model.stitch import ABBREVIATION_MAP, STITCH_PRODUCTION, StitchType
 from ..model.yarn import Gauge, Hook, Yarn
 from .normalizer import sanitize_pattern_text
 from .grammar import (
@@ -605,6 +605,14 @@ class CrochetParser:
 
         Handles semicolons, periods between instructions, and "then" connections.
         """
+        # Keep a terminal stitch total attached to its instruction when a
+        # writer puts a period before the parenthesis: "sc around. (12 sts)".
+        text = re.sub(
+            r"\.\s+([\[(]\s*\d+\s*(?:sts?|stitches?)?\s*[\])])",
+            r" \1",
+            text,
+            flags=re.IGNORECASE,
+        )
         # Remove trailing period
         text = text.rstrip(".")
 
@@ -647,13 +655,36 @@ class CrochetParser:
         clauses = self._split_top_level_commas(clean_text)
         if len(clauses) > 1:
             operations = []
+            unparsed_clauses = []
             for clause in clauses:
-                operations.extend(self._parse_clause_operations(clause))
+                clause_operations = self._parse_clause_operations(clause)
+                operations.extend(clause_operations)
+                if not clause_operations and self._looks_like_count_clause(clause):
+                    unparsed_clauses.append(clause)
             if operations:
                 instruction.operations = operations
                 self._apply_foundation_count(instruction, clean_text)
-                instruction.confidence = 0.85
+                if unparsed_clauses:
+                    instruction.is_ambiguous = True
+                    instruction.parse_warnings.extend(
+                        f"Could not fully parse clause: '{clause.strip()}'"
+                        for clause in unparsed_clauses
+                    )
+                instruction.confidence = 0.85 if not unparsed_clauses else 0.55
                 return instruction
+
+        if self._try_parse_magic_ring(clean_text, instruction):
+            return instruction
+        if self._try_parse_chain_from_hook_across(clean_text, instruction):
+            return instruction
+        if self._try_parse_compact_around_repeat(clean_text, instruction):
+            return instruction
+
+        clause_operations = self._parse_clause_operations(clean_text)
+        if clause_operations:
+            instruction.operations = clause_operations
+            instruction.confidence = 0.9
+            return instruction
 
         # Try different parsing strategies in order of specificity
 
@@ -748,14 +779,64 @@ class CrochetParser:
             parts.append(tail)
         return parts
 
+    @staticmethod
+    def _looks_like_count_clause(clause: str) -> bool:
+        """Whether an unparsed comma clause looks like stitch-work syntax."""
+        value = clause.strip()
+        if not value or re.fullmatch(r"turn|join|to join", value, re.IGNORECASE):
+            return False
+        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", value, re.IGNORECASE):
+            return False
+        if re.match(r"^(?:with|switch|change|continue|attach|join|fasten)\b", value, re.IGNORECASE):
+            return False
+        return bool(
+            re.search(
+                r"\b(?:sc|hdc|dc|tr|sl\s*st|ch|inc|dec|sc2tog|dc2tog|skip|miss)\b",
+                value,
+                re.IGNORECASE,
+            )
+        )
+
     def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
-        """Parse one comma-separated clause into operations."""
+        """Parse one comma-separated clause into count-aware operations."""
         text = re.sub(r"^(?:then\s+)", "", clause.strip(), flags=re.IGNORECASE)
         text = re.sub(r"^turn\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
         if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
             return []
-        # Loop-placement prefixes do not add a separate stitch operation.
         text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
+
+        temp = Instruction(source_text=text, normalized_text=text)
+        if self._try_parse_chain_from_hook_across(text, temp):
+            return temp.operations
+        if self._try_parse_compact_around_repeat(text, temp):
+            return temp.operations
+        if self._try_parse_magic_ring(text, temp):
+            return temp.operations
+
+        if re.search(r"\beach\s+row[- ]end\b", text, re.IGNORECASE):
+            unit_match = re.search(r"\*\s*(.+?)\s*\*\s*(?:into|in)\s+each\s+row[- ]end", text, re.IGNORECASE)
+            if unit_match:
+                unit_text = unit_match.group(1).strip().strip("[]() ")
+                unit_operations = self._parse_operation_sequence(unit_text)
+                per_edge = sum(
+                    operation.count * STITCH_PRODUCTION.get(operation.stitch_type, 1)
+                    for operation in unit_operations
+                )
+                if unit_operations:
+                    return [
+                        ParsedOperation(
+                            stitch_type=StitchType.SLIP_STITCH,
+                            count=per_edge,
+                            into_stitch="each_row_end",
+                        )
+                    ]
+            return [
+                ParsedOperation(
+                    stitch_type=StitchType.SLIP_STITCH,
+                    count=1,
+                    into_stitch="each_row_end",
+                )
+            ]
 
         exact_next = NEXT_N.match(text)
         if exact_next:
@@ -772,12 +853,24 @@ class CrochetParser:
             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
             text,
             re.IGNORECASE,
-        ):
+        ) or re.match(r"join\s+(?:with\s+)?sl\s*st\b", text, re.IGNORECASE):
             return [
                 ParsedOperation(
                     stitch_type=StitchType.SLIP_STITCH,
                     count=1,
                     into_stitch="join",
+                )
+            ]
+
+        # Explicitly skipped base stitches consume the old round but make no
+        # new stitch. Kept as an operation so the interpreter can detect a
+        # dropped/held input site instead of silently ignoring the clause.
+        skipped = re.match(r"(?:skip|sk|miss)\s+(\d+)\b", text, re.IGNORECASE)
+        if skipped:
+            return [
+                ParsedOperation(
+                    stitch_type=StitchType.SKIP,
+                    count=int(skipped.group(1)),
                 )
             ]
 
@@ -796,11 +889,9 @@ class CrochetParser:
                 into = "each_stitch_across"
             else:
                 into = "each_stitch_around"
-            return [
-                ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)
-            ]
+            return [ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)]
 
-        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE):
+        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
             return []
 
         times = re.match(
@@ -829,21 +920,25 @@ class CrochetParser:
                 )
             ]
 
-        counted = re.match(
+        # Both "4 sc across Body" and "sc 4 across Body" occur in written
+        # patterns. Preserve the explicit count and classify only sites which
+        # are demonstrably external to the current round.
+        counted_before = re.match(
             r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b",
             text,
             re.IGNORECASE,
         )
-        if counted and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
+        if counted_before and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
             return [
                 ParsedOperation(
-                    stitch_type=self._resolve_stitch(counted.group(2)),
-                    count=int(counted.group(1)),
+                    stitch_type=self._resolve_stitch(counted_before.group(2)),
+                    count=int(counted_before.group(1)),
+                    into_stitch=self._site_target(text),
                 )
             ]
 
-        counted_after = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)",
+        counted_after = re.match(
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\b",
             text,
             re.IGNORECASE,
         )
@@ -852,6 +947,23 @@ class CrochetParser:
                 ParsedOperation(
                     stitch_type=self._resolve_stitch(counted_after.group(1)),
                     count=int(counted_after.group(2)),
+                    into_stitch=self._site_target(text),
+                )
+            ]
+
+        counted_in = re.match(
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+in\s+"
+            r"(?:(?:all|each)(?:\s+of)?\s+)?(?:the\s+)?(\d+)\s+"
+            r"(?:(?:skipped|held|unworked)\s+)?(?:st|sts|stitch|stitches|base\s+sts?)\b",
+            text,
+            re.IGNORECASE,
+        )
+        if counted_in:
+            return [
+                ParsedOperation(
+                    stitch_type=self._resolve_stitch(counted_in.group(1)),
+                    count=int(counted_in.group(2)),
+                    into_stitch=self._site_target(text),
                 )
             ]
 
@@ -882,9 +994,24 @@ class CrochetParser:
                 ParsedOperation(
                     stitch_type=self._resolve_stitch(bare.group(1)),
                     count=1,
+                    into_stitch=self._site_target(text),
                 )
             ]
         return []
+
+    def _site_target(self, text: str) -> str | None:
+        """Classify explicitly named non-current-row stitch sites."""
+        lower = text.casefold()
+        if re.search(r"\braw\s+row[- ]end(?:s)?\b|\brow[- ]end\s+edge\b", lower):
+            return "row_end"
+        if re.search(r"\b(?:outer|inner)\s+edge\b", lower):
+            return "attachment_edge"
+        if re.search(
+            r"\b(?:held|skipped|unworked)\b|\b(?:underside|top)\s+of\s+(?:the\s+)?ch(?:ain)?[- ]?\d*\s+bridge\b",
+            lower,
+        ):
+            return "held_edge"
+        return None
 
     def _apply_foundation_count(self, instruction: Instruction, text: str) -> None:
         """A starting chain is the stitch count only when nothing is worked into it.
@@ -899,21 +1026,27 @@ class CrochetParser:
         if not chains:
             return
         chain_n = chains[0].count
-        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE) and re.search(
-            r"each\s+ch", text, re.IGNORECASE
-        ):
-            stitch = StitchType.SINGLE_CROCHET
-            found = re.search(
-                r"(sc|hdc|dc|tr)\s+in\s+each\s+ch", text, re.IGNORECASE
+        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+            each_chain = next(
+                (op for op in instruction.operations if op.into_stitch == "each_chain"),
+                None,
             )
+            if each_chain is not None:
+                instruction.operations = [
+                    op.model_copy(update={"into_stitch": "foundation_chain"})
+                    if op is chains[0]
+                    else op
+                    for op in instruction.operations
+                ]
+                return
+            # Legacy wording may leave the across-clause implicit. Keep the
+            # first chain as foundation and explicitly account for the rest.
+            stitch = StitchType.SINGLE_CROCHET
+            found = re.search(r"\b(sc|hdc|dc|tr)\b", text, re.IGNORECASE)
             if found:
                 stitch = self._resolve_stitch(found.group(1))
             instruction.operations = [
-                ParsedOperation(
-                    stitch_type=StitchType.CHAIN,
-                    count=chain_n,
-                    into_stitch="foundation_chain",
-                ),
+                ParsedOperation(stitch_type=StitchType.CHAIN, count=chain_n, into_stitch="foundation_chain"),
                 ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
             ]
             return
@@ -941,15 +1074,23 @@ class CrochetParser:
         """Try to parse 'N sc into magic ring' style instructions."""
         match = MAGIC_RING_START.match(text)
         if not match:
-            # Also try just "N sc in MR"
-            match2 = re.match(
+            # Also try just "N sc in MR" and the common "magic ring 6 sc" order.
+            match = re.match(
                 r"(\d+)\s+(sc|hdc|dc|tr)\s+(?:in|into)\s+MR",
                 text,
                 re.IGNORECASE,
             )
-            if not match2:
-                return False
-            match = match2
+        reversed_order = False
+        if not match:
+            match = re.search(
+                r"(?:magic\s+ring|magic\s+circle|MR)\s*[,;:]?\s*"
+                r"(\d+)\s+(sc|hdc|dc|tr)\b",
+                text,
+                re.IGNORECASE,
+            )
+            reversed_order = bool(match)
+        if not match:
+            return False
 
         count = int(match.group(1))
         stitch = self._resolve_stitch(match.group(2))
@@ -1085,6 +1226,49 @@ class CrochetParser:
             if self._try_parse_repeat_block(text, temp):
                 return list(temp.operations)
         return self._parse_operation_sequence(text)
+
+    def _try_parse_chain_from_hook_across(self, text: str, instruction: Instruction) -> bool:
+        """Parse first-chain-from-hook phrasing as a chain-context operation."""
+        match = re.search(
+            r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
+            r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+"
+            r"(?:(?:each|every)\s+(?:ch|chain)\s+)?across\b",
+            text.strip().rstrip("."),
+            re.IGNORECASE,
+        )
+        if not match:
+            # A frequently used shortened form omits "each chain" after "and".
+            match = re.search(
+                r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
+                r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+across\b",
+                text.strip().rstrip("."),
+                re.IGNORECASE,
+            )
+        if not match:
+            return False
+        instruction.operations = [
+            ParsedOperation(
+                stitch_type=self._resolve_stitch(match.group(1)),
+                count=1,
+                into_stitch="each_chain",
+            )
+        ]
+        instruction.confidence = 0.95
+        return True
+
+    def _try_parse_compact_around_repeat(self, text: str, instruction: Instruction) -> bool:
+        """Parse compact forms such as '[inc] around' using actual row context."""
+        match = re.fullmatch(r"\s*[\[(]\s*([^\])]+?)\s*[\])]\s+around\s*", text.strip().rstrip("."), re.IGNORECASE)
+        if not match:
+            return False
+        unit = self._parse_operation_sequence(match.group(1))
+        if len(unit) != 1 or unit[0].count != 1:
+            return False
+        instruction.operations = [
+            unit[0].model_copy(update={"into_stitch": "each_stitch_around"})
+        ]
+        instruction.confidence = 0.9
+        return True
 
     def _try_parse_each_around(self, text: str, instruction: Instruction) -> bool:
         """Try to parse 'sc in each st around' style instructions."""

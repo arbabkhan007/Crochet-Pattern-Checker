@@ -38,6 +38,7 @@ class ValidationResult:
     info: list[ValidationError] = field(default_factory=list)
     stitch_counts: dict[int, int] = field(default_factory=dict)
     execution_time: float = 0.0
+    stitch_count_report: dict | None = None
 
 
 class PatternValidator:
@@ -96,6 +97,22 @@ class PatternValidator:
                     )
                 )
         validation_result.is_valid = not validation_result.errors
+
+        # Detailed actual-vs-declared accounting is additive. It is attached
+        # for inspection but does not alter the compatibility verdict above.
+        try:
+            from .text_counts import validate_stitch_counts_text
+
+            validation_result.stitch_count_report = validate_stitch_counts_text(
+                pattern_text
+            ).to_dict()
+        except Exception:
+            validation_result.stitch_count_report = {
+                "availability": "unavailable",
+                "parser_coverage_caveats": [
+                    "Detailed stitch-count execution did not complete; manually review every row/round body."
+                ],
+            }
 
         execution_time = time.time() - start_time
         validation_result.execution_time = execution_time
@@ -513,6 +530,7 @@ class ValidationReport:
     not_checked: list[str] = field(default_factory=list)
     findings: list[FindingRecord] = field(default_factory=list)
     ruleset_id: str = RULESET_ID
+    stitch_count_report: dict | None = None
 
     @property
     def has_errors(self) -> bool:
@@ -544,6 +562,7 @@ class ValidationReport:
             "consistency": self.consistency,
             "not_checked": list(self.not_checked),
             "findings": [finding.to_dict() for finding in self.findings],
+            "stitch_count_report": self.stitch_count_report,
             "ruleset_id": self.ruleset_id,
         }
 
@@ -612,7 +631,7 @@ def _build_finding_records(errors, warnings, not_checked, source_text):
     return records
 
 
-_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
+_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "each_chain", "remaining")
 
 
 def _needs_previous_round(instruction) -> bool:
@@ -633,27 +652,35 @@ def _produced_with_context(instruction, previous: int | None) -> int:
     ops = getattr(instruction, "operations", []) or []
     targets = {getattr(op, "into_stitch", None) for op in ops}
     has_foundation = "foundation" in targets
+    has_foundation_chain = "foundation_chain" in targets
     needs_context = bool(targets & set(_CONTEXT_TARGETS))
-    if not has_foundation and not needs_context and not targets & {"join", "foundation_chain"}:
+    if not has_foundation and not has_foundation_chain and not needs_context and not targets & {"join"}:
         return instruction.total_stitches_produced
-    if needs_context and previous is None and not has_foundation:
+    if needs_context and previous is None and not has_foundation and not has_foundation_chain:
         return instruction.total_stitches_produced
 
     from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
 
     remaining = 0 if previous is None else previous
     total = 0
+    skips_first_chain = bool(re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", instruction.source_text or "", re.IGNORECASE))
     for op in ops:
         target = getattr(op, "into_stitch", None)
         if target == "foundation":
             total += op.count
             remaining = op.count
             continue
-        if target in ("join", "foundation_chain"):
+        if target == "foundation_chain":
+            remaining = max(int(op.count) - (1 if skips_first_chain else 0), 0)
+            continue
+        if target == "join":
             continue
         if target in _CONTEXT_TARGETS:
             per = STITCH_PRODUCTION.get(op.stitch_type, 1)
-            total += remaining * per
+            sites = remaining
+            if target == "each_chain" and not has_foundation_chain and skips_first_chain:
+                sites = max(sites - 1, 0)
+            total += sites * per
             remaining = 0
             continue
         per = STITCH_PRODUCTION.get(op.stitch_type, 1)
@@ -858,6 +885,7 @@ def validate_pattern(pattern_input, strict=False):
         overall_status=status,
         stitch_counts=dict(result.stitch_counts),
         consistency=not bool(errors),
+        stitch_count_report=result.stitch_count_report,
     )
 
     try:
