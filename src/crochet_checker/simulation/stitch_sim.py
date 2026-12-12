@@ -23,6 +23,21 @@ HONESTY = (
 )
 
 _EACH = {"each_stitch_around", "each_stitch_across", "remaining"}
+
+
+def _chain_hook_offset(text: str) -> int:
+    """Return the explicitly skipped foundation-chain sites before the hook."""
+    if re.search(
+        r"\b(?:3rd|third)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE
+    ):
+        return 2
+    if re.search(
+        r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE
+    ):
+        return 1
+    return 0
+
+
 _SKIP_TYPES = {
     StitchType.MAGIC_RING,
     StitchType.SKIP,
@@ -331,6 +346,7 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
     }
     raw: list[MappedStitch] = []
     cursor = 0
+    foundation_chain_sites: int | None = None
     number = getattr(unit, "round_number", None)
     if number is None:
         number = getattr(unit, "row_number", 0)
@@ -361,6 +377,8 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
             for op in group:
                 kind = op.stitch_type
                 into = op.into_stitch or ""
+                if into == "foundation_chain" and kind == StitchType.CHAIN:
+                    foundation_chain_sites = (foundation_chain_sites or 0) + max(op.count, 0)
                 if into == "join":
                     flags["join_skipped"] = True
                     continue
@@ -370,6 +388,35 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
                         if cursor + step > previous_count:
                             flags["unmatched"] = True
                         cursor += step
+                    continue
+                if into == "each_chain":
+                    source = instruction.source_text or getattr(unit, "source_text", "") or ""
+                    offset = _chain_hook_offset(source)
+                    if foundation_chain_sites is not None:
+                        available = max(foundation_chain_sites - offset, 0)
+                        first_parent = None
+                    else:
+                        first_parent = cursor + offset
+                        available = max(previous_count - first_parent, 0)
+                    per = STITCH_PRODUCTION.get(kind, 1)
+                    if per <= 0:
+                        per = 1 if kind == StitchType.CHAIN else 0
+                    if available == 0 or per == 0:
+                        flags["unmatched"] = True
+                        cursor = previous_count if first_parent is not None else cursor
+                        continue
+                    for index in range(available):
+                        parents = []
+                        if first_parent is not None:
+                            parent = first_parent + index
+                            if parent < previous_count:
+                                parents = [parent]
+                            else:
+                                flags["unmatched"] = True
+                        for _ in range(per):
+                            add(kind.value, parents, kind != StitchType.CHAIN)
+                    if first_parent is not None:
+                        cursor = previous_count
                     continue
                 if into in _EACH:
                     remaining = max(previous_count - cursor, 0)
