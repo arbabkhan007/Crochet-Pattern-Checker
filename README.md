@@ -41,6 +41,9 @@ crochet-check check examples/amigurumi.txt
 # Prove a pattern is constructible (axiom engine, no physical test)
 crochet-check verify examples/amigurumi.txt
 
+# Run all four layers and save a report (without --pdf/sign-offs it is not release-ready)
+crochet-check validate-all examples/amigurumi.txt --output output/release-audit.json
+
 # Web app (UI + API)
 crochet-check serve --port 8000
 # â†’ http://localhost:8000  Â·  API docs at /docs
@@ -81,6 +84,7 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
 | `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
 | `crochet-check serve` | Web app + API |
 | `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
+| `crochet-check validate-all <file> --pdf <file.pdf>` | Four-layer report and fail-closed release gate; see [docs](docs/four_layer_validation.md) |
 
 ---
 

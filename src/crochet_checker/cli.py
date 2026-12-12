@@ -1,8 +1,18 @@
 """Command-line interface for the Crochet Pattern Checker."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
+
+import click
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from .parser import CrochetParser
+from .validation import FourLayerValidationPipeline, Severity, validate_pattern
 
 
 def _json_key(key):
@@ -21,15 +31,6 @@ def _json_ready(value):
         return [_json_ready(item) for item in value]
     return value
 
-
-import click
-from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
-from rich.text import Text
-
-from .parser import CrochetParser
-from .validation import Severity, validate_pattern
 
 console = Console()
 
@@ -827,6 +828,90 @@ def _display_proof(proof):
         "\n[dim]PROVED means the written pattern is constructible under these axioms; "
         "it is not a physical swatch or a measurement.[/dim]"
     )
+
+
+@cli.command("validate-all")
+@click.argument("pattern_file", type=click.Path(exists=True, dir_okay=False))
+@click.option("--pdf", "pdf_file", type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Final PDF to inspect and compare with the supplied source.")
+@click.option("--ai-review", is_flag=True,
+              help="Run the configured provider review. If providers are configured, the full pattern text may be sent externally.")
+@click.option("--require-ai-review", is_flag=True,
+              help="Require AI gate approval for release; implies --ai-review.")
+@click.option("--signoff-physical-sample", is_flag=True,
+              help="Record that a human reviewed a made sample and any applicable gauge/fit.")
+@click.option("--signoff-visual-pdf", is_flag=True,
+              help="Record that a human reviewed the rendered PDF at intended print/display size.")
+@click.option("--signoff-safety", is_flag=True,
+              help="Record that a human reviewed applicable materials, age/use warnings, and safety guidance.")
+@click.option("--output", "output_file", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="Write the complete JSON audit report to this path.")
+@click.option("--json", "output_json", is_flag=True,
+              help="Print the complete JSON audit report to stdout.")
+def validate_all_cmd(
+    pattern_file,
+    pdf_file,
+    ai_review,
+    require_ai_review,
+    signoff_physical_sample,
+    signoff_visual_pdf,
+    signoff_safety,
+    output_file,
+    output_json,
+):
+    """Run the integrated mathematical, construction, AI, and publication layers.
+
+    A READY result requires all automated release layers to pass, a supplied
+    PDF, and the three explicit human sign-offs. Those sign-offs are recorded
+    attestations, not machine verification.
+    """
+    from crochet_checker.utils import read_pattern_file
+
+    source_text = read_pattern_file(pattern_file)
+    signoffs = {
+        "physical_sample_review": signoff_physical_sample,
+        "visual_pdf_review": signoff_visual_pdf,
+        "safety_review": signoff_safety,
+    }
+    report = asyncio.run(
+        FourLayerValidationPipeline().run(
+            source_text,
+            pdf_path=pdf_file,
+            include_ai_review=ai_review,
+            require_ai_review=require_ai_review,
+            manual_signoffs=signoffs,
+        )
+    )
+    payload = report.to_dict()
+    encoded = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
+    if output_file is not None:
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        output_file.write_text(encoded + "\n", encoding="utf-8")
+    if output_json:
+        click.echo(encoded)
+    else:
+        console.print(Panel(
+            f"Overall: [bold]{payload['status']}[/bold]  |  Release gate: [bold]{payload['release_gate']['status']}[/bold]",
+            title="Four-Layer Validation",
+            border_style="green" if report.ready_for_release else "yellow",
+        ))
+        table = Table(title="Layer summary")
+        table.add_column("Layer", style="cyan")
+        table.add_column("Status")
+        table.add_column("Findings")
+        for name, layer in payload["layers"].items():
+            table.add_row(name, str(layer["status"]), str(len(layer["findings"])))
+        console.print(table)
+        if output_file is not None:
+            console.print(f"Report saved to [cyan]{output_file}[/cyan]")
+        if not report.ready_for_release:
+            console.print("\n[bold yellow]Release gate needs review.[/bold yellow]")
+            for item in payload["release_gate"]["layers_not_passing"]:
+                console.print(f"  - {item['layer']}: {item['status']}")
+            for signoff in payload["release_gate"]["missing_human_signoffs"]:
+                console.print(f"  - missing human sign-off: {signoff}")
+    if not report.ready_for_release:
+        sys.exit(1)
 
 
 def main():
