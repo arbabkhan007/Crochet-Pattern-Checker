@@ -104,6 +104,7 @@ class PatternReporter:
                 f"{piece}_round_{round_num}": count
                 for (piece, round_num), count in result.stitch_counts.items()
             },
+            "stitch_count_report": result.stitch_count_report,
             "errors": [
                 {
                     "line": error.line_number,

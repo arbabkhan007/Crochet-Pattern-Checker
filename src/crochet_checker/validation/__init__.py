@@ -77,11 +77,15 @@ from .validator import (
 try:
     from .stitch_counts import (
         StitchCountReport,
+        StitchCountValidator,
         validate_stitch_counts,
     )
+    from .text_counts import validate_stitch_counts_text
 except ImportError:
     validate_stitch_counts = None
+    validate_stitch_counts_text = None
     StitchCountReport = None
+    StitchCountValidator = None
 
 
 class OverallStatus(str, _Enum):
@@ -100,6 +104,8 @@ __all__.extend(
         "CompilerSeverity",
         "OverallStatus",
         "StitchCountReport",
+        "StitchCountValidator",
+        "validate_stitch_counts_text",
         "ValidationReport",
         "validate_pattern",
         "validate_stitch_counts",

@@ -6,7 +6,7 @@
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "1072e5b2a4cfa944edcdd718d71a1dc707db1291a8d268cdfb4cfca30d8deec4"
+      "sha256": "f266859152d08392cabc976b94cff51558ff208df196800f3f283964cee28941"
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
@@ -26,7 +26,7 @@
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "5c02ebd7ae037b2e37aa0afdd5c88afcaea94e8dddb88c99948fc62371d8547d"
+      "sha256": "0f58384194b47769103b5808a857db7c04d1924d1d4a0482c6809ec9d5ce7483"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",
