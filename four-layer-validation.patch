@@ -1,0 +1,2241 @@
+diff --git a/README.md b/README.md
+index 3bec17985fdd36a261c7049d60e5044366606b5c..6612c2023f59c2f213eb8e809a737a3fc6a84013 100644
+--- a/README.md
++++ b/README.md
+@@ -41,6 +41,9 @@ crochet-check check examples/amigurumi.txt
+ # Prove a pattern is constructible (axiom engine, no physical test)
+ crochet-check verify examples/amigurumi.txt
+ 
++# Run all four layers and save a report (without --pdf/sign-offs it is not release-ready)
++crochet-check validate-all examples/amigurumi.txt --output output/release-audit.json
++
+ # Web app (UI + API)
+ crochet-check serve --port 8000
+ # â†’ http://localhost:8000  Â·  API docs at /docs
+@@ -81,6 +84,7 @@ Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK**
+ | `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
+ | `crochet-check serve` | Web app + API |
+ | `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
++| `crochet-check validate-all <file> --pdf <file.pdf>` | Four-layer report and fail-closed release gate; see [docs](docs/four_layer_validation.md) |
+ 
+ ---
+ 
+diff --git a/src/crochet_checker/cli.py b/src/crochet_checker/cli.py
+index d2ec48caddcac85398c30095f4504b592f75681c..1ea8ce32e806367700441b9e6fa391a4c096d827 100644
+--- a/src/crochet_checker/cli.py
++++ b/src/crochet_checker/cli.py
+@@ -1,9 +1,19 @@
+ """Command-line interface for the Crochet Pattern Checker."""
+ 
++import asyncio
+ import json
+ import sys
+ from pathlib import Path
+ 
++import click
++from rich.console import Console
++from rich.panel import Panel
++from rich.table import Table
++from rich.text import Text
++
++from .parser import CrochetParser
++from .validation import FourLayerValidationPipeline, Severity, validate_pattern
++
+ 
+ def _json_key(key):
+     if isinstance(key, tuple):
+@@ -22,15 +32,6 @@ def _json_ready(value):
+     return value
+ 
+ 
+-import click
+-from rich.console import Console
+-from rich.panel import Panel
+-from rich.table import Table
+-from rich.text import Text
+-
+-from .parser import CrochetParser
+-from .validation import Severity, validate_pattern
+-
+ console = Console()
+ 
+ 
+@@ -829,6 +830,90 @@ def _display_proof(proof):
+     )
+ 
+ 
++@cli.command("validate-all")
++@click.argument("pattern_file", type=click.Path(exists=True, dir_okay=False))
++@click.option("--pdf", "pdf_file", type=click.Path(exists=True, dir_okay=False), default=None,
++              help="Final PDF to inspect and compare with the supplied source.")
++@click.option("--ai-review", is_flag=True,
++              help="Run the configured provider review. If providers are configured, the full pattern text may be sent externally.")
++@click.option("--require-ai-review", is_flag=True,
++              help="Require AI gate approval for release; implies --ai-review.")
++@click.option("--signoff-physical-sample", is_flag=True,
++              help="Record that a human reviewed a made sample and any applicable gauge/fit.")
++@click.option("--signoff-visual-pdf", is_flag=True,
++              help="Record that a human reviewed the rendered PDF at intended print/display size.")
++@click.option("--signoff-safety", is_flag=True,
++              help="Record that a human reviewed applicable materials, age/use warnings, and safety guidance.")
++@click.option("--output", "output_file", type=click.Path(dir_okay=False, path_type=Path), default=None,
++              help="Write the complete JSON audit report to this path.")
++@click.option("--json", "output_json", is_flag=True,
++              help="Print the complete JSON audit report to stdout.")
++def validate_all_cmd(
++    pattern_file,
++    pdf_file,
++    ai_review,
++    require_ai_review,
++    signoff_physical_sample,
++    signoff_visual_pdf,
++    signoff_safety,
++    output_file,
++    output_json,
++):
++    """Run the integrated mathematical, construction, AI, and publication layers.
++
++    A READY result requires all automated release layers to pass, a supplied
++    PDF, and the three explicit human sign-offs. Those sign-offs are recorded
++    attestations, not machine verification.
++    """
++    from crochet_checker.utils import read_pattern_file
++
++    source_text = read_pattern_file(pattern_file)
++    signoffs = {
++        "physical_sample_review": signoff_physical_sample,
++        "visual_pdf_review": signoff_visual_pdf,
++        "safety_review": signoff_safety,
++    }
++    report = asyncio.run(
++        FourLayerValidationPipeline().run(
++            source_text,
++            pdf_path=pdf_file,
++            include_ai_review=ai_review,
++            require_ai_review=require_ai_review,
++            manual_signoffs=signoffs,
++        )
++    )
++    payload = report.to_dict()
++    encoded = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
++    if output_file is not None:
++        output_file.parent.mkdir(parents=True, exist_ok=True)
++        output_file.write_text(encoded + "\n", encoding="utf-8")
++    if output_json:
++        click.echo(encoded)
++    else:
++        console.print(Panel(
++            f"Overall: [bold]{payload['status']}[/bold]  |  Release gate: [bold]{payload['release_gate']['status']}[/bold]",
++            title="Four-Layer Validation",
++            border_style="green" if report.ready_for_release else "yellow",
++        ))
++        table = Table(title="Layer summary")
++        table.add_column("Layer", style="cyan")
++        table.add_column("Status")
++        table.add_column("Findings")
++        for name, layer in payload["layers"].items():
++            table.add_row(name, str(layer["status"]), str(len(layer["findings"])))
++        console.print(table)
++        if output_file is not None:
++            console.print(f"Report saved to [cyan]{output_file}[/cyan]")
++        if not report.ready_for_release:
++            console.print("\n[bold yellow]Release gate needs review.[/bold yellow]")
++            for item in payload["release_gate"]["layers_not_passing"]:
++                console.print(f"  - {item['layer']}: {item['status']}")
++            for signoff in payload["release_gate"]["missing_human_signoffs"]:
++                console.print(f"  - missing human sign-off: {signoff}")
++    if not report.ready_for_release:
++        sys.exit(1)
++
++
+ def main():
+     cli()
+ 
+diff --git a/src/crochet_checker/validation/__init__.py b/src/crochet_checker/validation/__init__.py
+index 4c5fde3331bcb380cbafa8fd4bcfcc5c0ec20e47..a0b3229c6bd5949898f57703217a8bd2424bb2dd 100644
+--- a/src/crochet_checker/validation/__init__.py
++++ b/src/crochet_checker/validation/__init__.py
+@@ -1,25 +1,8 @@
+-"""
+-Compiler-Grade Validation Package
++"""Compiler-grade and four-layer validation APIs for crochet patterns."""
+ 
+-Provides multi-pass compiler-based validation for crochet patterns:
+-- Multi-piece & Module AST parsing
+-- Multi-pass compiler design
+-- State-machine loop & anchor tracking
+-- Graph-based assembly validation
+-- Intermediate representation & syntax warnings
+-
+-Rules engine (per 4-pattern audit):
+-- OrphanedStitchAnalyzer    -> exhaustion check per round
+-- CornerSequenceValidator   -> corner-space queue matching
+-- TurningChainRulesEngine   -> turning chain count allocation
+-- AssemblyGraphValidator    -> N neighbor joins + N core joins before closure
+-"""
++from enum import Enum as _Enum
+ 
+ from .assembly import AssemblyError, AssemblyGraphValidator
+-from .chains import ChainAllocation, TurningChainRulesEngine
+-from .corners import CornerMismatchError, CornerSequenceValidator
+-from .exhaustion import ExhaustionReport, OrphanedStitchAnalyzer, OrphanedStitchError
+-from .reporter import PatternReporter
+ from .audit_rules import (
+     GhostMaterialLinter,
+     GlossaryLinter,
+@@ -28,56 +11,38 @@ from .audit_rules import (
+     ShortRowPerimeterChecker,
+     SpatialFitChecker,
+ )
+-from .commercial_linters import (
+-    AssemblyInterfaceValidator,
+-    FabricDensityCalculator,
++from .chains import ChainAllocation, TurningChainRulesEngine
++from .commercial_linters import AssemblyInterfaceValidator, FabricDensityCalculator
++from .corners import CornerMismatchError, CornerSequenceValidator
++from .exhaustion import ExhaustionReport, OrphanedStitchAnalyzer, OrphanedStitchError
++from .reporter import PatternReporter
++from .four_layer import FourLayerValidationPipeline, validate_four_layers
++from .pipeline_models import (
++    FindingSeverity,
++    FourLayerReport,
++    LayerReport,
++    LayerStatus,
++    PipelineFinding,
++    verify_report_digest,
+ )
+-from .validator import PatternValidator, ValidationError, ValidationResult
+-
+-__all__ = [
+-    # Core pipeline
+-    "PatternValidator",
+-    "ValidationResult",
+-    "ValidationError",
+-    "PatternReporter",
+-    # Exhaustion
+-    "OrphanedStitchAnalyzer",
+-    "ExhaustionReport",
+-    "OrphanedStitchError",
+-    # Corners
+-    "CornerSequenceValidator",
+-    "CornerMismatchError",
+-    # Chains
+-    "TurningChainRulesEngine",
+-    "ChainAllocation",
+-    # Assembly
+-    "AssemblyGraphValidator",
+-    "AssemblyError",
+-    "AssemblyInterfaceValidator",
+-    "FabricDensityCalculator",
+-    "GhostMaterialLinter",
+-    "PostStitchFoundationValidator",
+-]
+-
+-
+-# Legacy compatibility exports used by the original test suite.
+-from enum import Enum as _Enum
+-
++from .publication_quality import audit_publication_quality, compare_pdf_anchors
+ from .validator import (
++    PatternValidator,
+     Severity as CompilerSeverity,
+-)
+-
+-# cli.py imports Severity; the compiler enum is the same object.
+-Severity = CompilerSeverity
+-from .validator import (
++    ValidationError,
+     ValidationReport,
++    ValidationResult,
+     validate_pattern,
+ )
+ 
++# cli.py imports Severity; the compiler enum remains the compatibility object.
++Severity = CompilerSeverity
++
+ try:
+     from .stitch_counts import (
+         StitchCountReport,
+         StitchCountValidator,
++        ValidationFinding,
+         validate_stitch_counts,
+     )
+     from .text_counts import validate_stitch_counts_text
+@@ -86,6 +51,7 @@ except ImportError:
+     validate_stitch_counts_text = None
+     StitchCountReport = None
+     StitchCountValidator = None
++    ValidationFinding = None
+ 
+ 
+ class OverallStatus(str, _Enum):
+@@ -99,21 +65,46 @@ class OverallStatus(str, _Enum):
+     NEEDS_REVIEW = "NEEDS_REVIEW"
+ 
+ 
+-__all__.extend(
+-    [
+-        "CompilerSeverity",
+-        "OverallStatus",
+-        "StitchCountReport",
+-        "StitchCountValidator",
+-        "validate_stitch_counts_text",
+-        "ValidationReport",
+-        "validate_pattern",
+-        "validate_stitch_counts",
+-    ]
+-)
+-
+-from .stitch_counts import ValidationFinding
+-
+-__all__.append("ValidationFinding")
+-
+-__all__.append("Severity")
++__all__ = [
++    "AssemblyError",
++    "AssemblyGraphValidator",
++    "AssemblyInterfaceValidator",
++    "ChainAllocation",
++    "CompilerSeverity",
++    "CornerMismatchError",
++    "CornerSequenceValidator",
++    "ExhaustionReport",
++    "FabricDensityCalculator",
++    "FindingSeverity",
++    "FourLayerReport",
++    "FourLayerValidationPipeline",
++    "GhostMaterialLinter",
++    "GlossaryLinter",
++    "LayerReport",
++    "LayerStatus",
++    "ModuloDriftChecker",
++    "OrphanedStitchAnalyzer",
++    "OrphanedStitchError",
++    "OverallStatus",
++    "PatternReporter",
++    "PatternValidator",
++    "PipelineFinding",
++    "PostStitchFoundationValidator",
++    "Severity",
++    "ShortRowPerimeterChecker",
++    "SpatialFitChecker",
++    "StitchCountReport",
++    "StitchCountValidator",
++    "TurningChainRulesEngine",
++    "ValidationError",
++    "ValidationFinding",
++    "ValidationReport",
++    "ValidationResult",
++    "audit_publication_quality",
++    "compare_pdf_anchors",
++    "validate_four_layers",
++    "validate_pattern",
++    "validate_stitch_counts",
++    "validate_stitch_counts_text",
++    "verify_report_digest",
++]
+diff --git a/docs/four_layer_validation.md b/docs/four_layer_validation.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fb0db1c6bc70bfdc71996e479b5aadfa71fccac
+--- /dev/null
++++ b/docs/four_layer_validation.md
+@@ -0,0 +1,128 @@
++# Four-layer validation and release gate
++
++The integrated pipeline brings the repository's existing arithmetic, axiom,
++construction, AI-review, and publication components into one report. It is
++available as a Python API and as `crochet-check validate-all`.
++
++## Run it
++
++```bash
++# Written checks plus a supplied final PDF; save a machine-readable audit.
++crochet-check validate-all patterns/my-pattern.md \
++  --pdf output/my-pattern.pdf \
++  --output output/my-pattern-release-audit.json
++
++# A READY gate also needs explicit human review acknowledgements.
++crochet-check validate-all patterns/my-pattern.md \
++  --pdf output/my-pattern.pdf \
++  --signoff-physical-sample \
++  --signoff-visual-pdf \
++  --signoff-safety \
++  --output output/my-pattern-release-audit.json
++
++# Optional provider review. If providers are configured, the full pattern text
++# may be sent to those external services.
++crochet-check validate-all patterns/my-pattern.md \
++  --pdf output/my-pattern.pdf \
++  --ai-review --require-ai-review
++```
++
++The command writes a full JSON report with `--json`, or saves the report with
++`--output`. It exits non-zero unless the release gate is `READY`. A missing PDF,
++parser coverage caveat, hard finding, warning requiring review, or missing human
++sign-off prevents a READY decision. AI is opt-in and is not contacted by the
++default command.
++
++## Layers
++
++1. **Mathematical** — executes numbered rows/rounds using actual preceding
++   counts, checks declared totals and count propagation, reviews row/round
++   transition warnings, and runs the formal virtual-hook axiom proof.
++   Parser-coverage caveats remain visible; a stated
++   total is never used to repair an unknown execution state.
++2. **Crochet construction** — runs the advanced written-construction checks,
++   parser/assembly coverage scans, written assembly map, and simulation
++   readiness preflight. Geometry maps are schematic and based on written
++   counts; no physical yarn/fabric solver or loop-accessibility proof is
++   claimed.
++3. **AI review** — optionally calls the repository's configured
++   `ConsensusRunner`. It records consensus, findings, blockers, and a digest of
++   the AI report. A successful AI review cannot override a deterministic error.
++   With no `--ai-review`, the layer is `NOT_RUN` and no provider is contacted.
++4. **Publication** — runs existing commercial text linters and checks for a
++   clear title, materials, gauge when a size/fit claim is present, and
++   safety-sensitive wording. With a PDF, it checks the PDF structure/text
++   extraction and compares explicit numbered row/round labels and stated totals
++   with nearby extracted PDF text. The anchor comparison is **not** a full
++   semantic diff of every instruction, chart, image, or layout element.
++
++## Status meanings
++
++Each layer reports one of:
++
++- `PASS`: all applicable automated checks passed.
++- `PASS_WITH_WARNINGS`: checks completed, but a warning needs attention.
++- `FAIL`: a deterministic error was found.
++- `INCONCLUSIVE`: required evidence was missing, unreadable, ambiguous, or
++  outside parser coverage.
++- `NOT_RUN`: an optional layer, currently AI review, was not requested.
++
++The overall report is `FAIL` if any layer fails, `INCONCLUSIVE` if any layer is
++inconclusive or not run, `PASS_WITH_WARNINGS` if all completed layers pass with
++warnings, and `PASS` only when all four layers pass. The separate release gate
++requires `PASS` for mathematical, construction, and publication layers. AI is
++advisory unless `--require-ai-review` is supplied. A READY gate additionally
++requires the three human attestations shown below.
++
++## Human sign-offs
++
++- `--signoff-physical-sample`: a human reviewed a made sample and any applicable
++  measured gauge/fit.
++- `--signoff-visual-pdf`: a human reviewed the rendered PDF at its intended
++  print/display size.
++- `--signoff-safety`: a human reviewed materials, age/use warnings, and
++  applicable safety guidance.
++
++These flags record acknowledgement only. They are not machine proof, do not
++make missing evidence true, and do not constitute a product-safety or legal
++certificate. The report labels each sign-off as a human attestation.
++
++## Python API
++
++```python
++import asyncio
++from crochet_checker.validation import FourLayerValidationPipeline
++
++report = asyncio.run(
++    FourLayerValidationPipeline().run(
++        open("patterns/my-pattern.md", encoding="utf-8").read(),
++        pdf_path="output/my-pattern.pdf",
++        manual_signoffs={
++            "physical_sample_review": True,
++            "visual_pdf_review": True,
++            "safety_review": True,
++        },
++    )
++)
++
++print(report.to_dict()["release_gate"]["status"])
++```
++
++To use an injected AI review runner in an application or test, pass it to
++`FourLayerValidationPipeline(ai_runner=...)` and set `include_ai_review=True`.
++`require_ai_review=True` also turns the layer on and makes it mandatory for the
++release gate. Use only with deliberate consent to the configured provider
++requests.
++
++The serialized report contains source/PDF SHA-256 hashes and a `report_sha256`
++digest. This binds the audit record to the supplied bytes and detects accidental
++report edits; it is not a digital signature and does not prove the PDF was
++produced from the exact source revision.
++
++## What remains human/physical
++
++The pipeline does not read chart images or count stitches from photos, make a
++physical sample, measure gauge, solve fabric mechanics, assess fit or comfort,
++render pages for visual inspection, or certify safety. PDF text extraction can
++also be incomplete for image-only/scanned files. Swatching and human visual,
++construction, and safety review remain necessary for any real product release.
+diff --git a/src/crochet_checker/validation/four_layer.py b/src/crochet_checker/validation/four_layer.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a3d1da3a593dbf5b9f58962d2f43d5fd2ecab27
+--- /dev/null
++++ b/src/crochet_checker/validation/four_layer.py
+@@ -0,0 +1,883 @@
++"""Integrated four-layer validation and release-gate orchestration.
++
++Layer order is intentional: deterministic arithmetic and written construction
++checks run before optional provider review, and the supplied publication artifact
++is checked independently at the end. AI never overrides deterministic findings.
++"""
++
++from __future__ import annotations
++
++import hashlib
++import inspect
++import re
++from typing import Any, Mapping
++
++from ..axioms import verify_pattern_axioms
++from ..parser.parser import parse_pattern
++from ..simulation.assembly_map import written_assembly
++from ..simulation.calibration import (
++    MeasurementMode,
++    SimulationInputs,
++    assess_simulation_readiness,
++)
++from ..model.pattern import Pattern
++from ..validation.advanced_checks import (
++    find_advanced_findings,
++    parse_numbered_assembly_steps,
++)
++from ..validation.publication_quality import audit_publication_quality
++from ..validation.row_transitions import validate_row_transitions
++from ..validation.text_counts import validate_stitch_counts_text
++from ..verification.limits import (
++    assembly_gaps,
++    parser_coverage_notes,
++    unread_instruction_lines,
++)
++from .pipeline_models import (
++    FindingSeverity,
++    FourLayerReport,
++    LayerReport,
++    LayerStatus,
++    PipelineFinding,
++    sha256_json,
++)
++
++
++_REQUIRED_SIGNOFFS = {
++    "physical_sample_review": "A human reviewed a made sample and any applicable measured gauge/fit.",
++    "visual_pdf_review": "A human reviewed the rendered PDF at its intended print/display size.",
++    "safety_review": "A human reviewed materials, age/use warnings, and applicable safety guidance.",
++}
++
++
++def _normalized_source_hash(text: str) -> str:
++    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
++    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
++
++
++def _status_from_findings(findings: list[PipelineFinding]) -> LayerStatus:
++    severities = {
++        str(getattr(finding.severity, "value", finding.severity))
++        for finding in findings
++    }
++    if FindingSeverity.ERROR.value in severities:
++        return LayerStatus.FAIL
++    if FindingSeverity.REVIEW.value in severities:
++        return LayerStatus.INCONCLUSIVE
++    if FindingSeverity.WARNING.value in severities:
++        return LayerStatus.PASS_WITH_WARNINGS
++    return LayerStatus.PASS
++
++
++def _severity_value(value: Any) -> str:
++    return str(getattr(value, "value", value)).casefold()
++
++
++def _transition_warning_supported(
++    message: str,
++    location: str,
++    component: str,
++    count_report: Any | None,
++) -> bool | None:
++    """Cross-check heuristic transition warnings against executed text counts.
++
++    Returns True for a supported warning, False for a contradicted heuristic,
++    and None when the actual counts are unavailable.
++    """
++    trend = re.search(r"stitch count (drops|increases)", message, re.IGNORECASE)
++    if not trend:
++        return True  # numbering discontinuities are explicit, not count guesses
++    target = re.search(r"\b(?:Round|Row)\s+(\d+)\b", location, re.IGNORECASE)
++    if not target or count_report is None:
++        return None
++    number = int(target.group(1))
++    row_kind = "row" if re.search(r"\brow\b", location, re.IGNORECASE) else "round"
++    all_rows = [
++        item for item in count_report.row_by_row if item.get(row_kind) is not None
++    ]
++    rows = [
++        item
++        for item in all_rows
++        if str(item.get("component", "")).casefold() == component.casefold()
++    ]
++    if not rows:
++        component_names = {str(item.get("component", "")) for item in all_rows}
++        if len(component_names) == 1:
++            rows = all_rows
++        else:
++            return None
++    current_indexes = [
++        index for index, item in enumerate(rows) if int(item.get(row_kind)) == number
++    ]
++    if not current_indexes:
++        return None
++    current_index = current_indexes[-1]
++    if current_index == 0:
++        return None
++    previous = rows[current_index - 1]
++    current = rows[current_index]
++    previous_count = previous.get("actual_end_count")
++    if previous_count is None:
++        return None
++    if trend.group(1).casefold() == "drops":
++        compared_count = current.get("stitches_consumed")
++        if compared_count is None:
++            return None
++        return compared_count < previous_count * 0.5
++    current_count = current.get("actual_end_count")
++    if current_count is None:
++        return None
++    return current_count > previous_count * 2
++
++
++def _math_layer(source_text: str) -> LayerReport:
++    findings: list[PipelineFinding] = []
++    engines: list[str] = []
++    evidence: dict[str, Any] = {}
++
++    try:
++        count_report = validate_stitch_counts_text(source_text)
++        engines.append("construction-aware stitch-count execution")
++        evidence["stitch_count_report"] = count_report.to_dict()
++        for item in count_report.findings:
++            severity = _severity_value(item.severity)
++            if item.rule_id in {
++                "CPC.STITCH.UNRESOLVED_COUNT",
++                "CPC.STITCH.SEQUENCE_BLOCKED",
++                "CPC.STITCH.BRIDGE_DEPENDENT_BRANCH",
++                "CPC.STITCH.NO_INSTRUCTIONS",
++            }:
++                severity = FindingSeverity.REVIEW.value
++            findings.append(
++                PipelineFinding(
++                    code=item.rule_id,
++                    severity=severity,
++                    message=item.message,
++                    location=item.location or None,
++                    evidence={
++                        key: value
++                        for key, value in {
++                            "expected": item.expected,
++                            "actual": item.actual,
++                            "finding_id": item.finding_id or None,
++                            "root_error_id": item.root_error_id,
++                        }.items()
++                        if value is not None
++                    },
++                )
++            )
++        if count_report.total_rows_checked == 0:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.MATH.NO_COUNTED_STEPS",
++                    severity=FindingSeverity.REVIEW,
++                    message="No numbered rows or rounds were available for deterministic stitch-count execution.",
++                )
++            )
++        for note in count_report.parser_coverage_caveats:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.MATH.PARSER_COVERAGE",
++                    severity=FindingSeverity.REVIEW,
++                    message=note,
++                )
++            )
++    except Exception:
++        count_report = None
++        findings.append(
++            PipelineFinding(
++                code="CPC.MATH.COUNT_ENGINE_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="The stitch-count engine did not complete; manually verify every instruction and stated total.",
++            )
++        )
++        evidence["stitch_count_report"] = {"status": "unavailable"}
++
++    try:
++        parsed = parse_pattern(source_text)
++        transition_targets = (
++            [
++                (
++                    piece.name,
++                    Pattern(
++                        metadata=parsed.metadata,
++                        source_text=parsed.source_text,
++                        construction=parsed.construction,
++                        rounds=piece.rounds,
++                        rows=piece.rows,
++                    ),
++                )
++                for piece in parsed.pieces
++                if piece.rounds or piece.rows
++            ]
++            if parsed.pieces
++            else [("Pattern", parsed)]
++        )
++        transition_evidence = []
++        for component, transition_pattern in transition_targets:
++            transition = validate_row_transitions(transition_pattern)
++            transition_record = {
++                "component": component,
++                "transitions_checked": transition.total_transitions_checked,
++                "findings": [
++                    item.model_dump(mode="json") for item in transition.findings
++                ],
++                "count_backing": [],
++            }
++            transition_evidence.append(transition_record)
++            for item in transition.findings:
++                supported = _transition_warning_supported(
++                    item.message,
++                    item.location,
++                    component,
++                    count_report,
++                )
++                transition_record["count_backing"].append(
++                    {"location": item.location, "supported_by_actual_counts": supported}
++                )
++                if supported is False:
++                    continue
++                severity = (
++                    FindingSeverity.REVIEW
++                    if supported is None
++                    else _severity_value(item.severity)
++                )
++                findings.append(
++                    PipelineFinding(
++                        code="CPC.MATH.ROW_TRANSITION.WARNING",
++                        severity=severity,
++                        message=item.message,
++                        location=(
++                            f"{component}: {item.location}"
++                            if component != "Pattern"
++                            else item.location
++                        )
++                        or None,
++                    )
++                )
++        engines.append("row/round transition checks")
++        evidence["row_transitions"] = transition_evidence
++    except Exception:
++        findings.append(
++            PipelineFinding(
++                code="CPC.MATH.ROW_TRANSITIONS_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="Row/round transition checks could not build a structured pattern; numbering and transition assumptions need manual review.",
++            )
++        )
++        evidence["row_transitions"] = {"status": "unavailable"}
++
++    try:
++        proof = verify_pattern_axioms(source_text)
++        engines.append("virtual-hook axiom proof")
++        evidence["axiom_proof"] = proof.to_dict()
++        for result in proof.results:
++            status = _severity_value(result.status)
++            severity = _severity_value(result.severity)
++            if status == "failed":
++                finding_severity = (
++                    FindingSeverity.ERROR
++                    if severity == "error"
++                    else FindingSeverity.WARNING
++                )
++                derivation = "; ".join(result.derivation)
++                findings.append(
++                    PipelineFinding(
++                        code=result.axiom_id,
++                        severity=finding_severity,
++                        message=derivation or result.description or result.title,
++                        location=result.location,
++                        evidence={
++                            "axiom_status": result.status,
++                            "axiom_severity": result.severity,
++                        },
++                    )
++                )
++            elif status == "inconclusive":
++                findings.append(
++                    PipelineFinding(
++                        code=result.axiom_id,
++                        severity=FindingSeverity.REVIEW,
++                        message=(
++                            "; ".join(result.derivation)
++                            or result.description
++                            or "The axiom result is inconclusive."
++                        ),
++                        location=result.location,
++                        evidence={"axiom_status": result.status},
++                    )
++                )
++        if proof.status == "NO_AXIOMS":
++            findings.append(
++                PipelineFinding(
++                    code="CPC.MATH.NO_AXIOM_EVIDENCE",
++                    severity=FindingSeverity.REVIEW,
++                    message="The axiom engine evaluated no applicable axioms; no constructibility conclusion can be drawn.",
++                )
++            )
++        elif proof.status == "FAILED" and not any(
++            _severity_value(item.status) == "failed" for item in proof.results
++        ):
++            # The current axiom API uses FAILED for a parse error as well as a
++            # failed proof. A parse failure is lack of evidence, not proof of a
++            # mathematical defect.
++            findings.append(
++                PipelineFinding(
++                    code="CPC.MATH.AXIOM_PARSE_INCOMPLETE",
++                    severity=FindingSeverity.REVIEW,
++                    message="The pattern could not be fully converted into an axiom trace; a mathematical failure was not established.",
++                )
++            )
++        if proof.status == "INCONCLUSIVE" and not any(
++            _severity_value(item.status) == "inconclusive" for item in proof.results
++        ):
++            findings.append(
++                PipelineFinding(
++                    code="CPC.MATH.AXIOM_INCONCLUSIVE",
++                    severity=FindingSeverity.REVIEW,
++                    message="The axiom engine could not establish a written-pattern proof.",
++                )
++            )
++    except Exception:
++        proof = None
++        findings.append(
++            PipelineFinding(
++                code="CPC.MATH.AXIOM_ENGINE_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="The axiom proof did not complete; a written constructibility conclusion is unavailable.",
++            )
++        )
++        evidence["axiom_proof"] = {"status": "unavailable"}
++
++    limitations = [
++        "A passing result means the written stitch/count rules evaluated here passed; it does not prove a physical object, gauge, finished size, fit, appearance, durability, or safety.",
++        "Parser coverage is reported separately. Any unparsed or ambiguous instruction keeps this layer inconclusive rather than being inferred from a declared total.",
++    ]
++    evidence["rules"] = {
++        "stitch_count_rows_checked": (
++            count_report.total_rows_checked if count_report is not None else None
++        ),
++        "axiom_proof_status": getattr(proof, "status", "unavailable"),
++        "count_report_consistent": (
++            count_report.is_consistent if count_report is not None else None
++        ),
++    }
++    return LayerReport(
++        layer_id="mathematical",
++        title="Mathematical and written-count validation",
++        status=_status_from_findings(findings),
++        engines_run=engines,
++        findings=findings,
++        evidence=evidence,
++        limitations=limitations,
++    )
++
++
++def _instruction_audit_text(source_text: str) -> str:
++    """Exclude front-matter/material/gauge prose from stitch-line coverage scans."""
++    metadata_headings = re.compile(
++        r"^(?:materials?(?:\s+(?:and|&)\s+supplies|\s+list)?|gauge|glossary|"
++        r"abbreviations|yarn|hook|care|notes?|difficulty|category|description|"
++        r"title|sizes?|finished\s+measurements?)$",
++        re.IGNORECASE,
++    )
++    metadata_label = re.compile(
++        r"^\s*(?:materials?|gauge|yarn|hook|care|difficulty|category|"
++        r"title|designer|finished\s+(?:size|measurements?))\s*:",
++        re.IGNORECASE,
++    )
++    lines: list[str] = []
++    skip_section = False
++    fence_marker: str | None = None
++    for raw in source_text.splitlines():
++        stripped = raw.strip()
++        if stripped.startswith(("```", "~~~")):
++            marker = stripped[:3]
++            fence_marker = None if fence_marker == marker else marker
++            lines.append("")
++            continue
++        if fence_marker is not None or stripped.startswith(">"):
++            lines.append("")
++            continue
++        heading = re.match(r"^\s*#{1,6}\s+(.+?)\s*#*\s*$", raw)
++        if heading:
++            skip_section = bool(
++                metadata_headings.fullmatch(heading.group(1).strip().strip(" :"))
++            )
++            lines.append("" if skip_section else raw)
++            continue
++        if skip_section or metadata_label.match(raw):
++            lines.append("")
++        else:
++            lines.append(raw)
++    return "\n".join(lines)
++
++
++def _construction_layer(source_text: str) -> LayerReport:
++    findings: list[PipelineFinding] = []
++    engines = ["advanced written-construction checks"]
++    limitations = [
++        "Construction checks reason from explicit written instructions and declared counts; they do not inspect a physical sample or prove yarn/fabric mechanics.",
++        "Schematic stitch, geometry, and assembly maps are written-evidence maps, not photographs, measured dimensions, or full loop-accessibility proofs.",
++        "Missing placement, turn, seam, gauge, or assembly information remains unknown and is sent for review rather than guessed.",
++    ]
++    evidence: dict[str, Any] = {}
++
++    try:
++        advanced = find_advanced_findings(source_text)
++        evidence["advanced_findings"] = [
++            {
++                "code": item.code,
++                "severity": item.severity,
++                "message": item.message,
++                "line_number": item.line_number,
++            }
++            for item in advanced
++        ]
++        for item in advanced:
++            severity = (
++                FindingSeverity.ERROR
++                if item.severity == "error"
++                else FindingSeverity.WARNING
++                if item.severity == "warning"
++                else FindingSeverity.INFO
++            )
++            findings.append(
++                PipelineFinding(
++                    code=f"CPC.CONSTRUCTION.{item.code}",
++                    severity=severity,
++                    message=item.message,
++                    location=f"Line {item.line_number}" if item.line_number else None,
++                )
++            )
++    except Exception:
++        evidence["advanced_findings"] = {"status": "unavailable"}
++        findings.append(
++            PipelineFinding(
++                code="CPC.CONSTRUCTION.CHECKS_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="Advanced written-construction checks did not complete.",
++            )
++        )
++
++    coverage: dict[str, list[str]] = {}
++    for name, checker, check_text in (
++        ("parser_coverage", parser_coverage_notes, source_text),
++        (
++            "unread_instruction_lines",
++            unread_instruction_lines,
++            _instruction_audit_text(source_text),
++        ),
++        ("assembly_gaps", assembly_gaps, source_text),
++    ):
++        try:
++            notes = list(dict.fromkeys(checker(check_text)))
++        except Exception:
++            notes = [f"The {name.replace('_', ' ')} scan did not complete."]
++        coverage[name] = notes
++        for note in notes:
++            findings.append(
++                PipelineFinding(
++                    code=f"CPC.CONSTRUCTION.{name.upper()}",
++                    severity=FindingSeverity.REVIEW,
++                    message=note,
++                )
++            )
++    evidence["coverage"] = coverage
++
++    try:
++        pattern = parse_pattern(source_text)
++        engines.extend(
++            [
++                "structured pattern parser",
++                "written assembly map",
++                "assumed-mode simulation readiness gate",
++            ]
++        )
++        step_count = (
++            sum(len(piece.rounds) + len(piece.rows) for piece in pattern.pieces)
++            if pattern.pieces
++            else len(pattern.rounds) + len(pattern.rows)
++        )
++        if step_count == 0:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.CONSTRUCTION.NO_PARSED_STEPS",
++                    severity=FindingSeverity.REVIEW,
++                    message="The structured parser found no row/round steps for construction analysis.",
++                )
++            )
++        assembly = written_assembly(pattern)
++        evidence["written_assembly"] = assembly.model_dump(mode="json")
++        numbered_steps = parse_numbered_assembly_steps(source_text)
++        evidence["numbered_assembly_steps"] = [
++            {
++                "number": item.number,
++                "piece_name": item.piece_name,
++                "target_parent": item.target_parent,
++                "target_round_min": item.target_round_min,
++                "target_round_max": item.target_round_max,
++                "line_number": item.line_number,
++            }
++            for item in numbered_steps
++        ]
++        if assembly.unnamed:
++            for line in assembly.unnamed:
++                findings.append(
++                    PipelineFinding(
++                        code="CPC.CONSTRUCTION.UNRESOLVED_ASSEMBLY_LINE",
++                        severity=FindingSeverity.REVIEW,
++                        message="An assembly line did not identify a complete pair of written pieces; the join was not inferred.",
++                        evidence={"source_excerpt": line[:240]},
++                    )
++                )
++        assembly_section_present = bool(
++            re.search(
++                r"^\s*(?:#{1,6}\s*)?(?:final\s+)?assembly(?:\s+(?:steps|instructions))?\s*:?\s*$",
++                source_text,
++                re.IGNORECASE | re.MULTILINE,
++            )
++        )
++        if len(pattern.pieces) > 1 and not assembly_section_present:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.CONSTRUCTION.MULTIPIECE_ASSEMBLY_MISSING",
++                    severity=FindingSeverity.REVIEW,
++                    message="Multiple crochet pieces were parsed but no explicit Assembly section was found.",
++                )
++            )
++        elif len(pattern.pieces) > 1 and not assembly.edges:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.CONSTRUCTION.ASSEMBLY_INTERFACE_UNRESOLVED",
++                    severity=FindingSeverity.REVIEW,
++                    message="Multiple pieces were parsed, but no explicit named piece-to-piece join could be built into the written assembly map.",
++                )
++            )
++        readiness = assess_simulation_readiness(
++            pattern,
++            SimulationInputs(mode=MeasurementMode.ASSUMED),
++        )
++        evidence["simulation_readiness"] = readiness.model_dump(mode="json")
++        evidence["parsed_step_count"] = step_count
++        evidence["parsed_piece_count"] = len(pattern.pieces)
++        if not readiness.geometry_model_available:
++            findings.append(
++                PipelineFinding(
++                    code="CPC.CONSTRUCTION.NO_WRITTEN_GEOMETRY",
++                    severity=FindingSeverity.REVIEW,
++                    message="No written stitch geometry was available to map.",
++                )
++            )
++    except Exception:
++        evidence["structured_pattern"] = {"status": "unavailable"}
++        findings.append(
++            PipelineFinding(
++                code="CPC.CONSTRUCTION.STRUCTURED_PARSE_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="The structured pattern/assembly model could not be built; construction interfaces need manual review.",
++            )
++        )
++
++    return LayerReport(
++        layer_id="construction",
++        title="Crochet construction and assembly checks",
++        status=_status_from_findings(findings),
++        engines_run=engines,
++        findings=findings,
++        evidence=evidence,
++        limitations=limitations,
++    )
++
++
++def _not_run_ai_layer() -> LayerReport:
++    return LayerReport(
++        layer_id="ai_review",
++        title="Optional AI review and consensus",
++        status=LayerStatus.NOT_RUN,
++        engines_run=[],
++        findings=[
++            PipelineFinding(
++                code="CPC.AI_REVIEW.NOT_REQUESTED",
++                severity=FindingSeverity.INFO,
++                message="AI review was not requested. No provider was contacted and no pattern text was sent externally.",
++            )
++        ],
++        evidence={"provider_calls": 0},
++        limitations=[
++            "AI review is advisory and cannot override a deterministic mathematical or construction failure.",
++            "Provider participation, consensus, and approval apply only to the configured written-text review; they do not verify a physical sample or certify safety.",
++        ],
++    )
++
++
++async def _ai_layer(source_text: str, runner: Any | None = None) -> LayerReport:
++    limitations = [
++        "AI findings are advisory and do not override deterministic count or axiom results.",
++        "A provider approval is limited to configured, source-grounded written-text checks; it is not physical construction, gauge, fit, visual, or safety certification.",
++    ]
++    try:
++        if runner is None:
++            from ..ai_providers.orchestrator import ConsensusRunner
++            from ..ai_providers.provider_adapters import ProviderCatalog
++
++            runner = ConsensusRunner(catalog=ProviderCatalog.from_env())
++        result = runner.run(source_text)
++        if inspect.isawaitable(result):
++            result = await result
++        if not isinstance(result, dict):
++            raise TypeError("AI reviewer returned an unsupported report")
++    except Exception:
++        return LayerReport(
++            layer_id="ai_review",
++            title="Optional AI review and consensus",
++            status=LayerStatus.INCONCLUSIVE,
++            engines_run=["configured AI review orchestrator"],
++            findings=[
++                PipelineFinding(
++                    code="CPC.AI_REVIEW.EXECUTION_UNAVAILABLE",
++                    severity=FindingSeverity.REVIEW,
++                    message="AI review did not return a complete report; no approval is inferred.",
++                )
++            ],
++            evidence={"status": "unavailable"},
++            limitations=limitations,
++        )
++
++    gate = result.get("gate") if isinstance(result.get("gate"), dict) else {}
++    consensus = (
++        result.get("ai_consensus")
++        if isinstance(result.get("ai_consensus"), dict)
++        else {}
++    )
++    raw_findings = (
++        result.get("findings") if isinstance(result.get("findings"), list) else []
++    )
++    blockers = gate.get("blockers") if isinstance(gate.get("blockers"), list) else []
++    findings: list[PipelineFinding] = []
++
++    for item in raw_findings:
++        if not isinstance(item, dict):
++            continue
++        message = str(item.get("message") or item.get("summary") or "AI review finding")
++        if item.get("evidence_status") != "grounded_text":
++            severity = FindingSeverity.REVIEW
++        else:
++            severity = FindingSeverity.WARNING
++        findings.append(
++            PipelineFinding(
++                code=str(
++                    item.get("finding_id")
++                    or item.get("issue_id")
++                    or "CPC.AI_REVIEW.FINDING"
++                ),
++                severity=severity,
++                message=message,
++                location=str(item.get("source_location") or item.get("location") or "")
++                or None,
++                evidence={
++                    key: item[key]
++                    for key in ("evidence_status", "severity", "category", "quote")
++                    if key in item
++                },
++            )
++        )
++
++    approved = gate.get("approved") is True
++    if not approved:
++        findings.append(
++            PipelineFinding(
++                code="CPC.AI_REVIEW.GATE_NOT_APPROVED",
++                severity=FindingSeverity.REVIEW,
++                message="The configured AI review gate did not approve this written-text review; inspect its blockers and resolve or waive them through the established human process.",
++                evidence={"blocker_count": len(blockers)},
++            )
++        )
++    if approved:
++        status = _status_from_findings(findings)
++        if status == LayerStatus.PASS_WITH_WARNINGS:
++            # AI observations are advisory; retain them without making the
++            # deterministic written-pattern result look like a hard failure.
++            status = LayerStatus.PASS_WITH_WARNINGS
++    else:
++        status = LayerStatus.INCONCLUSIVE
++
++    safe_evidence = {
++        "approved": approved,
++        "approval_status": gate.get("status"),
++        "approval_scope": gate.get("approval_scope"),
++        "blockers": blockers,
++        "consensus_status": consensus.get("status"),
++        "grounded_findings": consensus.get("grounded_findings"),
++        "ungrounded_findings": consensus.get("ungrounded_findings"),
++        "finding_count": len(raw_findings),
++        "provider_call_count": (result.get("telemetry") or {}).get(
++            "provider_call_count"
++        )
++        if isinstance(result.get("telemetry"), dict)
++        else None,
++        "report_sha256": sha256_json(result),
++        "full_report": result,
++    }
++    return LayerReport(
++        layer_id="ai_review",
++        title="Optional AI review and consensus",
++        status=status,
++        engines_run=["configured AI review orchestrator"],
++        findings=findings,
++        evidence=safe_evidence,
++        limitations=limitations,
++    )
++
++
++def _validate_signoffs(signoffs: Mapping[str, bool] | None) -> dict[str, bool]:
++    supplied = dict(signoffs or {})
++    unknown = sorted(set(supplied) - set(_REQUIRED_SIGNOFFS))
++    if unknown:
++        raise ValueError("Unknown manual sign-off key(s): " + ", ".join(unknown))
++    for key, value in supplied.items():
++        if not isinstance(value, bool):
++            raise TypeError(f"Manual sign-off {key!r} must be a boolean")
++    return {key: supplied.get(key, False) for key in _REQUIRED_SIGNOFFS}
++
++
++def _overall_status(layers: Mapping[str, LayerReport]) -> LayerStatus:
++    statuses = {
++        str(getattr(layer.status, "value", layer.status)) for layer in layers.values()
++    }
++    if LayerStatus.FAIL.value in statuses:
++        return LayerStatus.FAIL
++    if (
++        LayerStatus.INCONCLUSIVE.value in statuses
++        or LayerStatus.NOT_RUN.value in statuses
++    ):
++        return LayerStatus.INCONCLUSIVE
++    if LayerStatus.PASS_WITH_WARNINGS.value in statuses:
++        return LayerStatus.PASS_WITH_WARNINGS
++    return LayerStatus.PASS
++
++
++def _release_gate(
++    layers: Mapping[str, LayerReport],
++    signoffs: Mapping[str, bool],
++    *,
++    require_ai_review: bool,
++) -> dict[str, Any]:
++    required_layers = ["mathematical", "construction", "publication"]
++    if require_ai_review:
++        required_layers.append("ai_review")
++
++    failed = [
++        name
++        for name in required_layers
++        if str(getattr(layers[name].status, "value", layers[name].status))
++        == LayerStatus.FAIL.value
++    ]
++    not_passed = [
++        {
++            "layer": name,
++            "status": str(getattr(layers[name].status, "value", layers[name].status)),
++        }
++        for name in required_layers
++        if str(getattr(layers[name].status, "value", layers[name].status))
++        != LayerStatus.PASS.value
++    ]
++    missing_signoffs = [key for key, value in signoffs.items() if not value]
++    if failed:
++        status = "BLOCKED"
++    elif not_passed or missing_signoffs:
++        status = "NEEDS_REVIEW"
++    else:
++        status = "READY"
++
++    return {
++        "status": status,
++        "ready": status == "READY",
++        "required_layers": required_layers,
++        "layers_not_passing": not_passed,
++        "failed_layers": failed,
++        "human_signoffs": {
++            key: {
++                "provided": value,
++                "scope": _REQUIRED_SIGNOFFS[key],
++                "is_human_attestation_not_machine_proof": True,
++            }
++            for key, value in signoffs.items()
++        },
++        "missing_human_signoffs": missing_signoffs,
++        "ai_review_required": require_ai_review,
++        "scope": "A software release gate over written-pattern checks, the supplied PDF, and declared human sign-offs. It is not a product-safety certificate or proof of physical correctness.",
++        "limitations": [
++            "The gate does not establish product safety, legal compliance, fit, gauge accuracy, durability, or workmanship.",
++            "Human sign-offs record review activity only; they do not turn unknown physical properties into machine-verified facts.",
++        ],
++    }
++
++
++class FourLayerValidationPipeline:
++    """Run the mathematical, construction, optional AI, and publication layers."""
++
++    def __init__(self, *, ai_runner: Any | None = None) -> None:
++        self.ai_runner = ai_runner
++
++    async def run(
++        self,
++        source_text: str,
++        *,
++        pdf_path: str | None = None,
++        include_ai_review: bool = False,
++        require_ai_review: bool = False,
++        manual_signoffs: Mapping[str, bool] | None = None,
++        require_materials: bool = True,
++        require_title: bool = True,
++    ) -> FourLayerReport:
++        """Run all requested layers and return one stable, JSON-ready report.
++
++        AI review is opt-in. When enabled, configured provider adapters may send
++        the complete pattern text to external services. A PDF is never inferred
++        from source text; publication checks need an explicit ``pdf_path``.
++        """
++        if not isinstance(source_text, str) or not source_text.strip():
++            raise ValueError("source_text must be a non-empty string")
++        if require_ai_review:
++            include_ai_review = True
++
++        normalized_source = source_text.replace("\r\n", "\n").replace("\r", "\n")
++        source_sha256 = _normalized_source_hash(source_text)
++        signoffs = _validate_signoffs(manual_signoffs)
++
++        layers: dict[str, LayerReport] = {
++            "mathematical": _math_layer(normalized_source),
++            "construction": _construction_layer(normalized_source),
++            "ai_review": (
++                await _ai_layer(normalized_source, self.ai_runner)
++                if include_ai_review
++                else _not_run_ai_layer()
++            ),
++            "publication": audit_publication_quality(
++                normalized_source,
++                pdf_path,
++                require_materials=require_materials,
++                require_title=require_title,
++            ),
++        }
++        gate = _release_gate(layers, signoffs, require_ai_review=require_ai_review)
++        return FourLayerReport(
++            status=_overall_status(layers),
++            ready_for_release=bool(gate["ready"]),
++            source_sha256=source_sha256,
++            layers=layers,
++            release_gate=gate,
++        )
++
++
++async def validate_four_layers(
++    source_text: str,
++    **options: Any,
++) -> FourLayerReport:
++    """Convenience coroutine for running the integrated four-layer pipeline."""
++    runner = options.pop("ai_runner", None)
++    return await FourLayerValidationPipeline(ai_runner=runner).run(
++        source_text,
++        **options,
++    )
+diff --git a/src/crochet_checker/validation/pipeline_models.py b/src/crochet_checker/validation/pipeline_models.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd0639b11ecff911e039a2e8c18a65d6c0cd7d6b
+--- /dev/null
++++ b/src/crochet_checker/validation/pipeline_models.py
+@@ -0,0 +1,163 @@
++"""Shared, serializable types for the four-layer validation pipeline."""
++
++from __future__ import annotations
++
++from dataclasses import asdict, dataclass, field, is_dataclass
++from datetime import datetime, timezone
++from enum import Enum
++import hashlib
++import json
++from pathlib import Path
++from typing import Any
++
++
++class LayerStatus(str, Enum):
++    """Evidence state for one validation layer."""
++
++    PASS = "PASS"
++    PASS_WITH_WARNINGS = "PASS_WITH_WARNINGS"
++    FAIL = "FAIL"
++    INCONCLUSIVE = "INCONCLUSIVE"
++    NOT_RUN = "NOT_RUN"
++
++
++class FindingSeverity(str, Enum):
++    ERROR = "error"
++    WARNING = "warning"
++    REVIEW = "review"
++    INFO = "info"
++
++
++def _json_safe(value: Any) -> Any:
++    """Convert nested report evidence to strict JSON-compatible values."""
++    if isinstance(value, Enum):
++        return value.value
++    if is_dataclass(value):
++        return _json_safe(asdict(value))
++    if isinstance(value, Path):
++        return str(value)
++    if isinstance(value, dict):
++        return {str(key): _json_safe(item) for key, item in value.items()}
++    if isinstance(value, (list, tuple, set)):
++        return [_json_safe(item) for item in value]
++    if isinstance(value, (str, int, bool)) or value is None:
++        return value
++    if isinstance(value, float):
++        return value if value == value and abs(value) != float("inf") else None
++    return str(value)
++
++
++@dataclass
++class PipelineFinding:
++    """A finding with stable code, severity, location, and supporting evidence."""
++
++    code: str
++    severity: FindingSeverity | str
++    message: str
++    location: str | None = None
++    evidence: dict[str, Any] = field(default_factory=dict)
++
++    def to_dict(self) -> dict[str, Any]:
++        return _json_safe(
++            {
++                "code": self.code,
++                "severity": self.severity,
++                "message": self.message,
++                "location": self.location,
++                "evidence": self.evidence,
++            }
++        )
++
++
++@dataclass
++class LayerReport:
++    """One auditable layer result."""
++
++    layer_id: str
++    title: str
++    status: LayerStatus | str
++    engines_run: list[str] = field(default_factory=list)
++    findings: list[PipelineFinding] = field(default_factory=list)
++    evidence: dict[str, Any] = field(default_factory=dict)
++    limitations: list[str] = field(default_factory=list)
++
++    def to_dict(self) -> dict[str, Any]:
++        return _json_safe(
++            {
++                "layer_id": self.layer_id,
++                "title": self.title,
++                "status": self.status,
++                "engines_run": self.engines_run,
++                "findings": [finding.to_dict() for finding in self.findings],
++                "evidence": self.evidence,
++                "limitations": self.limitations,
++            }
++        )
++
++
++@dataclass
++class FourLayerReport:
++    """Complete report and strict release-gate decision for one source revision."""
++
++    status: LayerStatus | str
++    ready_for_release: bool
++    source_sha256: str
++    layers: dict[str, LayerReport]
++    release_gate: dict[str, Any]
++    generated_at: str = field(
++        default_factory=lambda: datetime.now(timezone.utc).isoformat()
++    )
++    schema_version: str = "1.0"
++    ruleset_id: str = "CPC-FOUR-LAYER-1"
++
++    def to_dict(self) -> dict[str, Any]:
++        payload = _json_safe(
++            {
++                "schema_version": self.schema_version,
++                "ruleset_id": self.ruleset_id,
++                "generated_at": self.generated_at,
++                "status": self.status,
++                "ready_for_release": self.ready_for_release,
++                "source_sha256": self.source_sha256,
++                "layers": {
++                    name: layer.to_dict() for name, layer in self.layers.items()
++                },
++                "release_gate": self.release_gate,
++            }
++        )
++        payload["report_sha256"] = sha256_json(payload)
++        return payload
++
++
++def sha256_json(value: Any) -> str:
++    """Hash a JSON value canonically (the digest field must be omitted first)."""
++    encoded = json.dumps(
++        _json_safe(value),
++        sort_keys=True,
++        separators=(",", ":"),
++        ensure_ascii=False,
++        allow_nan=False,
++    ).encode("utf-8")
++    return hashlib.sha256(encoded).hexdigest()
++
++
++def verify_report_digest(report: dict[str, Any]) -> bool:
++    """Return whether ``report_sha256`` matches the rest of a serialized report."""
++    if not isinstance(report, dict):
++        return False
++    digest = report.get("report_sha256")
++    if not isinstance(digest, str) or len(digest) != 64:
++        return False
++    unsigned = {key: value for key, value in report.items() if key != "report_sha256"}
++    return (
++        hashlib.sha256(
++            json.dumps(
++                _json_safe(unsigned),
++                sort_keys=True,
++                separators=(",", ":"),
++                ensure_ascii=False,
++                allow_nan=False,
++            ).encode("utf-8")
++        ).hexdigest()
++        == digest
++    )
+diff --git a/src/crochet_checker/validation/publication_quality.py b/src/crochet_checker/validation/publication_quality.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7012ca22170075c40408a66233159b40e0f4698e
+--- /dev/null
++++ b/src/crochet_checker/validation/publication_quality.py
+@@ -0,0 +1,463 @@
++"""Publication/content QA for customer-facing crochet pattern deliverables.
++
++The checks are conservative: text rules can flag missing content and compare
++extractable PDF anchors, but they cannot certify visual legibility, safety,
++fit, or the accuracy of a physically made item.
++"""
++
++from __future__ import annotations
++
++from collections import Counter
++import hashlib
++from pathlib import Path
++import re
++from typing import Any
++
++from .audit_rules import audit_findings
++from .pipeline_models import (
++    FindingSeverity,
++    LayerReport,
++    LayerStatus,
++    PipelineFinding,
++)
++
++
++_TITLE_LINE = re.compile(r"^\s*(?:#{1,2}\s+\S|title\s*:\s*\S)", re.IGNORECASE)
++_MATERIALS_LINE = re.compile(
++    r"^\s*(?:#{1,6}\s*)?materials(?:\s+(?:and|&)\s+supplies|\s+list)?\s*:?(?:\s+.+)?\s*$",
++    re.IGNORECASE,
++)
++_MATERIALS_INLINE = re.compile(r"^\s*materials\s*:\s*\S", re.IGNORECASE)
++_GAUGE_VALUE = re.compile(
++    r"\bgauge\b[^\n]{0,100}\d"
++    r"|\b\d+(?:\.\d+)?\s*(?:sc\s*)?(?:sts?|stitches)\s*(?:and|[,/]\s*)"
++    r"\d+(?:\.\d+)?\s*(?:rows?|rnds?|rounds?)\b",
++    re.IGNORECASE,
++)
++_SIZE_CLAIM = re.compile(
++    r"\b(?:finished\s+(?:size|measurements?|height|width)|size\s+range|"
++    r"wearable|fit(?:s|ting)?|sized\s+to\s+fit)\b",
++    re.IGNORECASE,
++)
++_SAFETY_SENSITIVE = re.compile(
++    r"\b(?:safety\s+eyes?|buttons?|beads?|snap\s+fasteners?|wire|"
++    r"pipe\s+cleaners?|magnets?|small\s+parts|infants?|bab(?:y|ies)|"
++    r"children|toddler)\b",
++    re.IGNORECASE,
++)
++_SAFETY_NOTE = re.compile(
++    r"\b(?:warning|caution|choking|adult\s+supervision|not\s+suitable\s+for|"
++    r"not\s+for\s+children|under\s+3|age\s*\d+|small\s+parts\s+warning)\b",
++    re.IGNORECASE,
++)
++_ROW_HEADER = re.compile(
++    r"^(?P<kind>round|rnd|row|r)\s*\.?\s*(?P<number>\d+)\b",
++    re.IGNORECASE,
++)
++
++
++def _status(findings: list[PipelineFinding]) -> LayerStatus:
++    severities = {
++        str(getattr(item.severity, "value", item.severity)) for item in findings
++    }
++    if FindingSeverity.ERROR.value in severities:
++        return LayerStatus.FAIL
++    if FindingSeverity.REVIEW.value in severities:
++        return LayerStatus.INCONCLUSIVE
++    if FindingSeverity.WARNING.value in severities:
++        return LayerStatus.PASS_WITH_WARNINGS
++    return LayerStatus.PASS
++
++
++def _has_materials(text: str) -> bool:
++    for raw in text.splitlines():
++        line = raw.strip().strip("*_`")
++        if _MATERIALS_INLINE.match(line) or _MATERIALS_LINE.match(line):
++            return True
++    return False
++
++
++def _has_title(text: str) -> bool:
++    return any(_TITLE_LINE.match(line) for line in text.splitlines())
++
++
++def _has_gauge_value(text: str) -> bool:
++    return bool(_GAUGE_VALUE.search(text))
++
++
++def _source_row_anchors(text: str) -> list[dict[str, Any]]:
++    """Extract explicit numbered row/round labels and trailing stated totals."""
++    anchors: list[dict[str, Any]] = []
++    in_fence = False
++    for line_number, raw in enumerate(text.splitlines(), start=1):
++        stripped = raw.strip()
++        if stripped.startswith(("```", "~~~")):
++            in_fence = not in_fence
++            continue
++        if in_fence or not stripped or stripped.startswith(">"):
++            continue
++        line = re.sub(r"^\s*[-*+]\s+", "", stripped)
++        line = line.lstrip("|").strip()
++        line = re.sub(r"^[*_`]+|[*_`]+$", "", line).strip()
++        match = _ROW_HEADER.match(line)
++        if not match:
++            continue
++        raw_kind = match.group("kind").casefold()
++        kind = "row" if raw_kind == "row" else "round"
++        totals = re.findall(r"\((\d+)(?:\s+each)?\)", line, re.IGNORECASE)
++        anchors.append(
++            {
++                "kind": kind,
++                "number": int(match.group("number")),
++                "stated_count": int(totals[-1]) if totals else None,
++                "line": line_number,
++            }
++        )
++    return anchors
++
++
++def _pdf_label_pattern(kind: str, number: int) -> re.Pattern[str]:
++    value = re.escape(str(number))
++    if kind == "row":
++        return re.compile(rf"\brow\s*\.?\s*{value}\b", re.IGNORECASE)
++    # The HTML/PDF generator prints rounds as R1; other publishers often use
++    # Round 1 or Rnd 1. These are accepted without treating R10 as R1.
++    return re.compile(
++        rf"\b(?:round|rnd)\s*\.?\s*{value}\b|\br\s*{value}\b", re.IGNORECASE
++    )
++
++
++def compare_pdf_anchors(source_text: str, pdf_text: str) -> dict[str, Any]:
++    """Compare explicit source row labels and declared totals with PDF text.
++
++    This is an anchor-coverage check, not a proof that every sentence or chart
++    in the source was reproduced correctly.
++    """
++    anchors = _source_row_anchors(source_text)
++    normalized_pdf = re.sub(r"[ \t]+", " ", pdf_text or "")
++    missing_labels: list[dict[str, Any]] = []
++    missing_counts: list[dict[str, Any]] = []
++    found_labels = 0
++
++    for anchor in anchors:
++        matches = list(
++            _pdf_label_pattern(anchor["kind"], anchor["number"]).finditer(
++                normalized_pdf
++            )
++        )
++        if not matches:
++            missing_labels.append(anchor)
++            continue
++        found_labels += 1
++        count = anchor["stated_count"]
++        if count is None:
++            continue
++        count_pattern = re.compile(
++            rf"\(\s*{count}\s*(?:stitches?|sts?)?\s*\)|"
++            rf"\b{count}\s+stitches?\b",
++            re.IGNORECASE,
++        )
++        nearby = False
++        for match in matches:
++            start = max(0, match.start() - 180)
++            end = min(len(normalized_pdf), match.end() + 500)
++            if count_pattern.search(normalized_pdf[start:end]):
++                nearby = True
++                break
++        if not nearby:
++            missing_counts.append(anchor)
++
++    return {
++        "source_anchor_count": len(anchors),
++        "source_anchors_found": found_labels,
++        "missing_labels": missing_labels,
++        "missing_stated_counts": missing_counts,
++        "coverage_complete": bool(anchors)
++        and not missing_labels
++        and not missing_counts,
++        "comparison_scope": "Explicit numbered row/round labels and stated totals only; not a full semantic diff.",
++    }
++
++
++def _hash_file(path: Path) -> str:
++    digest = hashlib.sha256()
++    with path.open("rb") as stream:
++        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
++            digest.update(chunk)
++    return digest.hexdigest()
++
++
++def audit_publication_quality(
++    source_text: str,
++    pdf_path: str | Path | None = None,
++    *,
++    require_materials: bool = True,
++    require_title: bool = True,
++) -> LayerReport:
++    """Run content audits and, when supplied, text-extractable PDF checks."""
++    findings: list[PipelineFinding] = []
++    limitations = [
++        "Automated text extraction cannot verify visual legibility, contrast, line breaks, page balance, or print behavior; review the rendered PDF manually.",
++        "This audit does not certify product safety, age suitability, fit, gauge accuracy, or a physically made sample.",
++    ]
++    engines = ["commercial text linters", "publication completeness checks"]
++    evidence: dict[str, Any] = {"source_row_anchors": _source_row_anchors(source_text)}
++
++    try:
++        text_errors, text_warnings = audit_findings(source_text)
++        findings.extend(
++            PipelineFinding(
++                code="PUB.TEXT.LINTER_ERROR",
++                severity=FindingSeverity.ERROR,
++                message=message,
++            )
++            for message in text_errors
++        )
++        findings.extend(
++            PipelineFinding(
++                code="PUB.TEXT.LINTER_WARNING",
++                severity=FindingSeverity.WARNING,
++                message=message,
++            )
++            for message in text_warnings
++        )
++        evidence["text_lint"] = {
++            "errors": len(text_errors),
++            "warnings": len(text_warnings),
++        }
++    except Exception:
++        findings.append(
++            PipelineFinding(
++                code="PUB.TEXT.LINTER_UNAVAILABLE",
++                severity=FindingSeverity.REVIEW,
++                message="The commercial text-linter pass did not complete; publication content needs manual review.",
++            )
++        )
++        evidence["text_lint"] = {"status": "unavailable"}
++
++    if require_title and not _has_title(source_text):
++        findings.append(
++            PipelineFinding(
++                code="PUB.METADATA.TITLE_MISSING",
++                severity=FindingSeverity.REVIEW,
++                message="No clear title heading or Title: field was detected in the source.",
++            )
++        )
++    materials_present = _has_materials(source_text)
++    if require_materials and not materials_present:
++        findings.append(
++            PipelineFinding(
++                code="PUB.MATERIALS.SECTION_MISSING",
++                severity=FindingSeverity.REVIEW,
++                message="No Materials section or Materials: line was detected. Confirm yarn, hook, notions, and quantities before publication.",
++            )
++        )
++
++    gauge_present = _has_gauge_value(source_text)
++    size_claim_present = bool(_SIZE_CLAIM.search(source_text))
++    if size_claim_present and not gauge_present:
++        findings.append(
++            PipelineFinding(
++                code="PUB.GAUGE.MISSING_FOR_SIZE_CLAIM",
++                severity=FindingSeverity.REVIEW,
++                message="The source makes a size/fit claim but no numeric gauge was detected; size reproducibility cannot be assessed.",
++            )
++        )
++    elif not gauge_present:
++        findings.append(
++            PipelineFinding(
++                code="PUB.GAUGE.NOT_STATED",
++                severity=FindingSeverity.INFO,
++                message="No numeric gauge was detected. Do not treat any simulated dimensions as measured size.",
++            )
++        )
++
++    safety_sensitive = bool(_SAFETY_SENSITIVE.search(source_text))
++    safety_note_present = bool(_SAFETY_NOTE.search(source_text))
++    if safety_sensitive and not safety_note_present:
++        findings.append(
++            PipelineFinding(
++                code="PUB.SAFETY.HUMAN_REVIEW_REQUIRED",
++                severity=FindingSeverity.REVIEW,
++                message="The text mentions hardware, small parts, or a child/infant use case but no clear safety/age warning was detected; a qualified human review is required.",
++            )
++        )
++    elif safety_sensitive:
++        findings.append(
++            PipelineFinding(
++                code="PUB.SAFETY.HUMAN_REVIEW_REQUIRED",
++                severity=FindingSeverity.REVIEW,
++                message="Safety-sensitive materials or use are present. A written warning does not establish product safety; complete the human safety sign-off.",
++            )
++        )
++
++    anchors = evidence["source_row_anchors"]
++    if not anchors:
++        findings.append(
++            PipelineFinding(
++                code="PUB.CONTENT.NO_NUMBERED_INSTRUCTIONS",
++                severity=FindingSeverity.REVIEW,
++                message="No numbered row/round instructions were detected for source-to-PDF anchor comparison.",
++            )
++        )
++
++    if pdf_path is None:
++        findings.append(
++            PipelineFinding(
++                code="PUB.PDF.NOT_PROVIDED",
++                severity=FindingSeverity.REVIEW,
++                message="No final PDF was supplied; PDF extraction, source/PDF consistency, and artifact identity were not checked.",
++            )
++        )
++        evidence["pdf"] = {"status": "not_provided"}
++    else:
++        path = Path(pdf_path).expanduser()
++        engines.append("PDF structure and text extraction")
++        if not path.is_file():
++            findings.append(
++                PipelineFinding(
++                    code="PUB.PDF.FILE_MISSING",
++                    severity=FindingSeverity.ERROR,
++                    message="The supplied PDF path does not refer to a readable file.",
++                )
++            )
++            evidence["pdf"] = {"status": "missing"}
++        else:
++            file_size = path.stat().st_size
++            pdf_evidence: dict[str, Any] = {
++                "filename": path.name,
++                "size_bytes": file_size,
++                "sha256": _hash_file(path),
++            }
++            if file_size < 8:
++                findings.append(
++                    PipelineFinding(
++                        code="PUB.PDF.INVALID_FILE",
++                        severity=FindingSeverity.ERROR,
++                        message="The supplied file is too small to be a valid PDF deliverable.",
++                    )
++                )
++                pdf_evidence["status"] = "invalid"
++            elif file_size > 50 * 1024 * 1024:
++                findings.append(
++                    PipelineFinding(
++                        code="PUB.PDF.SIZE_REVIEW",
++                        severity=FindingSeverity.REVIEW,
++                        message="The PDF exceeds the 50 MiB automated-inspection limit; review its structure and rendering manually.",
++                    )
++                )
++                pdf_evidence["status"] = "not_inspected_size_limit"
++            else:
++                try:
++                    with path.open("rb") as stream:
++                        header = stream.read(5)
++                    if header != b"%PDF-":
++                        raise ValueError("PDF header is missing")
++                    from PyPDF2 import PdfReader
++
++                    reader = PdfReader(str(path))
++                    if reader.is_encrypted:
++                        raise ValueError("encrypted PDFs cannot be inspected")
++                    page_texts = [page.extract_text() or "" for page in reader.pages]
++                    page_count = len(page_texts)
++                    pdf_text = "\n".join(page_texts)
++                    pdf_evidence.update(
++                        status="inspected",
++                        page_count=page_count,
++                        pages_with_extractable_text=sum(
++                            bool(page.strip()) for page in page_texts
++                        ),
++                        extracted_characters=len(pdf_text),
++                    )
++                    if page_count == 0:
++                        findings.append(
++                            PipelineFinding(
++                                code="PUB.PDF.NO_PAGES",
++                                severity=FindingSeverity.ERROR,
++                                message="The supplied PDF contains no pages.",
++                            )
++                        )
++                    elif not pdf_text.strip():
++                        findings.append(
++                            PipelineFinding(
++                                code="PUB.PDF.NO_EXTRACTABLE_TEXT",
++                                severity=FindingSeverity.REVIEW,
++                                message="No selectable text could be extracted. The PDF may be image-only; visually verify every page and its source correspondence.",
++                            )
++                        )
++                    else:
++                        try:
++                            from ..utils.pdf_reader import extract_text_from_pdf
++
++                            extracted = extract_text_from_pdf(str(path))
++                        except Exception:
++                            extracted = pdf_text
++                        anchors_result = compare_pdf_anchors(source_text, extracted)
++                        pdf_evidence["source_anchor_check"] = anchors_result
++                        if anchors_result["source_anchor_count"] == 0:
++                            # The earlier source finding explains why no
++                            # comparison could be made; do not report twice.
++                            pass
++                        elif not anchors_result["coverage_complete"]:
++                            findings.append(
++                                PipelineFinding(
++                                    code="PUB.PDF.SOURCE_ANCHOR_REVIEW",
++                                    severity=FindingSeverity.REVIEW,
++                                    message="One or more numbered source rows/rounds or stated totals could not be confirmed in nearby extracted PDF text. Review the PDF against the source; this is an anchor check, not a full semantic diff.",
++                                    evidence={
++                                        "missing_labels": anchors_result[
++                                            "missing_labels"
++                                        ],
++                                        "missing_stated_counts": anchors_result[
++                                            "missing_stated_counts"
++                                        ],
++                                    },
++                                )
++                            )
++                    if page_count and any(not item.strip() for item in page_texts):
++                        findings.append(
++                            PipelineFinding(
++                                code="PUB.PDF.PARTIAL_TEXT_EXTRACTION",
++                                severity=FindingSeverity.REVIEW,
++                                message="At least one PDF page has no extractable text; check for missing, image-only, or inaccessible content.",
++                            )
++                        )
++                    if page_count == 0:
++                        pdf_evidence["status"] = "invalid"
++                except Exception:
++                    findings.append(
++                        PipelineFinding(
++                            code="PUB.PDF.UNREADABLE",
++                            severity=FindingSeverity.REVIEW,
++                            message="The PDF could not be safely inspected (for example, it may be encrypted, malformed, or missing a supported reader).",
++                        )
++                    )
++                    pdf_evidence["status"] = "unreadable"
++            evidence["pdf"] = pdf_evidence
++
++    pdf_sha256 = (evidence.get("pdf") or {}).get("sha256")
++    source_sha256 = hashlib.sha256(
++        source_text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
++    ).hexdigest()
++    evidence["artifact_identity"] = {
++        "source_sha256": source_sha256,
++        "pdf_sha256": pdf_sha256,
++        "pair_sha256": (
++            hashlib.sha256(
++                f"{source_sha256}\0{pdf_sha256}\0CPC-FOUR-LAYER-1".encode("utf-8")
++            ).hexdigest()
++            if pdf_sha256
++            else None
++        ),
++        "identity_scope": "Hashes bind this report to the supplied source/PDF bytes; they are not a digital signature or proof that the PDF was generated from that source.",
++    }
++
++    return LayerReport(
++        layer_id="publication",
++        title="Publication quality and source/PDF integrity",
++        status=_status(findings),
++        engines_run=engines,
++        findings=findings,
++        evidence=evidence,
++        limitations=limitations,
++    )
+diff --git a/tests/validation/test_four_layer_pipeline.py b/tests/validation/test_four_layer_pipeline.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..585d1f2f1990561235adca106652613134899334
+--- /dev/null
++++ b/tests/validation/test_four_layer_pipeline.py
+@@ -0,0 +1,238 @@
++"""Regression tests for the integrated four-layer release pipeline."""
++
++from __future__ import annotations
++
++import asyncio
++import json
++from pathlib import Path
++import sys
++import types
++
++import pytest
++
++from crochet_checker.cli import cli
++from crochet_checker.validation import (
++    FourLayerValidationPipeline,
++    LayerStatus,
++    verify_report_digest,
++)
++from crochet_checker.validation.publication_quality import compare_pdf_anchors
++
++
++COMPLETE_SOURCE = """# Tiny Ornament
++
++## Materials
++- Cotton yarn
++- 3.5 mm hook
++
++## Gauge
++Gauge: 6 sc and 6 rows = 1 in.
++
++## Instructions
++Round 1: 6 sc in MR (6)
++Round 2: inc in each st around (12)
++"""
++
++PDF_TEXT = """R1
++6 sc in MR
++(6)
++R2
++inc in each st around
++(12)
++"""
++
++
++class _FakePage:
++    def extract_text(self):
++        return PDF_TEXT
++
++
++class _FakePdfReader:
++    def __init__(self, *_args, **_kwargs):
++        self.is_encrypted = False
++        self.pages = [_FakePage()]
++
++
++class _ApprovedAiRunner:
++    async def run(self, _source_text):
++        return {
++            "gate": {
++                "approved": True,
++                "status": "APPROVED FOR WRITTEN-TEXT CHECKS ONLY",
++                "approval_scope": "Written-text review only",
++                "blockers": [],
++            },
++            "ai_consensus": {
++                "status": "GROUNDED_FINDINGS_AGREED",
++                "grounded_findings": 0,
++                "ungrounded_findings": 0,
++            },
++            "findings": [],
++            "telemetry": {"provider_call_count": 2},
++        }
++
++
++class _DisapprovedAiRunner:
++    def run(self, _source_text):
++        return {
++            "gate": {
++                "approved": False,
++                "status": "NOT APPROVED – HUMAN REVIEW REQUIRED",
++                "blockers": [{"code": "human_review", "message": "Review needed"}],
++            },
++            "ai_consensus": {"status": "DISPUTED_OR_UNRESOLVED"},
++            "findings": [],
++            "telemetry": {"provider_call_count": 1},
++        }
++
++
++def _mock_pdf_dependencies(monkeypatch, tmp_path: Path) -> Path:
++    pdf_path = tmp_path / "tiny-ornament.pdf"
++    pdf_path.write_bytes(b"%PDF-1.7\nunit test fixture\n")
++    monkeypatch.setitem(
++        sys.modules, "PyPDF2", types.SimpleNamespace(PdfReader=_FakePdfReader)
++    )
++    from crochet_checker.utils import pdf_reader
++
++    monkeypatch.setattr(pdf_reader, "extract_text_from_pdf", lambda _path: PDF_TEXT)
++    return pdf_path
++
++
++def test_pipeline_runs_deterministic_layers_and_marks_optional_ai_not_run():
++    report = asyncio.run(FourLayerValidationPipeline().run(COMPLETE_SOURCE))
++    data = report.to_dict()
++
++    assert data["layers"]["mathematical"]["status"] == LayerStatus.PASS.value
++    assert data["layers"]["construction"]["status"] == LayerStatus.PASS.value
++    assert data["layers"]["ai_review"]["status"] == LayerStatus.NOT_RUN.value
++    assert data["layers"]["publication"]["status"] == LayerStatus.INCONCLUSIVE.value
++    assert not data["ready_for_release"]
++    assert data["release_gate"]["status"] == "NEEDS_REVIEW"
++    assert "physical sample" in data["layers"]["construction"]["limitations"][0]
++    assert verify_report_digest(data)
++
++
++def test_pipeline_release_gate_passes_only_with_artifact_and_human_signoffs(
++    monkeypatch, tmp_path
++):
++    pdf_path = _mock_pdf_dependencies(monkeypatch, tmp_path)
++    pipeline = FourLayerValidationPipeline(ai_runner=_ApprovedAiRunner())
++    report = asyncio.run(
++        pipeline.run(
++            COMPLETE_SOURCE,
++            pdf_path=str(pdf_path),
++            include_ai_review=True,
++            manual_signoffs={
++                "physical_sample_review": True,
++                "visual_pdf_review": True,
++                "safety_review": True,
++            },
++        )
++    )
++    data = report.to_dict()
++
++    assert data["layers"]["mathematical"]["status"] == LayerStatus.PASS.value
++    assert data["layers"]["construction"]["status"] == LayerStatus.PASS.value
++    assert data["layers"]["ai_review"]["status"] == LayerStatus.PASS.value
++    assert data["layers"]["publication"]["status"] == LayerStatus.PASS.value
++    assert data["ready_for_release"] is True
++    assert data["release_gate"]["status"] == "READY"
++    assert data["layers"]["publication"]["evidence"]["pdf"]["source_anchor_check"][
++        "coverage_complete"
++    ]
++    assert data["layers"]["publication"]["evidence"]["artifact_identity"]["pair_sha256"]
++    assert verify_report_digest(data)
++
++
++def test_math_failure_blocks_release_without_being_overridden_by_ai():
++    broken = """# Broken
++Round 1: 6 sc in MR (6)
++Round 2: 12 sc in each st around (12)
++"""
++    report = asyncio.run(
++        FourLayerValidationPipeline(ai_runner=_ApprovedAiRunner()).run(
++            broken,
++            include_ai_review=True,
++            manual_signoffs={
++                "physical_sample_review": True,
++                "visual_pdf_review": True,
++                "safety_review": True,
++            },
++        )
++    )
++    data = report.to_dict()
++    assert data["layers"]["mathematical"]["status"] == LayerStatus.FAIL.value
++    assert data["release_gate"]["status"] == "BLOCKED"
++    assert not data["ready_for_release"]
++
++
++def test_required_ai_review_is_inconclusive_when_provider_gate_does_not_approve():
++    report = asyncio.run(
++        FourLayerValidationPipeline(ai_runner=_DisapprovedAiRunner()).run(
++            COMPLETE_SOURCE,
++            include_ai_review=True,
++            require_ai_review=True,
++        )
++    )
++    data = report.to_dict()
++    assert data["layers"]["ai_review"]["status"] == LayerStatus.INCONCLUSIVE.value
++    assert "ai_review" in data["release_gate"]["required_layers"]
++    assert not data["ready_for_release"]
++
++
++def test_pdf_anchor_comparison_reports_missing_labels_and_counts():
++    result = compare_pdf_anchors(COMPLETE_SOURCE, "R1 (6)\nR2 (11)")
++    assert result["coverage_complete"] is False
++    assert result["source_anchor_count"] == 2
++    assert result["missing_stated_counts"] == [
++        {"kind": "round", "number": 2, "stated_count": 12, "line": 12}
++    ]
++
++    absent = compare_pdf_anchors(COMPLETE_SOURCE, "No instructions are printed.")
++    assert len(absent["missing_labels"]) == 2
++
++
++def test_manual_signoffs_reject_unknown_and_non_boolean_values():
++    with pytest.raises(ValueError, match="Unknown manual sign-off"):
++        asyncio.run(
++            FourLayerValidationPipeline().run(
++                COMPLETE_SOURCE,
++                manual_signoffs={"approve_everything": True},
++            )
++        )
++    with pytest.raises(TypeError, match="must be a boolean"):
++        asyncio.run(
++            FourLayerValidationPipeline().run(
++                COMPLETE_SOURCE,
++                manual_signoffs={"physical_sample_review": "yes"},
++            )
++        )
++
++
++def test_cli_validate_all_writes_json_even_when_gate_is_incomplete(tmp_path):
++    from click.testing import CliRunner
++
++    pattern_path = tmp_path / "tiny.md"
++    output_path = tmp_path / "audit.json"
++    pattern_path.write_text(COMPLETE_SOURCE, encoding="utf-8")
++
++    result = CliRunner().invoke(
++        cli,
++        ["validate-all", str(pattern_path), "--json", "--output", str(output_path)],
++    )
++
++    assert result.exit_code == 1
++    data = json.loads(result.output)
++    assert data["release_gate"]["status"] == "NEEDS_REVIEW"
++    assert output_path.exists()
++    assert (
++        json.loads(output_path.read_text(encoding="utf-8"))["source_sha256"]
++        == data["source_sha256"]
++    )
++    assert verify_report_digest(data)
++
++
++def test_report_digest_detects_mutation():
++    report = asyncio.run(FourLayerValidationPipeline().run(COMPLETE_SOURCE)).to_dict()
++    report["source_sha256"] = "0" * 64
++    assert not verify_report_digest(report)
