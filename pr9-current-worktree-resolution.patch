@@ -1,0 +1,3161 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,177 +1,34 @@
+-<div align="center">
++# Crochet Pattern Checker
+ 
+-<<<<<<< HEAD
+-# ðŸ§¶ Crochet Pattern Checker
++A deterministic checker for written crochet patterns. It parses US rounds and rows, counts stitches, and reports contradictions. The deterministic check does not use a language model to decide stitch counts.
+ 
+-**Deterministic crochet pattern verification, visualization & PDF publishing â€” no AI guesswork.**
+-
+-Parse US rounds/rows, count every stitch, and catch contradictions before you hook a single loop.
+-Gauge, yarn, hooks, USâ†”UK conversion, diagrams, 3D simulation, and printable sheets included.
+-
+-[![CI](https://github.com/arbabkhan007/Crochet-Pattern-Checker/actions/workflows/tests.yml/badge.svg)](https://github.com/arbabkhan007/Crochet-Pattern-Checker/actions/workflows/tests.yml)
+-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](./pyproject.toml)
+-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](./pyproject.toml)
+-
+-**[Try the web app](#web-app)** Â· **[Quick start](#quick-start)** Â· **[API](#api)** Â· **[Commands](#commands)**
+-
+-</div>
+-
+-## âœ¨ Features
+-
+-- âœ… **Stitch-count validation** â€” repeats, increases/decreases math, round order, chain length, seams, eye counts
+-- ðŸ“Š **Visualize** â€” 2D diagrams, stitch maps, assembly & geometry maps, 3D simulation (OBJ/glTF/SVG export)
+-- ðŸ“ **Gauge calculator** â€” swatch â†’ finished size (in/cm), stitches-for-size
+-- ðŸ§µ **Yarn & hooks** â€” yardage estimates, hook recommendations from Craft Yarn Council standards, WPI â†’ weight
+-- ðŸ”€ **US â†” UK converter** â€” word-boundary-safe terminology translation
+-- ðŸ“„ **Shareable HTML reports** â€” verdict, stitch-count ladder, findings; printable pattern sheets (WeasyPrint PDF)
+-- ðŸŒ **Web app + REST API** â€” FastAPI with CORS, OpenAPI docs at `/docs`, Docker one-command deploy
+-- ðŸ”’ **Deterministic & honest** â€” written counts only; estimates always name their assumptions. No photo counting, no invented sizes.
+-- 🧩 **Axiom engine** — formal, explainable verification that a pattern is *constructible as written*: proves non-negative counts, executability on the virtual hook, stated-count agreement, a real foundation, bounded growth, form closure and unimodal topology — no physical prototype needed. Axiom sets are pluggable via a safe DSL for other crafts.
+-
+-## ðŸš€ Quick start
+-
+-=======
+-A deterministic checker for written crochet patterns. It parses US rounds and rows, counts the stitches, and reports contradictions. It does not decide those counts with a language model.
+-
+-Version 1.0.0. Repository: [arbabkhan007/Crochet-Pattern-Checker](https://github.com/arbabkhan007/Crochet-Pattern-Checker).
++Version 1.0.0 · [Repository](https://github.com/arbabkhan007/Crochet-Pattern-Checker)
+ 
+ ## What a result means
+ 
+-`PASS` means the written checks that ran found no error and no warning. It does not mean a photo was counted, a chart image was read, or every English sentence was understood.
++`PASS` means the written checks that ran found no errors or warnings. It does not certify physical construction, fit, gauge, safety, or the interpretation of every sentence. `NEEDS_REVIEW` means some count or instruction could not be fully verified; consult the `not_checked` details. The report also exposes its `valid` value, count assessments, and stitch-count report.
+ 
+-These engines are not run:
++The `check` command prints errors, warnings, lines not checked, purchase limitations, and checks that were not run. It does not count stitches from photographs or interpret chart images. A reported measurement or yarn quantity is an estimate, not a measured result.
+ 
+-- a chart image detector
+-- a photo stitch classifier
+-- a hosted language model
+-- a vision training set
+-- a process cluster
++A line beginning with `>` is treated as a quotation, and a prohibition such as `do not` is not treated as an instruction. The checker recognizes written closure and assembly references such as `Cinch shut` and `sew head to body`; these do not prove that a physical piece was made.
+ 
+-Two assembly lines are read. They are still not a made piece and not a photo:
+-
+-- `Cinch shut`, with no stitch count, closes the last stated round. It is an error when no counted round comes before it.
+-- `sew head to body` is a piece reference. It is an error when head or body never starts.
+-
+-A line that starts with `>` is a quote. A line that says `do not` is a prohibition. Neither is treated as an instruction.
+-
+-## Install
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-```bash
+-git clone https://github.com/arbabkhan007/Crochet-Pattern-Checker.git
+-cd Crochet-Pattern-Checker
+-python -m pip install -e ".[dev]"
+-<<<<<<< HEAD
+-
+-# Check a pattern (exit 1 on errors)
+-crochet-check check examples/amigurumi.txt
+-
+-# Prove a pattern is constructible (axiom engine, no physical test)
+-crochet-check verify examples/amigurumi.txt
+-
+-# Run all four layers and save a report (without --pdf/sign-offs it is not release-ready)
+-crochet-check validate-all examples/amigurumi.txt --output output/release-audit.json
+-
+-# Web app (UI + API)
+-crochet-check serve --port 8000
+-# â†’ http://localhost:8000  Â·  API docs at /docs
+-
+-# Or with Docker
+-docker compose up --build
+-```
+-
+-## ðŸŒ Web app
+-
+-Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK** Â· **Report** â€” dark-mode aware, responsive, no external assets.
+-
+-## ðŸ”Œ API
+-
+-| Endpoint | What it does |
+-|---|---|
+-| `POST /api/check` | Validate a pattern â†’ verdict, score, errors, warnings |
+-| `POST /api/render` Â· `/api/simulate` | Diagrams, stitch maps, 3D simulation |
+-| `POST /api/gauge` | Gauge swatch â†’ finished size (estimate) |
+-| `POST /api/chart` | Stitch-count ladder and silhouette from written counts |
+-| `POST /api/verify` | Axiom-engine proof a pattern is constructible (no physical test) |
+-| `GET /api/verify/axioms` | Catalog of axioms that run for a craft |
+-| `POST /api/yarn` Â· `GET /api/hooks` | Yardage estimate Â· hook recommendation |
+-| `POST /api/convert` | US â†” UK terminology conversion |
+-| `POST /api/report` Â· `/api/pdf` | Shareable HTML report Â· printable sheet |
+-| `GET /api/health` Â· `/api/version` | Liveness & version |
+-
+-## âŒ¨ï¸ Commands
+-
+-| Command | What it does |
+-|---|---|
+-| `crochet-check check <file>` | Validate stitch counts (exit 1 on errors) |
+-| `crochet-check gauge -s 40 -r 40 --sts-per-4in 20 --rows-per-4in 20` | Finished size from a swatch |
+-| `crochet-check convert <file> --to us-to-uk` | Convert terminology |
+-| `crochet-check report <file> -o report.html` | Shareable HTML report |
+-| `crochet-check render` / `simulate` / `render-3d` | Diagrams, stitch maps, 3D meshes |
+-| `crochet-check measure` / `yarn-calc` / `progress` | Estimates & round checklist |
+-| `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
+-| `crochet-check serve` | Web app + API |
+-| `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
+-| `crochet-check validate-all <file> --pdf <file.pdf>` | Four-layer report and fail-closed release gate; see [docs](docs/four_layer_validation.md) |
+-
+----
+-
+-
+-Version 1.0.0. Repository: [arbabkhan007/Crochet-Pattern-Checker](https://github.com/arbabkhan007/Crochet-Pattern-Checker).
+-
+-## What a result means
+-
+-The checker analyzes written pattern text. `PASS` means only that deterministic checks reported no errors or warnings; it is not proof of physical construction, photo or chart interpretation, measured gauge, fit, or safety. Optional specialist reviews may add textual findings, but they neither replace the deterministic verdict nor verify a made object. Unparsed instructions are surfaced as not checked, and estimates keep their assumptions visible.
+-
+-See [Detailed result semantics](docs/result-semantics.md) for stable rule IDs, `NEEDS_REVIEW`, the checks that run, and concrete examples.
+-
+-## Web companion (optional)
+-
+-`web/studio/` is a browser companion for this checker: pattern library, row counter, PDF and web
+-import, a pattern canvas, courses, and a photo texture aid. It is built with React and TypeScript and
+-is separate from the Python package.
+-
+-It does not change what this checker does. The studio calls `POST /api/check` and shows that verdict;
+-the Python engine still owns parsing, validation and measurement. The studio's own score is labelled
+-in its interface as a browser-side pre-check.
+-
+-```bash
+-cd web/studio
+-npm install
+-npm run build
+-cd ../..
+-uvicorn crochet_checker.web.app:app --port 8000
+-```
+-
+-Open `http://localhost:8000/studio/`. The root UI at `/` also includes the checker, visualization,
+-gauge/yarn, conversion, and report tools. Without a built `web/studio/dist`, only the `/studio` mount
+-is skipped; the root UI and API remain available.
+-
+-The photo aid measures image texture and ranks stitches by fit. It is not a chart image detector and
+-it does not count a photo, so it does not change the non-goals listed above.
+-
+-## Install
++## Quick start
+ 
+ ```bash
+ git clone https://github.com/arbabkhan007/Crochet-Pattern-Checker.git
+ cd Crochet-Pattern-Checker
+ python -m pip install -e ".[dev]"
++
++crochet-check check examples/amigurumi.txt
++crochet-check verify examples/amigurumi.txt
++crochet-check serve --port 8000
+ ```
+ 
+-=======
+-```
++PDF output may require WeasyPrint and its system libraries. See the project configuration for the supported optional dependencies.
+ 
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-PDF generation also needs WeasyPrint and its system libraries. The other checks do not.
++## Count-safety example
+ 
+-## Check a pattern
+-
+-```bash
+-crochet-check check examples/amigurumi.txt
+-```
+-
+-A correct start for a 6-stitch sphere is:
++This is a valid start for a six-stitch sphere:
+ 
+ ```text
+ Round 1: 6 sc into magic ring (6)
+@@ -180,132 +37,46 @@
+ Round 4: (2 sc, inc) x 6 (24)
+ ```
+ 
+-<<<<<<< HEAD
+-`Round 2: (sc, inc) x 6 (18)` after a 6-stitch round is an error. That round uses 12 stitches and more than doubles the count. It is not a valid example.
++`Round 2: (sc, inc) x 6 (18)` after a six-stitch round is an error: the repeat consumes 12 input stitches when only 6 are available. A count change greater than twofold is a review warning on its own, not proof of an error. A declared total does not repair an over-consumed or otherwise unverified sequence.
+ 
+-Exit status is 1 when the report has an error. Warnings do not change the exit status. `PASS_WITH_WARNINGS` is still a completed check.
++## Commands
+ 
+-## What the checker catches
++| Command | Purpose and limits |
++|---|---|
++| `check <file>` | Deterministic written-pattern check; exits nonzero when the report is invalid. |
++| `verify <file>` | Axiom-engine constructibility proof; it is not a physical test. |
++| `validate-all <file>` | Four-layer report and release gate; release readiness also requires the requested artifact and human sign-offs. |
++| `render`, `render-3d`, `simulate` | Written-count diagrams, maps, and geometry; not chart-image interpretation or measured dimensions. |
++| `measure`, `gauge`, `yarn-calc` | Estimates from written counts or an entered swatch gauge; not measurements of a made piece. |
++| `convert`, `standards`, `diff`, `export` | Terminology conversion, standards lookup, count comparison, and exports of existing written representations. |
++| `pdf`, `report`, `explain`, `progress` | Printable/report output, rule-based explanation, and a local round checklist. |
++| `image` | Creates a placeholder cover by default; an image provider may be configured separately. It does not analyze stitches in an image. |
++| `config` | Shows or sets provider configuration. Keep any configured credentials private. |
++| `serve` | Starts the web UI and REST API. |
+ 
+-On written US instructions it checks stitch counts, repeats, increases that more than double, decreases that miss their count, round order, dialect scope, a chain that is too short for the stated count, a missing repeat star, an eye count that disagrees with its materials line, a seam whose two stitch counts disagree, and an inch edge sewn to a much shorter edge. The lesson files under `consensus_lessons/` are the proofs: each wrong file is not clean, and each corrected file passes.
+-=======
+-`Round 2: (sc, inc) x 6 (18)` after a 6-stitch round is an error because the repeat consumes 12 input stitches when only 6 were produced. The separate greater-than-2x count heuristic is a warning for review, not proof of an error.
++The normal checker is deterministic. Optional provider-based or consensus review is separate and advisory; it cannot override deterministic stitch-count findings or certify a made object.
+ 
+-The CLI exits with status 1 for `ERROR` and `NEEDS_REVIEW`. `PASS` and `PASS_WITH_WARNINGS` exit 0; warnings alone do not change the exit status.
++## Web app and API
+ 
+-## What the checker catches
++The web app includes checking, visualization, gauge/yarn, conversion, and reporting tools. The API includes pattern checking, rendering/simulation, gauge, chart, verification, yarn/hooks, conversion, reports/PDF, health, and version routes. API documentation is available at `/docs` while the server is running.
+ 
+-On written US instructions it checks stitch counts, repeats, decreases that miss their count, round order, dialect scope, a chain that is too short for the stated count, a missing repeat star, an eye count that disagrees with its materials line, and a seam whose two stitch counts disagree. Large count changes generate review warnings; a ratio alone does not prove an error. The synthetic lesson files under `consensus_lessons/` are regression probes, not independent craft review or proof of general coverage. A 12-to-24 shaping step is a warning, not a required correction.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++## Example regression patterns
+ 
+-`docs/spec_gap.md` is the inventory. If this README and that file disagree, the file is the detailed list and this page is the contract.
++| File | Expected result |
++|---|---|
++| `examples/amigurumi.txt` | `PASS` |
++| `examples/simple_hat.txt` | `PASS` |
++| `examples/scarf.txt` | `PASS` |
++| `examples/baby_booties.txt` | `ERROR` (four findings) |
++| `examples/intentionally_broken_pattern.txt` | `ERROR` (four findings, including over-consumption) |
++| `examples/mini_sphere.txt` | `ERROR` (four findings) and one warning |
+ 
+-## Commands that also exist
+-
+-| Command | What it does | What it does not do |
+-|---|---|---|
+-| `crochet-check check` | Runs the written checker | Does not invent counts from a photo |
+-<<<<<<< HEAD
+-| `crochet-check render` | Writes 2D diagrams, a stitch map, a 3D stitch file, a stitch table, an assembly map, a geometry map, and a shape mesh | Does not read a chart image. Geometry is a stitch count, not a millimetre. The shape mesh does not track each loop |
+-| `crochet-check render-3d` | Writes the shape mesh, one point per written stitch, the 2D stitch map, the stitch table, the assembly map, and the geometry map | The shape mesh does not track each loop. Geometry is not a millimetre. A color comment is a written label, and an assembly line is not a stitch map |
+-| `crochet-check simulate` | Places one point per written stitch and writes the 2D map, 3D points, stitch table, assembly map, geometry map, and shape mesh. A color is shown only when the round names one color letter | Not a photo, not a measured size, not a guessed stitch join, and not an invented dye. Geometry is not a millimetre |
+-| `crochet-check measure` | Estimates measurements from the parsed piece and names the untested gauge | Does not replace a gauge swatch and does not invent a finished size |
+-| `crochet-check pdf` | Writes a printable sheet with template, page size, landscape, duplex facing pages, crop marks, PDF bookmarks, a count ladder, a text fingerprint, large print, ink saver, a binding margin, parsed-round charts, a written-stitch map, a written color key, count changes, round marks, and empty worked boxes. A .pdf path uses WeasyPrint when installed | Does not certify the pattern, read a chart image, invent a gauge, or change the check. The stitch map is not a measured size |
+-| `crochet-check explain` | Names the written result in words | Does not call a chat model, invent a finished size, or override the stitch count |
+-| `crochet-check yarn-calc` | Rough yardage estimate | Not weighed, not a finished size, and not a substitute for a measured swatch |
+-| `crochet-check progress` | Local round checklist | Not a validator |
+-| `crochet-check diff` | Compares the written stitch counts of two files | Does not call a count change a cone or a disk, and does not measure a shape |
+-| `crochet-check export` | Writes the existing stitch points as obj or gltf, the stitch map as svg, or the sheet as html | Does not write InDesign, does not use millimetres, and does not certify a print file |
+-
+-## Coordinated multi-model review (optional)
+-
+-The normal checker remains deterministic and does not call hosted chat. The optional `/consensus` dashboard and `/api/consensus/runs` endpoint run a coordinated specialist review only after providers are explicitly selected and a user submits a pattern.
+-
+-Set `CROCHET_CONSENSUS_PROVIDERS` to the provider IDs to run (for example, `openai,anthropic`). Supported IDs are `openai`, `anthropic`, `google`, `xai`, `deepseek`, `mistral`, `meta_llama`, `qwen`, and `openai_compatible`; configure each selected provider's real API key (when required), explicit model ID, and custom base URL (when required) in the server environment. Credentials stay server-side. Local readiness means only that configuration is present; it is not a live model, quota, or credential check. An omitted provider selection means no hosted models are called. See `.env.example` for the supported settings; do not commit real credentials.
+-
+-Each selected provider is assigned a specialist role, whether or not its configuration is ready; only selected, ready providers are called. The defaults cycle through stitch arithmetic, construction/assembly, instruction clarity, materials completeness, and adversarial counterexample review; `CROCHET_ROLE_<PROVIDER_ID>` can assign a role explicitly. Independent reviews run concurrently within the configured concurrency limit. Successful independent reviews are then cross-examined anonymously and adversarially; failed, missing, skipped, or unconfigured participants are never represented as completed reviews.
+-
+-Every completed attempt returns and stores a structured report with role assignments, per-phase calls, model participation and failures, source-grounded findings, disagreements, open questions, consensus-policy checks, and a reason whenever consensus was not reached. A consensus label is withheld unless the configured participation, role, phase, evidence, and support-threshold policy is satisfied. A catastrophic orchestration failure is also stored as a fail-closed report, with participation marked unknown when it cannot be confirmed. Run history is local SQLite at `.crochet_consensus/history.sqlite3` by default; protect it because it contains submitted pattern text.
+-
+-The deterministic checker remains authoritative for the rules it verifies. AI findings are advisory, cannot override deterministic arithmetic, and do not certify physical construction, gauge, fit, safety, or quality. Proposed corrections remain separate drafts and must be revalidated.
+-
+-## Examples
+-
+-| File | Result |
+-|---|---|
+-| `examples/amigurumi.txt` | PASS |
+-| `examples/simple_hat.txt` | PASS |
+-| `examples/scarf.txt` | PASS |
+-| `examples/baby_booties.txt` | ERROR, 4 |
+-| `examples/intentionally_broken_pattern.txt` | ERROR, 3 |
+-| `examples/mini_sphere.txt` | ERROR, 4, plus 1 warning |
+-
+-## Benchmarks that still report a finding
+-
+-The three viewpoint files are kept as pasted. The checker is not edited to hide their findings.
+-
+-- `docs/gemini_corrected.md`, whole file: `PASS_WITH_WARNINGS`. A short-row turn does not state the row-end stitches.
+-- `docs/chatgpt_corrected.md`, whole file: `ERROR`. A seam of 3 stitches cannot close 4 stitches.
+-
+-Those are findings in the source text, not a failed install.
++These are regression examples, not independent craft review or proof of general coverage. The golden fixture set is deliberately small and remains provisional; see `tests/golden_fixtures/README.md`.
+ 
+ ## Tests
+ 
+ ```bash
+-python -m pytest tests/test_contract.py tests/test_stages.py tests/test_verdict.py tests/test_span.py tests/validation -q
+-python scripts/check_consensus.py
++python -m pytest -q
+ ```
+ 
+-`tests/test_span.py` proves 5,000 impossible sentences. Those sentences are cases of the general checks. They are not 5,000 named engines.
+-
+-## Published standards
+-
+-Yarn weights 0-7, hooks, needles, steel pairs, and terms are in `docs/standards.md`.
+-Source: Craft Yarn Council's www.YarnStandards.com. Size 8 is announced and not numbered.
+-These tables do not change a check result.
+-
+-## Not in this package
+-
+-=======
+-| `crochet-check render` | Writes 2D SVG diagrams from parsed rounds | Does not read a chart image |
+-| `crochet-check render-3d` | Writes an OBJ mesh for a detected sphere, hat, tube, cone, or bowl | Does not track each loop |
+-| `crochet-check measure` | Estimates measurements from the parsed piece | Does not replace a gauge swatch |
+-| `crochet-check pdf` | Writes an HTML pattern sheet, and a PDF when WeasyPrint is installed | Does not certify the pattern |
+-| `crochet-check explain` | Rule-based explanation. `--ai` can call a configured provider | AI output cannot override the stitch count |
+-| `crochet-check image` | Writes a placeholder cover unless a provider is configured | Does not count stitches in the image |
+-| `crochet-check yarn-calc` | Rough yardage estimate | Not a substitute for a measured swatch |
+-| `crochet-check progress` | Local round checklist | Not a validator |
+-
+-## Examples
+-
+-| File | Result |
+-|---|---|
+-| `examples/amigurumi.txt` | PASS |
+-| `examples/simple_hat.txt` | PASS |
+-| `examples/scarf.txt` | PASS |
+-| `examples/baby_booties.txt` | ERROR, 4 |
+-| `examples/intentionally_broken_pattern.txt` | ERROR, 3 |
+-| `examples/mini_sphere.txt` | ERROR, 4, plus 1 warning |
+-
+-## Benchmarks that still report a finding
+-
+-The three viewpoint files are kept as pasted. The checker is not edited to hide their findings.
+-
+-- `docs/gemini_corrected.md`, whole file: `NEEDS_REVIEW`. The parser does not fully analyze many row lines; a short-row warning also asks for the row-end count.
+-- `docs/chatgpt_corrected.md`, whole file: `ERROR`. A seam of 3 stitches cannot close 4 stitches.
+-
+-Those are findings in the source text, not a failed install.
+-
+-## Tests
+-
+-```bash
+-python -m pytest tests/test_golden_fixtures.py tests/test_contract.py tests/test_stages.py tests/test_verdict.py tests/test_span.py tests/validation -q
+-python scripts/check_consensus.py
+-```
+-
+-`tests/test_span.py` exercises 5,000 generated sentences. That is synthetic test coverage, not evidence of broad real-pattern performance or 5,000 separate rules. The provisional golden manifest is under `tests/golden_fixtures/`; its review status is documented there.
+-
+-## Not in this package
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-`experimental/` is not imported and is not part of this contract. A module that is not named on this page is not a feature of the checker.
++`tests/test_span.py` includes 5,000 generated sentence cases. That is synthetic test coverage, not evidence of broad real-pattern performance or 5,000 independent rules. The `learning_pairs/` files are regression probes; they are not a substitute for independent human craft review.
+diff --git a/src/crochet_checker/ast/unroller.py b/src/crochet_checker/ast/unroller.py
+--- a/src/crochet_checker/ast/unroller.py
++++ b/src/crochet_checker/ast/unroller.py
+@@ -118,11 +118,8 @@
+ 
+         The old scan matched "ch" inside "each" and "st" inside "each st",
+         then marked "turn" as unknown. Those became false compiler warnings.
+-<<<<<<< HEAD
+         Repeat counts such as "inc x 6" stay at one state-machine stitch so a
+         correct round is not failed for running past a short canvas.
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         """
+         text = text.strip()
+         text = re.sub(
+@@ -212,19 +209,12 @@
+         )
+         if not re.search(r"\beach\b|\bfrom\s+hook\b", text, flags=re.IGNORECASE):
+             for match in stitch_pattern.finditer(text):
+-<<<<<<< HEAD
+-=======
+                 count = int(match.group(1) or 1)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                 instructions.append(
+                     InstructionNode(
+                         action="stitch",
+                         stitch_type=re.sub(r"\s+", "", match.group(2).lower()),
+-<<<<<<< HEAD
+-                        count=int(match.group(1) or 1),
+-=======
+                         count=count,
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                         line_number=line_number,
+                     )
+                 )
+diff --git a/src/crochet_checker/cli.py b/src/crochet_checker/cli.py
+--- a/src/crochet_checker/cli.py
++++ b/src/crochet_checker/cli.py
+@@ -78,28 +78,16 @@
+             prev = dc
+         console.print()
+     report = validate_pattern(pattern, strict=strict)
+-<<<<<<< HEAD
+     from .verification.limits import purchase_blockers, skipped_line, unread_notes
+ 
+-    notes = unread_notes(text)
++    notes = list(dict.fromkeys([*report.not_checked, *unread_notes(text)]))
+     if output_json:
+         payload = report.to_dict()
+         payload["not_checked"] = notes
+         payload["not_a_purchase"] = purchase_blockers()
+         payload["not_run"] = skipped_line()
+         click.echo(json.dumps(_json_ready(payload), indent=2, default=str))
+-        if report.errors:
+-=======
+-    from .verification.limits import skipped_line
+-
+-    notes = report.not_checked
+-    if output_json:
+-        payload = report.to_dict()
+-        payload["not_checked"] = notes
+-        payload["not_run"] = skipped_line()
+-        click.echo(json.dumps(payload, indent=2, default=str))
+-        if not report.valid:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++        if not report.valid or report.errors:
+             sys.exit(1)
+         return
+     _display(report, verbose)
+@@ -107,16 +95,11 @@
+         console.print("\n[bold]Not checked[/bold]")
+         for note in notes:
+             console.print(f"  [dim]-[/dim] {note}")
+-<<<<<<< HEAD
+     console.print("\n[bold]Not a purchase[/bold]")
+     for item in purchase_blockers():
+         console.print(f"  [dim]-[/dim] {item}")
+     console.print(f"\n[dim]{skipped_line()}[/dim]")
+-    if report.errors:
+-=======
+-    console.print(f"\n[dim]{skipped_line()}[/dim]")
+-    if not report.valid:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++    if not report.valid or report.errors:
+         sys.exit(1)
+ 
+ 
+@@ -591,8 +574,6 @@
+     console.print(f"  Tags: {', '.join(description.tags)}")
+ 
+ 
+-<<<<<<< HEAD
+-=======
+ @cli.command("image")
+ @click.argument("pattern_file", type=click.Path(exists=True))
+ @click.option("--output", "-o", default=None, help="Output file path")
+@@ -665,7 +646,6 @@
+         console.print(f"[green]Key for {p} saved.[/green]")
+ 
+ 
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ @cli.command("yarn-calc")
+ @click.argument("pattern_file", type=click.Path(exists=True))
+ @click.option(
+diff --git a/src/crochet_checker/lexer/markdown_parser.py b/src/crochet_checker/lexer/markdown_parser.py
+--- a/src/crochet_checker/lexer/markdown_parser.py
++++ b/src/crochet_checker/lexer/markdown_parser.py
+@@ -39,22 +39,14 @@
+             elif section_type == "piece":
+                 # A heading is only the name. Older splits bundled later
+                 # rounds into this section; keep those as rounds, not the name.
+-<<<<<<< HEAD
+-                piece_lines = [line for line in section_content.split('\n')]
+-=======
+                 piece_lines = [line for line in section_content.split("\n")]
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                 piece_name = next((line.strip() for line in piece_lines if line.strip()), "Main")
+                 construction_type = self._detect_construction_type(section_content)
+                 current_piece = PieceNode(
+                     name=piece_name, construction_type=construction_type
+                 )
+                 pattern.add_piece(current_piece)
+-<<<<<<< HEAD
+-                leftover = '\n'.join(piece_lines[1:])
+-=======
+                 leftover = "\n".join(piece_lines[1:])
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                 if leftover.strip():
+                     for round_node in self._parse_rounds(leftover, line_number):
+                         current_piece.add_round(round_node)
+diff --git a/src/crochet_checker/parser/normalizer.py b/src/crochet_checker/parser/normalizer.py
+--- a/src/crochet_checker/parser/normalizer.py
++++ b/src/crochet_checker/parser/normalizer.py
+@@ -179,10 +179,7 @@
+     text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+     text = re.sub(r"__(.+?)__", r"\1", text)
+     text = re.sub(r"`([^`]+)`", r"\1", text)
+-<<<<<<< HEAD
+-=======
+     # A single hash is a title. ## and deeper are piece headings and must
+     # survive, or the stitch counter glues the next piece onto the last round.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     text = re.sub(r"(?m)^[ \t]*#(?!#)[ \t]*", "", text)
+     return text
+diff --git a/src/crochet_checker/parser/parser.py b/src/crochet_checker/parser/parser.py
+--- a/src/crochet_checker/parser/parser.py
++++ b/src/crochet_checker/parser/parser.py
+@@ -365,42 +365,27 @@
+         return hook
+ 
+     def _parse_gauge(self, text: str) -> Gauge | None:
+-<<<<<<< HEAD
+-        """Read a gauge only when both counts are written. rnds is a row count."""
+-        from ..model.yarn import Gauge
+-
+-        match = re.search(
+-            r"(\d+)\s*sts?\s*(?:[x×]|and)\s*(\d+)\s*(?:rows?|rnds?|rounds?)\s*=\s*(\d+\.?\d*)\s*(in|cm|inch)",
+-=======
+-        """Parse a supported gauge form, or leave unsupported text unparsed."""
+-        from ..model.yarn import Gauge
+-
++        """Parse supported stitch/row gauges; leave unsupported text unparsed."""
+         unit_pattern = r"(inches|inch|in|cm|mm)"
+         match = re.search(
+-            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*[x×]\s*"
+-            rf"(\d+)\s*rows?\s*=\s*(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*(?:[x×]|and)\s*"
++            rf"(\d+)\s*(?:rows?|rnds?|rounds?)\s*=\s*"
++            rf"(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
+             text,
+             re.IGNORECASE,
+         )
+         if match:
+-            unit = match.group(4).lower()
+-<<<<<<< HEAD
+-            if unit in ("in", "inch"):
+-                unit = "in"
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++            raw_unit = match.group(4).lower()
++            unit = "in" if raw_unit.startswith("in") else raw_unit
+             return Gauge(
+                 stitches_per_unit=int(match.group(1)),
+                 rows_per_unit=int(match.group(2)),
+                 unit_size=float(match.group(3)),
+-<<<<<<< HEAD
+                 unit=unit,
+-=======
+-                unit="in" if unit.startswith("in") else unit,
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             )
+ 
++        # Single-axis gauge forms are retained for older patterns that state
++        # stitches around a measured width but omit a row count.
+         match = re.search(
+             rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*"
+             rf"(?:around\s*)?(?:measures?\s*)?(?:about\s*)?(?:=\s*)?"
+@@ -409,22 +394,14 @@
+             re.IGNORECASE,
+         )
+         if match:
+-<<<<<<< HEAD
+-=======
+-            unit = match.group(3).lower()
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++            raw_unit = match.group(3).lower()
++            unit = "in" if raw_unit.startswith("in") else raw_unit
+             return Gauge(
+                 stitches_per_unit=int(match.group(1)),
+                 rows_per_unit=1,
+                 unit_size=float(match.group(2)),
+-<<<<<<< HEAD
+-                unit=match.group(3).lower(),
++                unit=unit,
+             )
+-=======
+-                unit="in" if unit.startswith("in") else unit,
+-            )
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         return None
+ 
+     def _detect_construction(self, lines: list[str]) -> ConstructionType:
+@@ -683,7 +660,6 @@
+         clauses = self._split_top_level_commas(clean_text)
+         if len(clauses) > 1:
+             operations = []
+-<<<<<<< HEAD
+             unparsed_clauses = []
+             for clause in clauses:
+                 clause_operations = self._parse_clause_operations(clause)
+@@ -709,22 +685,17 @@
+         if self._try_parse_compact_around_repeat(clean_text, instruction):
+             return instruction
+ 
++        # Preserve repeat metadata (unit and multiplier), not just the
++        # expanded operations returned by a clause helper.
++        if self._try_parse_repeat_block(clean_text, instruction):
++            return instruction
++
+         clause_operations = self._parse_clause_operations(clean_text)
+         if clause_operations:
+             instruction.operations = clause_operations
+             instruction.confidence = 0.9
+             return instruction
+ 
+-=======
+-            for clause in clauses:
+-                operations.extend(self._parse_clause_operations(clause))
+-            if operations:
+-                instruction.operations = operations
+-                self._apply_foundation_count(instruction, clean_text)
+-                instruction.confidence = 0.85
+-                return instruction
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         # Try different parsing strategies in order of specificity
+ 
+         # Strategy 1: Magic ring start - "6 sc into magic ring"
+@@ -818,7 +789,6 @@
+             parts.append(tail)
+         return parts
+ 
+-<<<<<<< HEAD
+     @staticmethod
+     def _looks_like_count_clause(clause: str) -> bool:
+         """Whether an unparsed comma clause looks like stitch-work syntax."""
+@@ -839,15 +809,10 @@
+ 
+     def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
+         """Parse one comma-separated clause into count-aware operations."""
+-=======
+-    def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
+-        """Parse one comma-separated clause into operations."""
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         text = re.sub(r"^(?:then\s+)", "", clause.strip(), flags=re.IGNORECASE)
+         text = re.sub(r"^turn\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
+         if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
+             return []
+-<<<<<<< HEAD
+         text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
+ 
+         temp = Instruction(source_text=text, normalized_text=text)
+@@ -892,19 +857,13 @@
+                     into_stitch="next",
+                 )
+             ]
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+         if re.match(
+             r"sl\s*st\s+(?:to\s+join|in\s+(?:the\s+)?first|"
+             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
+             text,
+             re.IGNORECASE,
+-<<<<<<< HEAD
+-        ) or re.match(r"join\s+(?:with\s+)?sl\s*st\b", text, re.IGNORECASE):
+-=======
+         ):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             return [
+                 ParsedOperation(
+                     stitch_type=StitchType.SLIP_STITCH,
+@@ -913,7 +872,6 @@
+                 )
+             ]
+ 
+-<<<<<<< HEAD
+         # Explicitly skipped base stitches consume the old round but make no
+         # new stitch. Kept as an operation so the interpreter can detect a
+         # dropped/held input site instead of silently ignoring the clause.
+@@ -926,8 +884,6 @@
+                 )
+             ]
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         each = re.match(
+             r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
+             r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
+@@ -943,17 +899,11 @@
+                 into = "each_stitch_across"
+             else:
+                 into = "each_stitch_around"
+-<<<<<<< HEAD
+-            return [ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)]
+-
+-        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+-=======
+             return [
+                 ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)
+             ]
+ 
+         if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             return []
+ 
+         times = re.match(
+@@ -969,7 +919,6 @@
+                 )
+             ]
+ 
+-<<<<<<< HEAD
+         times_phrase = re.fullmatch(
+             r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\s+times",
+             text,
+@@ -987,14 +936,10 @@
+         # patterns. Preserve the explicit count and classify only sites which
+         # are demonstrably external to the current round.
+         counted_before = re.match(
+-=======
+-        counted = re.match(
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b",
+             text,
+             re.IGNORECASE,
+         )
+-<<<<<<< HEAD
+         if counted_before and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
+             return [
+                 ParsedOperation(
+@@ -1031,13 +976,6 @@
+                     stitch_type=self._resolve_stitch(counted_in.group(1)),
+                     count=int(counted_in.group(2)),
+                     into_stitch=self._site_target(text),
+-=======
+-        if counted and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
+-            return [
+-                ParsedOperation(
+-                    stitch_type=self._resolve_stitch(counted.group(2)),
+-                    count=int(counted.group(1)),
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                 )
+             ]
+ 
+@@ -1054,7 +992,6 @@
+         if self._try_parse_star_repeat(text, star):
+             return list(star.operations)
+ 
+-<<<<<<< HEAD
+         temp = Instruction(source_text=text, normalized_text=text)
+         if self._try_parse_repeat_block(text, temp):
+             return list(temp.operations)
+@@ -1088,14 +1025,6 @@
+             return "held_edge"
+         return None
+ 
+-=======
+-        if REPEAT_BLOCK.search(text):
+-            temp = Instruction(source_text=text, normalized_text=text)
+-            if self._try_parse_repeat_block(text, temp):
+-                return list(temp.operations)
+-        return []
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     def _apply_foundation_count(self, instruction: Instruction, text: str) -> None:
+         """A starting chain is the stitch count only when nothing is worked into it.
+ 
+@@ -1109,7 +1038,6 @@
+         if not chains:
+             return
+         chain_n = chains[0].count
+-<<<<<<< HEAD
+         if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+             each_chain = next(
+                 (op for op in instruction.operations if op.into_stitch == "each_chain"),
+@@ -1131,23 +1059,6 @@
+                 stitch = self._resolve_stitch(found.group(1))
+             instruction.operations = [
+                 ParsedOperation(stitch_type=StitchType.CHAIN, count=chain_n, into_stitch="foundation_chain"),
+-=======
+-        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE) and re.search(
+-            r"each\s+ch", text, re.IGNORECASE
+-        ):
+-            stitch = StitchType.SINGLE_CROCHET
+-            found = re.search(
+-                r"(sc|hdc|dc|tr)\s+in\s+each\s+ch", text, re.IGNORECASE
+-            )
+-            if found:
+-                stitch = self._resolve_stitch(found.group(1))
+-            instruction.operations = [
+-                ParsedOperation(
+-                    stitch_type=StitchType.CHAIN,
+-                    count=chain_n,
+-                    into_stitch="foundation_chain",
+-                ),
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                 ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
+             ]
+             return
+@@ -1204,7 +1115,6 @@
+         return True
+ 
+     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
+-<<<<<<< HEAD
+         """Parse repeated units and the compact "stitch N times" form."""
+         single_times = re.fullmatch(
+             r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\s+times",
+@@ -1221,19 +1131,11 @@
+             instruction.confidence = 0.9
+             return True
+ 
+-=======
+-        """Try to parse '(stuff) x N' style instructions.
+-
+-        A nested repeat such as '[(sc, inc) x 2] x 3' must multiply the outer
+-        count too. The first bracket match is only the inner '(sc, inc) x 2'.
+-        """
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         wrapped = self._wrapping_repeat(text)
+         if wrapped:
+             repeat_text, repeat_count = wrapped
+             unit_ops = self._operations_for_repeat_unit(repeat_text)
+         else:
+-<<<<<<< HEAD
+             # Match the complete clause. A search could accept the repeated
+             # prefix of ``[2 sc, inc] x 4, 2 sc`` and silently discard the tail.
+             candidate = text.strip().rstrip(".").strip()
+@@ -1242,13 +1144,6 @@
+                 return False
+             repeat_text = match.group(1)
+             repeat_count = int(match.group(2) or match.group(3))
+-=======
+-            match = REPEAT_BLOCK.search(text)
+-            if not match:
+-                return False
+-            repeat_text = match.group(1)
+-            repeat_count = int(match.group(2))
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             unit_ops = self._parse_operation_sequence(repeat_text)
+         if not unit_ops:
+             return False
+@@ -1327,7 +1222,6 @@
+         if end is None:
+             return None
+         tail = stripped[end + 1 :].strip()
+-<<<<<<< HEAD
+         count_match = re.fullmatch(
+             r"(?:[x×]\s*(\d+)|(\d+)\s+times)",
+             tail,
+@@ -1336,12 +1230,6 @@
+         if not count_match:
+             return None
+         return stripped[1:end], int(count_match.group(1) or count_match.group(2))
+-=======
+-        count_match = re.fullmatch(r"[x×]\s*(\d+)", tail, flags=re.IGNORECASE)
+-        if not count_match:
+-            return None
+-        return stripped[1:end], int(count_match.group(1))
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+     def _operations_for_repeat_unit(self, text: str) -> list[ParsedOperation]:
+         """Parse a repeat unit, including a repeat nested inside it."""
+@@ -1351,7 +1239,6 @@
+                 return list(temp.operations)
+         return self._parse_operation_sequence(text)
+ 
+-<<<<<<< HEAD
+     def _try_parse_chain_from_hook_across(self, text: str, instruction: Instruction) -> bool:
+         """Parse first-chain-from-hook phrasing as a chain-context operation."""
+         match = re.search(
+@@ -1395,8 +1282,6 @@
+         instruction.confidence = 0.9
+         return True
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     def _try_parse_each_around(self, text: str, instruction: Instruction) -> bool:
+         """Try to parse 'sc in each st around' style instructions."""
+         normalized = re.sub(r"^(?:BLO|FLO)\s+", "", text.strip(), flags=re.IGNORECASE)
+@@ -1742,10 +1627,7 @@
+         return True
+     return False
+ 
+-<<<<<<< HEAD
+-=======
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++
+ def detect_pattern_pieces(text: str) -> list[dict]:
+     """
+     Detect piece boundaries in multi-piece patterns.
+@@ -1799,21 +1681,12 @@
+             make_match = re.search('\\(make\\s+(\\d+)\\)', raw_name, re.IGNORECASE)
+             name = re.split('\\s*\\(', raw_name, maxsplit=1)[0].strip(" :")
+             make_count = int(make_match.group(1)) if make_match else 1
+-<<<<<<< HEAD
+-        elif caps or made:
+-            match = caps or made
+-            name = match.group(1).strip()
+-            make_count = int(match.group(2)) if match.group(2) else 1
+-        else:
+-            continue
+-=======
+         else:
+             match = caps if caps is not None else made
+             if match is None:
+                 continue
+             name = match.group(1).strip()
+             make_count = int(match.group(2)) if match.group(2) else 1
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+         if (
+             name.upper() in non_piece_words
+diff --git a/src/crochet_checker/validation/__init__.py b/src/crochet_checker/validation/__init__.py
+--- a/src/crochet_checker/validation/__init__.py
++++ b/src/crochet_checker/validation/__init__.py
+@@ -15,8 +15,6 @@
+ from .commercial_linters import AssemblyInterfaceValidator, FabricDensityCalculator
+ from .corners import CornerMismatchError, CornerSequenceValidator
+ from .exhaustion import ExhaustionReport, OrphanedStitchAnalyzer, OrphanedStitchError
+-from .reporter import PatternReporter
+-<<<<<<< HEAD
+ from .four_layer import FourLayerValidationPipeline, validate_four_layers
+ from .pipeline_models import (
+     FindingSeverity,
+@@ -27,70 +25,19 @@
+     verify_report_digest,
+ )
+ from .publication_quality import audit_publication_quality, compare_pdf_anchors
++from .reporter import PatternReporter
+ from .validator import (
++    FindingRecord,
+     PatternValidator,
++    RULESET_ID,
+     Severity as CompilerSeverity,
+     ValidationError,
+-=======
+-from .audit_rules import (
+-    GhostMaterialLinter,
+-    GlossaryLinter,
+-    ModuloDriftChecker,
+-    PostStitchFoundationValidator,
+-    ShortRowPerimeterChecker,
+-    SpatialFitChecker,
+-)
+-from .commercial_linters import (
+-    AssemblyInterfaceValidator,
+-    FabricDensityCalculator,
+-)
+-from .validator import PatternValidator, ValidationError, ValidationResult
+-
+-__all__ = [
+-    # Core pipeline
+-    "PatternValidator",
+-    "ValidationResult",
+-    "ValidationError",
+-    "PatternReporter",
+-    # Exhaustion
+-    "OrphanedStitchAnalyzer",
+-    "ExhaustionReport",
+-    "OrphanedStitchError",
+-    # Corners
+-    "CornerSequenceValidator",
+-    "CornerMismatchError",
+-    # Chains
+-    "TurningChainRulesEngine",
+-    "ChainAllocation",
+-    # Assembly
+-    "AssemblyGraphValidator",
+-    "AssemblyError",
+-    "AssemblyInterfaceValidator",
+-    "FabricDensityCalculator",
+-    "GhostMaterialLinter",
+-    "PostStitchFoundationValidator",
+-]
+-
+-
+-# Legacy compatibility exports used by the original test suite.
+-from enum import Enum as _Enum
+-
+-from .validator import (
+-    Severity as CompilerSeverity,
+-)
+-
+-# cli.py imports Severity; the compiler enum is the same object.
+-Severity = CompilerSeverity
+-from .validator import (
+-    FindingRecord,
+-    RULESET_ID,
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     ValidationReport,
+     ValidationResult,
+     validate_pattern,
+ )
+ 
+-# cli.py imports Severity; the compiler enum remains the compatibility object.
++# Preserve the enum identity used by legacy CLI consumers.
+ Severity = CompilerSeverity
+ 
+ try:
+@@ -102,11 +49,11 @@
+     )
+     from .text_counts import validate_stitch_counts_text
+ except ImportError:
+-    validate_stitch_counts = None
+-    validate_stitch_counts_text = None
+     StitchCountReport = None
+     StitchCountValidator = None
+     ValidationFinding = None
++    validate_stitch_counts = None
++    validate_stitch_counts_text = None
+ 
+ 
+ class OverallStatus(str, _Enum):
+@@ -120,7 +67,6 @@
+     NEEDS_REVIEW = "NEEDS_REVIEW"
+ 
+ 
+-<<<<<<< HEAD
+ __all__ = [
+     "AssemblyError",
+     "AssemblyGraphValidator",
+@@ -131,6 +77,7 @@
+     "CornerSequenceValidator",
+     "ExhaustionReport",
+     "FabricDensityCalculator",
++    "FindingRecord",
+     "FindingSeverity",
+     "FourLayerReport",
+     "FourLayerValidationPipeline",
+@@ -146,6 +93,7 @@
+     "PatternValidator",
+     "PipelineFinding",
+     "PostStitchFoundationValidator",
++    "RULESET_ID",
+     "Severity",
+     "ShortRowPerimeterChecker",
+     "SpatialFitChecker",
+@@ -164,23 +112,3 @@
+     "validate_stitch_counts_text",
+     "verify_report_digest",
+ ]
+-=======
+-__all__.extend(
+-    [
+-        "CompilerSeverity",
+-        "OverallStatus",
+-        "StitchCountReport",
+-        "FindingRecord",
+-        "RULESET_ID",
+-        "ValidationReport",
+-        "validate_pattern",
+-        "validate_stitch_counts",
+-    ]
+-)
+-
+-from .stitch_counts import ValidationFinding
+-
+-__all__.append("ValidationFinding")
+-
+-__all__.append("Severity")
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+diff --git a/src/crochet_checker/validation/audit_rules.py b/src/crochet_checker/validation/audit_rules.py
+--- a/src/crochet_checker/validation/audit_rules.py
++++ b/src/crochet_checker/validation/audit_rules.py
+@@ -21,14 +21,11 @@
+     "make", "row", "round", "rnd", "rows", "rounds", "turn", "then",
+     "remaining", "rem", "stitch", "stitches", "space", "skip", "same", "or",
+     "all", "end", "ends", "fasten", "off", "stuff", "sew", "attach",
+-<<<<<<< HEAD
+     "chain", "chains", "foundation", "only", "along", "working", "worked",
+     "work", "into", "on", "one", "two", "three", "evenly", "spaced",
+     "until", "base", "edge", "edges", "heel", "instep", "toe", "leg",
+     "round", "row", "make", "made", "using", "change", "changing",
+     "do", "not", "times", "turning", "height", "towards",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ }
+ _PLACEMENT = (
+     "safety eye", "safety eyes", "eye", "eyes", "button", "buttons",
+@@ -207,11 +204,7 @@
+         else:
+             pairs = [
+                 (name, width, socket)
+-<<<<<<< HEAD
+-                for (name, width), socket in zip(tabs, sockets)
+-=======
+                 for (name, width), socket in zip(tabs, sockets, strict=False)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             ]
+         for name, width, socket in pairs:
+             if width > socket:
+@@ -323,11 +316,7 @@
+ 
+ 
+ class NeckJumpChecker:
+-<<<<<<< HEAD
+-    """Warn on one large shaping step without prescribing a target shape."""
+-=======
+     """Warn on one known large shaping step without prescribing a shape."""
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+     def check(self, text: str) -> list[str]:
+         warnings = []
+@@ -375,11 +364,7 @@
+             break
+     if start is None:
+         return "", text
+-<<<<<<< HEAD
+-    collected = []
+-=======
+     collected: list[str] = []
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     end = start + 1
+     for line in lines[start + 1:]:
+         if _HEADER.match(line.strip()) or re.match(r"^#{1,6}\s+\S", line.strip()):
+@@ -426,11 +411,7 @@
+             break
+     if start is None:
+         return []
+-<<<<<<< HEAD
+-    terms = []
+-=======
+     terms: list[str] = []
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     for line in lines[start + 1:]:
+         stripped = line.strip()
+         if not stripped:
+@@ -469,16 +450,10 @@
+     tokens = []
+     for line in text.splitlines():
+         stripped = line.strip()
+-<<<<<<< HEAD
+-        if not stripped or not _HEADER.match(stripped):
+-            continue
+-        body = _HEADER.match(stripped).group(3)
+-=======
+         header = _HEADER.match(stripped)
+         if not stripped or header is None:
+             continue
+         body = header.group(3)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         for match in re.finditer(r"\d+-[A-Za-z0-9-]+", body):
+             tokens.append(match.group(0))
+         for match in re.finditer(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", body):
+diff --git a/src/crochet_checker/validation/joins.py b/src/crochet_checker/validation/joins.py
+--- a/src/crochet_checker/validation/joins.py
++++ b/src/crochet_checker/validation/joins.py
+@@ -49,16 +49,12 @@
+         parent = names[0] if names else "parent"
+         child = names[1] if len(names) > 1 else "child"
+         found.append(
+-<<<<<<< HEAD
+-            JoinInterface(parent, child, int(skipped.group(1)), int(other.group(1)))
+-=======
+             JoinInterface(
+                 parent,
+                 child,
+                 int(skipped.group(1)),
+                 int(other.group(1)),
+             )
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         )
+     return found
+ 
+diff --git a/src/crochet_checker/validation/validator.py b/src/crochet_checker/validation/validator.py
+--- a/src/crochet_checker/validation/validator.py
++++ b/src/crochet_checker/validation/validator.py
+@@ -6,11 +6,7 @@
+ import re
+ from dataclasses import dataclass, field
+ from enum import Enum as _Enum
+-<<<<<<< HEAD
+-import re
+-=======
+ from typing import Any
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+ from ..ast.nodes import InstructionNode, PatternNode
+ from ..ast.unroller import ASTUnroller
+@@ -193,13 +189,9 @@
+                     line_number = round_nodes[round_idx - 1].line_number
+                     number = round_nodes[round_idx - 1].number
+                 # A repeated "Round 1" is a new piece when headings were not split.
+-<<<<<<< HEAD
+-                if number is not None and last_number is not None and number <= last_number:
+-=======
+                 if number is not None and last_number is not None and (
+                     number <= last_number or number > last_number + 1
+                 ):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+                     previous_loops = None
+                     foundation_chain = None
+                 if number is not None:
+@@ -353,7 +345,6 @@
+         values = {getattr(op.stitch_type, "value", "") for op in ops}
+         produced = self._loops_after_round(raw_text, previous)
+         consumed = self._context_consumed(instructions, previous)
+-<<<<<<< HEAD
+         if consumed > previous:
+             excess = consumed - previous
+             noun = "stitch" if excess == 1 else "stitches"
+@@ -361,12 +352,6 @@
+                 f"Line {line_number}: this round consumes {consumed} stitches, "
+                 f"but only {previous} are available from the previous round; "
+                 f"{excess} extra {noun} are requested."
+-=======
+-        if consumed > previous and "increase" not in values:
+-            return (
+-                f"Line {line_number}: Attempted to work stitch beyond available loops. "
+-                f"Position: {previous}, Available: {previous}"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             )
+         if produced < previous and "decrease" not in values:
+             if foundation_chain and produced == foundation_chain - 1:
+@@ -490,7 +475,6 @@
+ 
+ 
+ @dataclass
+-@dataclass
+ class _CompatFinding:
+     """Legacy finding object used by AI and suggestion consumers."""
+ 
+@@ -504,11 +488,7 @@
+ 
+ @dataclass(frozen=True)
+ class FindingRecord:
+-<<<<<<< HEAD
+-    """Stable, additive machine-readable representation of a finding."""
+-=======
+     """Stable additive machine-readable representation of a finding."""
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+     rule_id: str
+     severity: str
+@@ -551,13 +531,9 @@
+     consistency: bool = True
+     not_checked: list[str] = field(default_factory=list)
+     findings: list[FindingRecord] = field(default_factory=list)
+-<<<<<<< HEAD
++    count_assessments: list[dict] = field(default_factory=list)
+     ruleset_id: str = RULESET_ID
+     stitch_count_report: dict | None = None
+-=======
+-    count_assessments: list[dict] = field(default_factory=list)
+-    ruleset_id: str = RULESET_ID
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+     @property
+     def has_errors(self) -> bool:
+@@ -568,10 +544,7 @@
+         return self.valid
+ 
+     def to_dict(self) -> dict:
+-<<<<<<< HEAD
+-=======
+         """Return a JSON-safe report without dropping per-piece counts."""
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         stitch_counts: dict[str, dict[str, int] | int] = {}
+         for key, count in self.stitch_counts.items():
+             if isinstance(key, tuple) and len(key) == 2:
+@@ -581,10 +554,7 @@
+                     piece_counts[str(ordinal)] = count
+             else:
+                 stitch_counts[str(key)] = count
+-<<<<<<< HEAD
+-=======
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++
+         return {
+             "valid": self.valid,
+             "errors": [getattr(item, "message", str(item)) for item in self.errors],
+@@ -597,82 +567,13 @@
+             "consistency": self.consistency,
+             "not_checked": list(self.not_checked),
+             "findings": [finding.to_dict() for finding in self.findings],
+-<<<<<<< HEAD
++            "count_assessments": list(self.count_assessments),
+             "stitch_count_report": self.stitch_count_report,
+-=======
+-            "count_assessments": list(self.count_assessments),
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             "ruleset_id": self.ruleset_id,
+         }
+ 
+ 
+ def _finding_source(message: str, source_text: str) -> tuple[str | None, str | None]:
+-<<<<<<< HEAD
+-    line_match = re.match(r"^Line (\d+):", message)
+-    if line_match:
+-        number = int(line_match.group(1))
+-        lines = source_text.splitlines()
+-        return f"Line {number}", lines[number - 1].strip() if number <= len(lines) else None
+-
+-    label_match = re.search(r"\b(Round/row|Round|Row|Rnd)\s+(\d+)\b", message, re.IGNORECASE)
+-    if not label_match:
+-        return None, None
+-    label = "Row" if label_match.group(1).lower() == "row" else "Round"
+-    number = int(label_match.group(2))
+-    for raw in source_text.splitlines():
+-        candidate = raw.strip()
+-        candidate = re.sub(r"^(?:[-*+]\s+|#{1,6}\s+)", "", candidate)
+-        header = re.match(r"^(Row|Rnd|Round|R)\.?\s*(\d+)\b", candidate, re.IGNORECASE)
+-        if not header or int(header.group(2)) != number:
+-            continue
+-        is_row = header.group(1).lower() == "row"
+-        if (label == "Row") == is_row:
+-            return f"{label} {number}", raw.strip()
+-    return f"{label} {number}", None
+-
+-
+-def _finding_record(message: str, severity: str, source_text: str) -> FindingRecord:
+-    rule_id = "CPC.LEGACY.UNCLASSIFIED"
+-    expected = actual = None
+-
+-    if code := re.match(r"^\[(CPC\.[A-Z0-9_.-]+)\]", message):
+-        rule_id = code.group(1)
+-    elif consume := re.search(r"this round consumes (\d+) stitches, but only (\d+) are available", message, re.IGNORECASE):
+-        rule_id = "CPC.STITCH.REPEAT_OVERCONSUMPTION"
+-        actual, expected = int(consume.group(1)), int(consume.group(2))
+-    elif increase := re.search(r"Round (\d+) jumps from (\d+) to (\d+)\. More than doubling is a large increase", message, re.IGNORECASE):
+-        rule_id = "CPC.STITCH.LARGE_INCREASE_REVIEW"
+-        expected, actual = int(increase.group(2)), int(increase.group(3))
+-        severity = "warning"
+-    elif stated := re.search(r"(?:Round|Row) (\d+) states (\d+) stitches, but operations produce (\d+)", message, re.IGNORECASE):
+-        rule_id = "CPC.STITCH.STATED_COUNT_MISMATCH"
+-        expected, actual = int(stated.group(2)), int(stated.group(3))
+-    elif jump := re.search(r"(?:Round|Row) (\d+): 12 to 24 stitches doubles the count", message, re.IGNORECASE):
+-        rule_id = "CPC.SHAPE.LARGE_STEP_REVIEW"
+-        expected, actual = 12, 24
+-        severity = "warning"
+-    elif "text after the repeat may be unparsed" in message:
+-        rule_id, severity = "CPC.PARSER.REPEAT_SUFFIX_UNPARSED", "review"
+-    elif "parser could not fully interpret" in message:
+-        rule_id, severity = "CPC.PARSER.ROW_UNPARSED", "review"
+-    elif "row/round header has no instruction body" in message:
+-        rule_id, severity = "CPC.PARSER.EMPTY_ROW_BODY", "review"
+-    elif "parser coverage could not complete" in message:
+-        rule_id, severity = "CPC.PARSER.COVERAGE_AUDIT_FAILED", "review"
+-
+-    location, source_line = _finding_source(message, source_text)
+-    return FindingRecord(rule_id, severity, message, location, expected, actual, source_line)
+-
+-
+-def _build_finding_records(errors, warnings, not_checked, source_text):
+-    records = [_finding_record(str(item), "error", source_text) for item in errors]
+-    records.extend(_finding_record(str(item), "warning", source_text) for item in warnings)
+-    records.extend(_finding_record(str(item), "review", source_text) for item in not_checked)
+-    return records
+-
+-
+-_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "each_chain", "remaining")
+-=======
+     """Resolve source location and source line when a finding exposes one."""
+     lines = source_text.splitlines()
+     line_match = re.match(r"^Line (\d+):", message)
+@@ -681,7 +582,7 @@
+         source_line = lines[number - 1].strip() if number <= len(lines) else None
+         return f"Line {number}", source_line
+ 
+-    label_match = re.match(r"^(Round/row|Round|Row) (\d+)\b", message, re.IGNORECASE)
++    label_match = re.match(r"^(Round/row|Round|Row|Rnd) (\d+)\b", message, re.IGNORECASE)
+     if not label_match:
+         return None, None
+ 
+@@ -744,7 +645,23 @@
+         re.IGNORECASE,
+     )
+ 
+-    if repeat:
++    coded = re.match(r"^\[(CPC\.[A-Z0-9_.-]+)\]", message)
++    consumes = re.search(
++        r"this round consumes (\d+) stitches, but only (\d+) are available",
++        message,
++        re.IGNORECASE,
++    )
++    states = re.search(
++        r"(?:Round|Row) (\d+) states (\d+) stitches, but operations produce (\d+)",
++        message,
++        re.IGNORECASE,
++    )
++    if coded:
++        rule_id = coded.group(1)
++    elif consumes:
++        rule_id = "CPC.STITCH.REPEAT_OVERCONSUMPTION"
++        actual, expected = int(consumes.group(1)), int(consumes.group(2))
++    elif repeat:
+         rule_id = "CPC.STITCH.REPEAT_OVERCONSUMPTION"
+         expected = int(repeat.group(4))
+         actual = int(repeat.group(2))
+@@ -756,6 +673,10 @@
+         rule_id = "CPC.STITCH.STATED_COUNT_MISMATCH"
+         expected = int(stated.group(2))
+         actual = int(stated.group(3))
++    elif states:
++        rule_id = "CPC.STITCH.STATED_COUNT_MISMATCH"
++        expected = int(states.group(2))
++        actual = int(states.group(3))
+     elif shape_step:
+         rule_id = "CPC.SHAPE.LARGE_STEP_REVIEW"
+         severity = "warning"
+@@ -807,19 +728,43 @@
+     records.extend(
+         _finding_record(str(message), "review", source_text) for message in not_checked
+     )
+-    return records
+-
+-
+-_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++    unique: list[FindingRecord] = []
++    seen: set[tuple] = set()
++    for record in records:
++        key = (
++            record.rule_id,
++            record.severity,
++            record.location,
++            record.expected,
++            record.actual,
++            record.source_line,
++        )
++        if key not in seen:
++            seen.add(key)
++            unique.append(record)
++    return unique
++
++
++_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "each_chain", "remaining")
+ 
+ 
+ def _needs_previous_round(instruction) -> bool:
+-    """True when the instruction count depends on the previous round."""
+-    return any(
+-        getattr(op, "into_stitch", None) in _CONTEXT_TARGETS
+-        for op in getattr(instruction, "operations", []) or []
+-    )
++    """True when a context target is not satisfied by a local foundation.
++
++    A foundation chain in the same instruction supplies the ``each_chain``
++    context, and a foundation row supplies its own across/around sites. These
++    are local counts, not assumptions about a previous row or round.
++    """
++    targets = {
++        getattr(operation, "into_stitch", None)
++        for operation in getattr(instruction, "operations", []) or []
++    }
++    local_targets = set()
++    if "foundation_chain" in targets:
++        local_targets.add("each_chain")
++    if "foundation" in targets:
++        local_targets.update({"each_stitch_around", "each_stitch_across"})
++    return bool((targets & set(_CONTEXT_TARGETS)) - local_targets)
+ 
+ 
+ def _produced_with_context(instruction, previous: int | None) -> int:
+@@ -832,35 +777,24 @@
+     ops = getattr(instruction, "operations", []) or []
+     targets = {getattr(op, "into_stitch", None) for op in ops}
+     has_foundation = "foundation" in targets
+-<<<<<<< HEAD
+     has_foundation_chain = "foundation_chain" in targets
+     needs_context = bool(targets & set(_CONTEXT_TARGETS))
+     if not has_foundation and not has_foundation_chain and not needs_context and not targets & {"join"}:
+         return instruction.total_stitches_produced
+     if needs_context and previous is None and not has_foundation and not has_foundation_chain:
+-=======
+-    needs_context = bool(targets & set(_CONTEXT_TARGETS))
+-    if not has_foundation and not needs_context and not targets & {"join", "foundation_chain"}:
+-        return instruction.total_stitches_produced
+-    if needs_context and previous is None and not has_foundation:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         return instruction.total_stitches_produced
+ 
+     from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
+ 
+     remaining = 0 if previous is None else previous
+     total = 0
+-<<<<<<< HEAD
+     skips_first_chain = bool(re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", instruction.source_text or "", re.IGNORECASE))
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     for op in ops:
+         target = getattr(op, "into_stitch", None)
+         if target == "foundation":
+             total += op.count
+             remaining = op.count
+             continue
+-<<<<<<< HEAD
+         if target == "foundation_chain":
+             remaining = max(int(op.count) - (1 if skips_first_chain else 0), 0)
+             continue
+@@ -872,13 +806,6 @@
+             if target == "each_chain" and not has_foundation_chain and skips_first_chain:
+                 sites = max(sites - 1, 0)
+             total += sites * per
+-=======
+-        if target in ("join", "foundation_chain"):
+-            continue
+-        if target in _CONTEXT_TARGETS:
+-            per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+-            total += remaining * per
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             remaining = 0
+             continue
+         per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+@@ -888,11 +815,7 @@
+     return total
+ 
+ 
+-<<<<<<< HEAD
+-def validate_pattern(pattern_input, strict=False):
+-=======
+ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationReport:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     """
+     Validate raw pattern text or a parsed Pattern object and return the
+     compatibility ValidationReport expected by legacy callers.
+@@ -925,13 +848,10 @@
+     try:
+         from ..parser.parser import parse_pattern
+         from ..verification.limits import has_unparsed_repeat_suffix
+-<<<<<<< HEAD
+-=======
+         from .count_assessment import (
+             _is_explicit_range_start,
+             _is_non_count_instruction,
+         )
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+         parsed = (
+             pattern_input
+@@ -949,85 +869,16 @@
+ 
+         for rows_or_rounds in groups:
+             previous = None
+-<<<<<<< HEAD
+-
+-            for item in rows_or_rounds:
+-                produced_this_round = 0
+-                available = previous
+-                available_at_start = previous
+-                round_unverified = False
+-                is_row = hasattr(item, "row_number")
+-                label = "Row" if is_row else "Round"
+-                number = getattr(item, "row_number", getattr(item, "round_number", "?"))
+-                for instruction in item.instructions:
+-                    if (
+-                        has_unparsed_repeat_suffix(instruction.source_text or "")
+-                        and (
+-                            instruction.is_ambiguous
+-                            or bool(instruction.parse_warnings)
+-                        )
+-                    ):
+-                        round_unverified = True
+-                        continue
+-                    computed = _produced_with_context(instruction, available)
+-                    produced_this_round += computed
+-                    if _needs_previous_round(instruction):
+-                        available = 0
+-                    elif available is not None:
+-                        available -= instruction.total_stitches_consumed
+-
+-                    stated = getattr(instruction, "stated_stitch_count", None)
+-                    if stated is None or computed == stated:
+-                        continue
+-                    plain = (
+-                        _needs_previous_round(instruction)
+-                        and previous is not None
+-                        and not any(
+-                            getattr(getattr(op, "stitch_type", None), "value", "")
+-                            in ("increase", "decrease")
+-                            for op in instruction.operations
+-                        )
+-                    )
+-                    if plain:
+-                        message = (
+-                            f"{label} {number}: plain {label.lower()} received {previous} "
+-                            f"stitches without an increase or decrease; the row states {stated}."
+-                        )
+-                    else:
+-                        message = (
+-                            f"{label} {number} states {stated} stitches, but operations "
+-                            f"produce {computed}."
+-                        )
+-                    if message not in errors:
+-                        errors.append(message)
+-                        error_locations[message] = f"{label} {number}"
+-
+-                # A deliberate turn can leave unused base stitches in a short
+-                # row. Report that as a warning, not as a stitch-count error.
+-                if (
+-                    is_row
+-                    and available_at_start is not None
+-                    and available is not None
+-                    and available > 0
+-                    and re.search(r"\bturn\b", getattr(item, "source_text", ""), re.IGNORECASE)
+-                ):
+-                    message = (
+-                        f"Row {number} turns with {available} stitches unworked; "
+-                        "check the short-row shaping."
+-                    )
+-                    if message not in warnings:
+-                        warnings.append(message)
+-                        warning_locations[message] = f"Row {number}"
+-                previous = None if round_unverified else produced_this_round
+-=======
+             previous_number = None
+             previous_kind = None
+ 
+             for item in rows_or_rounds:
+                 item_kind = "Round" if hasattr(item, "round_number") else "Row"
++                is_row = item_kind == "Row"
+                 number = int(
+                     getattr(item, "round_number", getattr(item, "row_number", 0))
+                 )
++                available_at_start = previous
+                 if previous_number is not None and (
+                     item_kind != previous_kind
+                     or number <= previous_number
+@@ -1086,6 +937,14 @@
+                                 f"Round/row {round_label}: plain round received {previous} stitches "
+                                 f"and has no increase or decrease, but states {stated}."
+                             )
++                        elif is_row:
++                            # Keep the legacy Row wording as well as the newer
++                            # Round/row diagnostic below; downstream clients use
++                            # the former wording to recognize row count conflicts.
++                            message = (
++                                f"Row {round_label} states {stated} stitches, but operations "
++                                f"produce {computed}."
++                            )
+                         else:
+                             message = (
+                                 f"Round/row {round_label}: "
+@@ -1093,10 +952,25 @@
+                             )
+                         if message not in errors:
+                             errors.append(message)
++                            error_locations[message] = f"{item_kind} {number}"
++
++                if (
++                    is_row
++                    and available_at_start is not None
++                    and available is not None
++                    and available > 0
++                    and re.search(r"\bturn\b", str(getattr(item, "source_text", "")), re.IGNORECASE)
++                ):
++                    message = (
++                        f"Row {number} turns with {available} stitches unworked; "
++                        "check the short-row shaping."
++                    )
++                    if message not in warnings:
++                        warnings.append(message)
++                        warning_locations[message] = f"Row {number}"
+                 previous = None if round_unverified else produced_this_round
+                 previous_number = number
+                 previous_kind = item_kind
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     except Exception:
+         # The compiler result remains authoritative if legacy parsing is
+         # unavailable for an unusual input.
+@@ -1124,7 +998,6 @@
+     except Exception:
+         pass
+ 
+-<<<<<<< HEAD
+     # Keep the score useful for legacy callers. An empty parse is not a pass;
+     # there is no stitch data on which to base a validation result.
+     explicitly_empty = not pattern_text.strip() or bool(
+@@ -1135,9 +1008,6 @@
+         and result.total_stitches == 0
+         and explicitly_empty
+     )
+-=======
+-    # Keep the score useful for legacy callers.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     if errors:
+         score = max(0, 100 - min(100, len(errors) * 25))
+         status = "ERROR"
+@@ -1151,7 +1021,6 @@
+         score = 100
+         status = "PASS"
+ 
+-<<<<<<< HEAD
+     # AI and suggestion consumers expect finding objects with useful locations.
+     error_objects = [
+         item
+@@ -1172,18 +1041,6 @@
+ 
+     report = ValidationReport(
+         valid=bool(result.is_valid) and not errors and not needs_review,
+-=======
+-    # AI and suggestion consumers expect error.message, not plain strings.
+-    error_objects: list[str | _CompatFinding] = [
+-        _CompatFinding(str(item)) for item in errors
+-    ]
+-    warning_objects: list[str | _CompatFinding] = [
+-        _CompatFinding(str(item), "warning") for item in warnings
+-    ]
+-
+-    report = ValidationReport(
+-        valid=bool(result.is_valid) and not errors,
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         errors=error_objects,
+         warnings=warning_objects,
+         stitch_count=result.total_stitches,
+@@ -1194,35 +1051,20 @@
+         stitch_count_report=result.stitch_count_report,
+     )
+ 
++    review_required = needs_review
+     try:
+-<<<<<<< HEAD
+         from ..verification.limits import parser_coverage_notes, unread_notes
+ 
+         coverage_notes = parser_coverage_notes(pattern_text)
+         report.not_checked = unread_notes(pattern_text)
++        review_required = review_required or bool(coverage_notes)
+     except Exception:
++        # A coverage-audit failure must not be converted into a clean pass.
+         coverage_notes = [
+             "Row/round parser coverage could not complete; manual review is required."
+         ]
+         report.not_checked = list(coverage_notes)
+-
+-    # Only explicit row/round parser gaps downgrade a result. Existing prose and
+-    # assembly notes remain visible without being mistaken for parsed instructions.
+-    if coverage_notes:
+-        report.valid = False
+-        if not report.errors:
+-            report.overall_status = "NEEDS_REVIEW"
+-    report.findings = _build_finding_records(
+-        errors, warnings, report.not_checked, pattern_text
+-=======
+-        from ..verification.limits import unread_notes
+-
+-        report.not_checked = unread_notes(pattern_text)
+-    except Exception:
+-        # A coverage-audit failure must not be converted into a clean pass.
+-        report.not_checked = [
+-            "Row/round parser coverage could not complete; manual review is required."
+-        ]
++        review_required = True
+ 
+     try:
+         from .count_assessment import assess_pattern_counts
+@@ -1233,6 +1075,7 @@
+         report.not_checked.append(
+             "Per-row/round count assessment could not complete; manual review is required."
+         )
++        review_required = True
+ 
+     for assessment in report.count_assessments:
+         line_number = assessment.get("source_line_number")
+@@ -1248,6 +1091,7 @@
+             )
+             if gap_note not in report.not_checked:
+                 report.not_checked.append(gap_note)
++            review_required = True
+ 
+         state = assessment["calculation_state"]
+         if state not in {"assumed_from_declaration", "context_unavailable", "unparsed"}:
+@@ -1270,9 +1114,11 @@
+             f"{location}: count calculation is not fully verified "
+             f"(state: {state}); review the count trace."
+         )
++        review_required = True
+ 
+     if report.not_checked:
+         report.not_checked = list(dict.fromkeys(report.not_checked))
++    if review_required:
+         report.valid = False
+         if not report.errors:
+             report.overall_status = "NEEDS_REVIEW"
+@@ -1282,6 +1128,5 @@
+         warnings,
+         report.not_checked,
+         pattern_text,
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     )
+     return report
+diff --git a/src/crochet_checker/verification/batch.py b/src/crochet_checker/verification/batch.py
+--- a/src/crochet_checker/verification/batch.py
++++ b/src/crochet_checker/verification/batch.py
+@@ -256,11 +256,7 @@
+         "the same line says to join and not to join.",
+         "the corrected file joins with a slip stitch.",
+         "Join with a sl st and do not join.\n", "Join with a sl st.\n",
+-<<<<<<< HEAD
+         r"\bjoin\b.*\b(?:do not|don\'t) join\b",
+-=======
+-        r"\bjoin\b.*\bdo not join\b",
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         "The line says to join and not to join.",
+         "join and not to join",
+         True,
+diff --git a/src/crochet_checker/verification/limits.py b/src/crochet_checker/verification/limits.py
+--- a/src/crochet_checker/verification/limits.py
++++ b/src/crochet_checker/verification/limits.py
+@@ -1,26 +1,18 @@
+-<<<<<<< HEAD
+-"""What a passing result does not mean.
+-
+-These notes are not errors. A photo and a chart image are not opened.
+-A cinch with no number, and a lowercase sew line, are read by the written
+-checks. They are not listed here.
+-=======
+-"""Conservative coverage notes for explicit row and round instructions.
+-
+-This audit identifies numbered row/round bodies the stitch parser marks
+-ambiguous or may only have parsed partially. It does not claim that prose,
+-charts, or photos have been fully analyzed.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++"""Coverage notes and explicit limits for the written-text checker.
++
++Numbered row/round bodies that the parser cannot fully analyze are review
++items. Prose-only assembly or unread-instruction notes remain informational;
++they are not errors and do not, by themselves, change a verdict.
++
++A photo and a chart image are not opened. A cinch with no number and a
++lowercase sew line are read by the written checks. They are not listed as
++unread instructions.
+ """
+ 
+ from __future__ import annotations
+ 
+ import re
+ 
+-<<<<<<< HEAD
+-def has_unparsed_repeat_suffix(body: str) -> bool:
+-    """Detect a parsed-looking flat repeat followed by ignored alternative text."""
+-=======
+ from ..parser.grammar import is_row_header
+ from ..parser.normalizer import sanitize_pattern_text
+ from ..parser.parser import CrochetParser
+@@ -43,12 +35,11 @@
+ 
+ 
+ def has_unparsed_repeat_suffix(body: str) -> bool:
+-    """Detect a parsed-looking flat repeat followed by unparsed text.
+-
+-    Only a syntactically complete repeat prefix is considered here. The caller
+-    uses this as a coverage warning, never as proof of a stitch-count error.
++    """Detect a parsed-looking repeat prefix followed by unparsed text.
++
++    This is a coverage signal, never proof of a stitch-count error. The caller
++    requires the parser to indicate incomplete coverage before reporting it.
+     """
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     candidate = body.strip().rstrip(".").strip()
+     stated = re.search(r"\s*\(\d+\)\s*$", candidate)
+     if stated:
+@@ -71,41 +62,20 @@
+     return bool(star and candidate[star.end() :].strip())
+ 
+ 
+-<<<<<<< HEAD
+ def parser_coverage_notes(text: str) -> list[str]:
+-    """Audit only recognized Row/Round headers for empty or partly parsed bodies."""
+-    from ..parser.grammar import is_row_header
+-    from ..parser.normalizer import sanitize_pattern_text
+-    from ..parser.parser import CrochetParser
+-
++    """Audit recognized row/round headers for empty or partly parsed bodies."""
+     parser = CrochetParser()
+     notes: list[str] = []
+     for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
+         line = raw.strip()
+-        if not line or line.startswith(">") or line.startswith("```"):
+-            continue
+-=======
+-def unread_notes(text: str) -> list[str]:
+-    """List explicit numbered instructions the parser did not fully analyze."""
+-    parser = CrochetParser()
+-    notes: list[str] = []
+-
+-    for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
+-        line = raw.strip()
+-        if not line or line.startswith((">", "```")):
+-            continue
+-
+-        # Numbered instructions are sometimes formatted as Markdown bullets.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++        if not line or line.startswith((">", "|", "```")):
++            continue
+         candidate = line
+         for marker in ("- ", "* ", "+ "):
+             if candidate.startswith(marker):
+                 candidate = candidate[len(marker) :].strip()
+                 break
+-<<<<<<< HEAD
+-=======
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++
+         is_header, _, _, body, _ = is_row_header(candidate)
+         if not is_header:
+             continue
+@@ -114,60 +84,30 @@
+                 f"Line {line_number}: row/round header has no instruction body to verify."
+             )
+             continue
+-<<<<<<< HEAD
+-=======
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++
+         try:
+             instructions = parser._parse_instruction_text(body.strip(), line)
+         except Exception:
+             instructions = []
+-<<<<<<< HEAD
+-=======
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         not_fully_parsed = not instructions or any(
+             instruction.is_ambiguous or bool(instruction.parse_warnings)
+             for instruction in instructions
+         )
+-<<<<<<< HEAD
+-        # A tail after a repeat is review-worthy only when the parser also
+-        # signals incomplete coverage; valid repeat-plus-clause lines are read.
+         if has_unparsed_repeat_suffix(body) and not_fully_parsed:
+             notes.append(
+                 f"Line {line_number}: text after the repeat may be unparsed; "
+                 f"review manually: {line}"
+             )
+         elif not_fully_parsed:
+-=======
+-        if not_fully_parsed:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             notes.append(
+                 f"Line {line_number}: parser could not fully interpret this "
+                 f"instruction; review manually: {line}"
+             )
+-<<<<<<< HEAD
+     return notes
+ 
+ 
+-SKIPPED = (
+-    "chart image detector",
+-    "photo stitch classifier",
+-    "hosted language model",
+-    "vision training set",
+-    "process cluster",
+-)
+-
+-
+-def skipped_line() -> str:
+-    return (
+-        "Not run: a chart image, a photo stitch count, a hosted model, "
+-        "a vision training set, and a process cluster."
+-    )
+-
+-
+ def unread_notes(text: str) -> list[str]:
+-    """Return parser-coverage and existing prose/assembly notes without duplication."""
++    """Return parser coverage and prose/assembly notes without duplication."""
+     items = parser_coverage_notes(text) + unread_instruction_lines(text) + assembly_gaps(text)
+     return list(dict.fromkeys(items))
+ 
+@@ -183,14 +123,11 @@
+ 
+ 
+ def assembly_gaps(text: str) -> list[str]:
+-    """Read sew and flatten lines that do not give a comparable count.
+-
+-    The count is not guessed. A missing number is named, not passed.
+-    """
+-    notes = []
+-    made = {}
++    """Name sew/flatten lines whose written counts cannot be compared."""
++    notes: list[str] = []
++    made: dict[str, int] = {}
+     for line in text.splitlines():
+-        if line.lstrip().startswith(">") or _PROHIBITION.search(line):
++        if line.lstrip().startswith((">", "|")) or _PROHIBITION.search(line):
+             continue
+         match = re.search(
+             r"\b([A-Za-z][A-Za-z]+)\s*(?:\(make\s+(\d+)\)|[—–-]\s*make\s+(\d+)\b)",
+@@ -198,34 +135,32 @@
+             re.IGNORECASE,
+         )
+         if match:
+-            count = int(match.group(2) or match.group(3))
+-            made[match.group(1).lower()] = count
+-    named = set()
++            made[match.group(1).lower()] = int(match.group(2) or match.group(3))
++
++    named: set[str] = set()
+     flatten = False
+     for raw in text.splitlines():
+         line = raw.strip()
+-        if not line or line.startswith(">") or line.startswith("#") or _PROHIBITION.search(line):
++        if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
+             continue
+         if re.search(r"\bflatten\b", line, re.IGNORECASE) and len(re.findall(r"\d+", line)) < 2:
+             flatten = True
+-        if re.search(r"\d", line):
+-            continue
+-        if not re.search(r"\b(?:sew|attach)\b", line, re.IGNORECASE):
++        if re.search(r"\d", line) or not re.search(r"\b(?:sew|attach)\b", line, re.IGNORECASE):
+             continue
+         for name, count in made.items():
+-            if name in named:
++            if name in named or not re.search(rf"\b{re.escape(name)}s?\b", line, re.IGNORECASE):
+                 continue
+-            if re.search(rf"\b{name}s?\b", line, re.IGNORECASE):
+-                named.add(name)
+-                notes.append(
+-                    f"{name} is made {count} times, but the sew line does not say how many. "
+-                    "The count was not guessed."
+-                )
++            named.add(name)
++            notes.append(
++                f"{name} is made {count} times, but the sew line does not say how many. "
++                "The count was not guessed."
++            )
+     if flatten:
+         notes.append(
+             "A flatten line does not give two stitch counts, so the seam was not compared."
+         )
+     return notes
++
+ 
+ _INSTRUCTION = re.compile(
+     r"^(?:row|rnd|round|r)s?\.?\s*\d+"
+@@ -238,7 +173,7 @@
+     re.IGNORECASE,
+ )
+ _CINCH = re.compile(r"\bcinch", re.IGNORECASE)
+-_SEW = re.compile(r"(?<![A-Za-z])sew\s+[a-z]+\s+to\s+[a-z]+\b")
++_SEW = re.compile(r"(?<![A-Za-z])sew\s+[a-z]+\s+to\s+[a-z]+\b", re.IGNORECASE)
+ _PROHIBITION = re.compile(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", re.IGNORECASE)
+ 
+ 
+@@ -249,11 +184,7 @@
+ 
+ 
+ def _consumed_lines(text: str) -> set[str] | None:
+-    """Lines the parser attached to a round or row.
+-
+-    None means the parser could not be asked. That is not evidence that
+-    every line was unread.
+-    """
++    """Lines attached to a parsed row or round; None means parsing failed."""
+     try:
+         from ..parser.parser import parse_pattern
+ 
+@@ -268,20 +199,12 @@
+     found: set[str] = set()
+     for item in items:
+         source = str(getattr(item, "source_text", None) or "")
+-        for raw in source.splitlines():
+-            stripped = raw.strip()
+-            if not stripped:
+-                continue
+-            found.add(_plain(stripped))
++        found.update(_plain(raw.strip()) for raw in source.splitlines() if raw.strip())
+     return found
+ 
+ 
+ def unread_instruction_lines(text: str) -> list[str]:
+-    """Name stitch lines the parser did not count.
+-
+-    These are not errors. A quoted line and a prohibition are not
+-    instructions. A cinch and a lowercase sew line have their own checks.
+-    """
++    """Name likely stitch lines the parser did not count; these are not errors."""
+     consumed = _consumed_lines(text)
+     if consumed is None:
+         return []
+@@ -289,18 +212,14 @@
+     hidden = 0
+     for raw in text.splitlines():
+         line = raw.strip()
+-        if not line or line.startswith(">") or line.startswith("#"):
+-            continue
+-        if _PROHIBITION.search(line):
++        if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
+             continue
+         plain = _plain(line)
+         if not plain or not _INSTRUCTION.search(plain):
+             continue
+         if _CINCH.search(line) and not re.search(r"\d", line):
+             continue
+-        if _SEW.search(line):
+-            continue
+-        if plain in consumed:
++        if _SEW.search(line) or plain in consumed:
+             continue
+         if len(notes) >= 8:
+             hidden += 1
+@@ -309,16 +228,4 @@
+         notes.append(f"Not counted: {shown}")
+     if hidden:
+         notes.append(f"{hidden} more instruction lines were not counted.")
+-=======
+-        elif (
+-            len(instructions) == 1
+-            and instructions[0].is_repeat_block
+-            and has_unparsed_repeat_suffix(body)
+-        ):
+-            notes.append(
+-                f"Line {line_number}: text after the repeat may be unparsed; "
+-                f"review manually: {line}"
+-            )
+-
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     return notes
+diff --git a/src/crochet_checker/verification/span.py b/src/crochet_checker/verification/span.py
+--- a/src/crochet_checker/verification/span.py
++++ b/src/crochet_checker/verification/span.py
+@@ -8,11 +8,9 @@
+ from __future__ import annotations
+ 
+ import re
+-<<<<<<< HEAD
+-
++
++# Keep the larger cache for the generated 5,000-case span proof suite.
+ re._MAXCACHE = 4096
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ from dataclasses import dataclass
+ 
+ 
+@@ -456,7 +454,6 @@
+     ("4", "hdc"): "hdc",
+ }
+ UK_GLOSS = {
+-<<<<<<< HEAD
+     "us half double crochet is a uk treble": "A US half double is a UK half treble, not a UK treble.",
+     "us half double is a uk treble": "A US half double is a UK half treble, not a UK treble.",
+     "us hdc is a uk treble": "A US half double is a UK half treble, not a UK treble.",
+@@ -470,8 +467,6 @@
+     "us dc is a uk double": "A US double crochet is a UK treble, not a UK double.",
+     "us treble is a uk treble": "A US treble is a UK double treble, not a UK treble.",
+     "us tr is a uk treble": "A US treble is a UK double treble, not a UK treble.",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     "sc (uk treble)": "A US single crochet is a UK double, not a UK treble.",
+     "sc (uk double treble)": "A US single crochet is a UK double, not a UK double treble.",
+     "hdc (uk treble)": "A US half double is a UK half treble, not a UK treble.",
+@@ -484,13 +479,10 @@
+     r"Hook:\s*([A-Z](?:/[A-Z])?(?:-\d+(?:\.\d+)?)?)\s*\((\d+(?:\.\d+)?)\s*mm\)",
+     re.IGNORECASE,
+ )
+-<<<<<<< HEAD
+ _HOOK_ANY = re.compile(
+     r"\b([A-P](?:/[A-Z])?-\d+(?:\.\d+)?|[A-P]/\d+(?:\.\d+)?|[A-P]/[A-Z](?:-\d+(?:\.\d+)?)?)\s*\(?(\d+(?:\.\d+)?)\s*mm\)?",
+     re.IGNORECASE,
+ )
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ _INCREASE = re.compile(r"^Increase from (\d+) to (\d+)\b", re.IGNORECASE)
+ _DECREASE = re.compile(r"^Decrease from (\d+) to (\d+)\b", re.IGNORECASE)
+ _MULTIPLE = re.compile(r"^Multiple of (\d+), (\d+) stitches\b", re.IGNORECASE)
+@@ -515,11 +507,7 @@
+ _CM_INCH = re.compile(r"^(\d+(?:\.\d+)?) cm = \1 inches\b", re.IGNORECASE)
+ _TURN = re.compile(r"\bch (\d+), turn, (tr|dtr)\b", re.IGNORECASE)
+ _COUNTS = re.compile(r"\bch (\d+) counts as an? (sc|hdc|dc|tr|dtr)\b", re.IGNORECASE)
+-<<<<<<< HEAD
+ _COLOR = re.compile(r"\bChange (?:from )?Color ([A-Z]) to Color \1\b", re.IGNORECASE)
+-=======
+-_COLOR = re.compile(r"\bChange from Color ([A-Z]) to Color \1\b")
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ _PROHIBITION = re.compile(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", re.IGNORECASE)
+ 
+ 
+@@ -749,7 +737,6 @@
+         found.append(
+             f"Changing from Color {match.group(1)} to Color {match.group(1)} is not a color change."
+         )
+-<<<<<<< HEAD
+     again = re.search(
+         r"\b(?:switch|change) to Color ([A-Z])\b.{0,60}\b(?:switch|change) to Color \1\b",
+         line,
+@@ -2719,26 +2706,6 @@
+         return []
+     return [
+         f"Hook {raw} is written as {millimetres} mm, "
+-=======
+-    return found
+-
+-
+-def _hook_gap(line: str) -> list[str]:
+-    match = _HOOK.search(line)
+-    if not match:
+-        return []
+-    label = match.group(1).upper().replace("/", "-")
+-    if label not in HOOKS:
+-        label = match.group(1).upper()
+-    nominal = HOOKS.get(label)
+-    if nominal is None:
+-        return []
+-    written = float(match.group(2))
+-    if abs(written - nominal) <= HOOK_GAP:
+-        return []
+-    return [
+-        f"Hook {match.group(1)} is written as {match.group(2)} mm, "
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         f"but the Craft Yarn Council nominal size is {nominal:g} mm. "
+         "The gap is more than 1.5 mm."
+     ]
+@@ -2749,11 +2716,7 @@
+     occupied: list[tuple[int, int]] = []
+     errors = []
+     for name, allowed in WEIGHTS:
+-<<<<<<< HEAD
+         for match in re.finditer(rf"(?<![a-z]){re.escape(name)}(?:\s+weight)?\s*\((\d+)\)", low):
+-=======
+-        for match in re.finditer(rf"(?<![a-z]){re.escape(name)}\s*\((\d+)\)", low):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             span = match.span()
+             if any(start <= span[0] and span[1] <= end for start, end in occupied):
+                 continue
+diff --git a/src/crochet_checker/verification/stages.py b/src/crochet_checker/verification/stages.py
+--- a/src/crochet_checker/verification/stages.py
++++ b/src/crochet_checker/verification/stages.py
+@@ -10,11 +10,7 @@
+ import re
+ 
+ from .batch import batch_findings, batch_names
+-<<<<<<< HEAD
+ from .span import COUNTS_AS, HOOK_GAP, HOOKS, TURN_MIN, span_findings, span_names
+-=======
+-from .span import span_findings, span_names
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ from dataclasses import dataclass, field
+ 
+ 
+@@ -117,15 +113,11 @@
+     errors.extend(short_row_gap(text))
+     warnings.extend(ambiguity(text))
+     warnings.extend(gauge_band(text))
+-<<<<<<< HEAD
+     warnings.extend(unverified_claims(text))
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     warnings.extend(prose_frill(text))
+     errors.extend(eyes_on_frill(text))
+     errors.extend(cinch_close(text))
+     errors.extend(closed_join(text))
+-<<<<<<< HEAD
+     errors.extend(domain_isolation(text))
+     errors.extend(edge_lineage(text))
+     errors.extend(open_boundary(text))
+@@ -144,8 +136,6 @@
+     errors.extend(stuff_after_ban(text))
+     errors.extend(make_disagree(text))
+     errors.extend(written_pairs(text))
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     errors.extend(chain_underside(text))
+     errors.extend(dropped_body(text))
+     errors.extend(front_back_post(text))
+@@ -159,16 +149,12 @@
+     errors.extend(unclosed_repeat(text))
+     errors.extend(missing_star(text))
+     errors.extend(decrease_cover(text))
+-<<<<<<< HEAD
+-=======
+     errors.extend(repeat_consumption(text))
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     warnings.extend(over_double(text))
+     errors.extend(written_as_mismatch(text))
+     errors.extend(eye_count(text))
+     errors.extend(future_round(text))
+     errors.extend(make_count(text))
+-<<<<<<< HEAD
+     errors.extend(zero_hook(text))
+     count_errors, count_warnings = spoken_counts(text)
+     errors.extend(count_errors)
+@@ -181,11 +167,6 @@
+     batch_errors, batch_warnings = batch_findings(text)
+     errors.extend(batch_errors)
+     warnings.extend(huge_hook(text))
+-=======
+-    errors.extend(zero_repeat(text))
+-    batch_errors, batch_warnings = batch_findings(text)
+-    errors.extend(batch_errors)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     warnings.extend(batch_warnings)
+     span_errors, span_warnings = span_findings(text)
+     errors.extend(span_errors)
+@@ -193,7 +174,7 @@
+     return StageReport(
+         errors=_unique(errors),
+         warnings=_unique(warnings),
+-        engines_ran=[
++        engines_ran=list(dict.fromkeys([
+             "dialect scope",
+             "termination",
+             "stitch reachability",
+@@ -202,15 +183,11 @@
+             "short-row gap",
+             "ambiguity",
+             "gauge band",
+-<<<<<<< HEAD
+             "unverified claims",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             "prose frill",
+             "eyes on a frill",
+             "cinch close",
+             "closed join",
+-<<<<<<< HEAD
+             "domain isolation",
+             "edge lineage",
+             "open boundary",
+@@ -229,8 +206,6 @@
+             "stuff after ban",
+             "make count",
+             "written pairs",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             "chain underside",
+             "dropped body",
+             "front and back post",
+@@ -244,10 +219,7 @@
+             "unclosed repeat",
+             "missing star",
+             "decrease cover",
+-<<<<<<< HEAD
+-=======
+             "repeat consumption",
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             "over-double increase",
+             "written-as count",
+             "eye count",
+@@ -256,7 +228,7 @@
+             "zero repeat",
+             *batch_names(),
+             *span_names(),
+-        ],
++        ])),
+         engines_skipped=list(_SKIPPED),
+     )
+ 
+@@ -293,11 +265,8 @@
+     """Flag a repeat that has no stitch, round, or inch stop."""
+     errors = []
+     for line in text.splitlines():
+-<<<<<<< HEAD
+         if line.lstrip().startswith(">") or line.lstrip().startswith("|"):
+             continue
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
+             continue
+         match = re.search(
+@@ -314,7 +283,6 @@
+             errors.append("This repeat does not terminate. Give it a stitch, round, or inch stop.")
+             continue
+         if not match:
+-<<<<<<< HEAD
+             if (
+                 not line.lstrip().startswith(">")
+                 and not line.lstrip().startswith("|")
+@@ -332,11 +300,6 @@
+             clause,
+             re.IGNORECASE,
+         ):
+-=======
+-            continue
+-        clause = match.group(2)
+-        if re.search(r"\d|one|two|three|four|five|six|seven|eight|nine|ten|twelve", clause, re.IGNORECASE):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             continue
+         errors.append(
+             "This repeat does not terminate. "
+@@ -390,23 +353,14 @@
+                 )
+         if number is not None and previous is not None:
+             loops[number - 1] = loops.get(number - 1, set())
+-<<<<<<< HEAD
+-        if header and _STATED.search(stripped):
+-            previous = int(_STATED.search(stripped).group(1))
+-=======
+         stated_match = _STATED.search(stripped) if header else None
+         if header and stated_match and number is not None:
+             previous = int(stated_match.group(1))
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             if re.search(r"\b(?:blo|flo|back loop|front loop)\b", scope, re.IGNORECASE):
+                 loops[number] = {"other"}
+             else:
+                 loops[number] = set()
+-<<<<<<< HEAD
+-        elif header and previous is not None:
+-=======
+         elif header and previous is not None and number is not None:
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             loops[number] = set()
+     return _unique(errors)
+ 
+@@ -611,7 +565,6 @@
+     return _unique(errors)
+ 
+ 
+-<<<<<<< HEAD
+ def domain_isolation(text: str) -> list[str]:
+     """Flag a counted round that pulls another piece into its local sum."""
+     errors = []
+@@ -1254,8 +1207,6 @@
+     return bool(re.search(verb, pattern.sub("", line), re.IGNORECASE))
+ 
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ def chain_underside(text: str) -> list[str]:
+     """Flag a stated count that needs both sides of a chain when only one is written."""
+     errors = []
+@@ -1432,7 +1383,6 @@
+         start = int(header.group(2))
+         end_match = re.search(r"\d+\s*[-–—]\s*(\d+)", line)
+         end = int(end_match.group(1)) if end_match else start
+-<<<<<<< HEAD
+         # A numbered round restart at a magic ring begins a new piece; do not
+         # treat the reset as a duplicate round in the prior piece.
+         if last is not None and start <= last and re.search(
+@@ -1440,8 +1390,6 @@
+         ):
+             seen = set()
+             last = None
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         numbers = range(start, end + 1)
+         if any(number in seen or (last is not None and number < last) for number in numbers):
+             errors.append(
+@@ -1521,13 +1469,10 @@
+         if not chain or not stated:
+             continue
+         length = int(chain.group(1))
+-<<<<<<< HEAD
+-=======
+         if length == 0:
+             # The zero-chain rule reports this separately. Do not derive a
+             # negative capacity from the second-chain offset.
+             continue
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         count = int(stated.group(1))
+         limit = length - 1 if re.search(r"\b2nd\s+ch\b", line, re.IGNORECASE) else length
+         if count > limit:
+@@ -1589,11 +1534,6 @@
+     return _unique(errors)
+ 
+ 
+-<<<<<<< HEAD
+-def over_double(text: str) -> list[str]:
+-    """Warn when a stated increase exceeds 2x; a ratio alone is not proof of error."""
+-    warnings: list[str] = []
+-=======
+ def _simple_repeat_count(text: str) -> int | None:
+     """Accept only a wholly recognized, flat repeat expression."""
+     expression = text.strip().rstrip(".").strip()
+@@ -1747,7 +1687,6 @@
+ def over_double(text: str) -> list[str]:
+     """Warn on a large stated increase; a ratio alone is not proof of error."""
+     warnings = []
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     previous = None
+     for line_number, line in enumerate(text.splitlines(), 1):
+         if _is_piece_line(line) or line.startswith("## "):
+@@ -1854,7 +1793,6 @@
+     return _unique(errors)
+ 
+ 
+-<<<<<<< HEAD
+ def zero_hook(text: str) -> list[str]:
+     """Flag a hook size of 0 mm in any sentence, not only "Hook: 0 mm"."""
+     zero = re.compile(
+@@ -2122,6 +2060,8 @@
+             if chain and stated:
+                 length = as_int(chain.group(1))
+                 count = int(stated.group(1))
++                if length == 0:
++                    continue
+                 second = re.search(r"\b(?:2nd|second)\s+ch\b", raw, re.IGNORECASE)
+                 limit = length - 1 if second else length
+                 if count > limit:
+@@ -2276,19 +2216,13 @@
+     return _unique(errors)
+ 
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ def zero_repeat(text: str) -> list[str]:
+     """Flag a repeat of zero. It does no work."""
+     errors = []
+     for line in text.splitlines():
+         if line.lstrip().startswith(">") or _prohibition(line):
+             continue
+-<<<<<<< HEAD
+         if re.search(r"\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b|\b0\s+times\b|\bzero\s+times\b", line, re.IGNORECASE):
+-=======
+-        if re.search(r"\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b|\b0\s+times\b", line, re.IGNORECASE):
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             errors.append("A repeat of zero does no work. Give the repeat a count above zero.")
+     return _unique(errors)
+ 
+@@ -2331,7 +2265,6 @@
+     return _unique(warnings)
+ 
+ 
+-<<<<<<< HEAD
+ 
+ def unverified_claims(text: str) -> list[str]:
+     """Name written size, gauge, yarn, and fit claims that were not measured.
+@@ -2405,8 +2338,6 @@
+     return _unique(warnings)
+ 
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ def gauge_band(text: str) -> list[str]:
+ 
+     """Warn when a stated gauge is far outside the published crochet band."""
+@@ -2536,11 +2467,7 @@
+     if not found:
+         return None
+     found.sort(key=lambda item: (-item[1], item[0]))
+-<<<<<<< HEAD
+-    chosen = []
+-=======
+     chosen: list[tuple[int, int, str, tuple[int, int]]] = []
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     for at, length, name, band in found:
+         if any(pos <= at and at + length <= pos + span for pos, span, _name, _band in chosen):
+             continue
+diff --git a/src/crochet_checker/verification/verdict.py b/src/crochet_checker/verification/verdict.py
+--- a/src/crochet_checker/verification/verdict.py
++++ b/src/crochet_checker/verification/verdict.py
+@@ -11,12 +11,8 @@
+ 
+ from ..validation.validator import RULESET_ID, validate_pattern
+ 
+-from .batch import batch_names
+-<<<<<<< HEAD
++from .stages import run_stages
+ from .limits import purchase_blockers, unread_notes
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-from .span import span_names
+ 
+ 
+ SKIPPED = (
+@@ -37,10 +33,7 @@
+     engines_ran: list[str] = field(default_factory=list)
+     engines_skipped: list[str] = field(default_factory=list)
+     not_checked: list[str] = field(default_factory=list)
+-<<<<<<< HEAD
+     not_a_purchase: list[str] = field(default_factory=list)
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     findings: list[dict] = field(default_factory=list)
+     ruleset_id: str = RULESET_ID
+ 
+@@ -53,10 +46,7 @@
+             "engines_ran": self.engines_ran,
+             "engines_skipped": self.engines_skipped,
+             "not_checked": self.not_checked,
+-<<<<<<< HEAD
+             "not_a_purchase": self.not_a_purchase,
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+             "findings": self.findings,
+             "ruleset_id": self.ruleset_id,
+         }
+@@ -70,57 +60,14 @@
+         score=int(report.score),
+         errors=[str(getattr(item, "message", item)) for item in report.errors],
+         warnings=[str(getattr(item, "message", item)) for item in report.warnings],
+-        engines_ran=[
++        engines_ran=list(dict.fromkeys([
+             "text checker",
+             "row/round parser coverage",
+-            "dialect scope",
+-            "termination",
+-            "stitch reachability",
+-            "references",
+-            "chart text",
+-            "short-row gap",
+-            "ambiguity",
+-            "gauge band",
+-<<<<<<< HEAD
+-            "unverified claims",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-            "prose frill",
+-            "eyes on a frill",
+-            "cinch close",
+-            "closed join",
+-            "chain underside",
+-            "dropped body",
+-            "front and back post",
+-            "eyes before stuffing",
+-            "row-end density",
+-            "incoming cover",
+-            "missing color",
+-            "round order",
+-            "every base stitch",
+-            "chain length",
+-            "unclosed repeat",
+-            "missing star",
+-            "decrease cover",
+-<<<<<<< HEAD
+-=======
+-            "repeat consumption",
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+-            "over-double increase",
+-            "written-as count",
+-            "eye count",
+-            "future round",
+-            "make count",
+-            "zero repeat",
+-            *batch_names(),
+-            *span_names(),
+-        ],
++            *run_stages(text).engines_ran,
++        ])),
+         engines_skipped=list(SKIPPED),
+         not_checked=list(report.not_checked),
+-<<<<<<< HEAD
+         not_a_purchase=purchase_blockers(),
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+         findings=[finding.to_dict() for finding in report.findings],
+         ruleset_id=report.ruleset_id,
+     )
+diff --git a/tests/golden_fixtures/README.md b/tests/golden_fixtures/README.md
+--- a/tests/golden_fixtures/README.md
++++ b/tests/golden_fixtures/README.md
+@@ -1,23 +1,13 @@
+ # Provisional golden findings
+ 
+-<<<<<<< HEAD
+-`manifest.json` locks four small checker outputs, the exact fixture text hashes, the public `CPC-RULESET-1` identifier, and SHA-256 hashes of the parser/validation source files that determine these outputs. `tests/test_golden_fixtures.py` fails when a finding is missing, an unexpected finding appears, a source location changes, or a fixture/ruleset source hash drifts.
++`manifest.json` locks four checker outputs, the exact fixture text hashes, the public `CPC-RULESET-1` identifier, and SHA-256 hashes of the named parser and validation sources. `tests/test_golden_fixtures.py` detects drift in those source/fixture hashes and expected finding records. It is not a complete dependency or environment lock.
+ 
+-The set is deliberately small and **provisional**. The literal stitch arithmetic and expected review severity were checked, but independent human craft review and broader real-pattern review are still pending. The 12-to-24 fixture is a warning example, not an assertion that its shaping is wrong. None of these cases certifies fit or target shape.
+-=======
+-The manifest locks four small checker outputs, fixture text hashes, `CPC-RULESET-1`, and selected validation/parser source hashes. These checks detect unintended drift in the named sources and exact expected finding records; they are not a full dependency lock or environment lock.
+-
+-This set is deliberately small and **provisional**. Literal stitch arithmetic and expected review severity were checked against the written text, but independent human craft review and broader real-pattern review remain pending. The 12-to-24 case is a warning example, not proof that its shaping is wrong. None of these cases certifies fit, target shape, or general real-pattern accuracy.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++The set is deliberately small and **provisional**. Literal stitch arithmetic and expected review severity were checked against the written text, but independent human craft review and broader real-pattern review are still pending. The 12-to-24 case is a warning example, not proof that its shaping is wrong. None of these cases certifies fit, target shape, or general real-pattern accuracy.
+ 
+ To update intentionally:
+ 
+ 1. Review the rule and fixture change; do not update hashes just to silence a failure.
+ 2. Re-run the golden test and inspect the complete finding records.
+-3. Update expected findings and the matching fixture/source SHA-256 values in `manifest.json`.
+-<<<<<<< HEAD
+-4. Keep `ruleset_id` stable for compatible rule changes only when reviewers approve; otherwise bump `RULESET_ID` and the manifest together.
+-=======
+-4. Keep `ruleset_id` stable only for compatible rule changes; otherwise bump `RULESET_ID` and the manifest together.
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++3. Update expected findings and matching fixture/source SHA-256 values in `manifest.json`.
++4. Keep `ruleset_id` stable only for compatible rule changes that reviewers approve; otherwise bump `RULESET_ID` and the manifest together.
+ 5. Leave `review_status` provisional until a human reviewer records approval and provenance.
+diff --git a/tests/golden_fixtures/manifest.json b/tests/golden_fixtures/manifest.json
+--- a/tests/golden_fixtures/manifest.json
++++ b/tests/golden_fixtures/manifest.json
+@@ -1,42 +1,5 @@
+ {
+   "schema_version": 1,
+-<<<<<<< HEAD
+-  "ruleset_id": "CPC-RULESET-1",
+-  "review_status": "provisional",
+-  "review_note": "These cases lock a small set of deterministic outputs. Their literal stitch arithmetic was checked, but independent human craft review and broader real-pattern review remain pending. They do not assess fit or target shape.",
+-  "ruleset_sources": [
+-    {
+-      "path": "src/crochet_checker/validation/validator.py",
+-      "sha256": "f266859152d08392cabc976b94cff51558ff208df196800f3f283964cee28941"
+-    },
+-    {
+-      "path": "src/crochet_checker/validation/audit_rules.py",
+-      "sha256": "619981126c74e32da47ad0ca7e15c56e7d5bfabdbb1f15e350625de61ed98a9e"
+-    },
+-    {
+-      "path": "src/crochet_checker/verification/stages.py",
+-      "sha256": "749d3b0b7dc95aced7c10c1fdecfb6a05becad647352f48c06884234df63f862"
+-    },
+-    {
+-      "path": "src/crochet_checker/verification/limits.py",
+-      "sha256": "152af0009c5f282cabe26b7cfaf7e2f019da3ff584599f5ae8163a01e22909dc"
+-    },
+-    {
+-      "path": "src/crochet_checker/verification/verdict.py",
+-      "sha256": "b01c40d3aa55faf9e0c3a39e3e48c73d211b3d334c1810ce7672f10d0858410e"
+-    },
+-    {
+-      "path": "src/crochet_checker/parser/parser.py",
+-      "sha256": "0f58384194b47769103b5808a857db7c04d1924d1d4a0482c6809ec9d5ce7483"
+-    },
+-    {
+-      "path": "src/crochet_checker/parser/grammar.py",
+-      "sha256": "0156fae2fca08c78cbfb87ada82a512be3e1f758e9805821c81303aa0faf9967"
+-    },
+-    {
+-      "path": "src/crochet_checker/parser/normalizer.py",
+-      "sha256": "ebde4c82b6760db72f159c5bc26037d952f98fe9e232ad2d0c71ad7746e540f8"
+-=======
+   "source_base_commit": "1aa750b45d7fbe0c0b7e662d602e97da3315d0b2",
+   "ruleset_id": "CPC-RULESET-1",
+   "review_status": "provisional",
+@@ -44,15 +7,15 @@
+   "ruleset_sources": [
+     {
+       "path": "src/crochet_checker/validation/validator.py",
+-      "sha256": "54cb790011e2cd326dd9b0ea553345bf281460a04c77b298b3e12dc8d945a514"
++      "sha256": "61dba3ca88bf11744e7f26239548a9ff40b111a23fe6103c14c6efd16e5e7f7e"
+     },
+     {
+       "path": "src/crochet_checker/validation/count_assessment.py",
+-      "sha256": "84345869ffa8ca305809533c5454c580f9a10b86c12bad397100a04b6a969cad"
++      "sha256": "ebb6c352d512621c82c83acd0f3b180aa9a3ea3248658299c1252861cf992e3d"
+     },
+     {
+       "path": "src/crochet_checker/validation/audit_rules.py",
+-      "sha256": "f3ca54577653a0663c4ef83fd1f6967474186f812f87de41d6953a9552e0e3cd"
++      "sha256": "3c3d5c4036fd2c053d4f864707c16e789a5d4d63ce6d6be0bcf6c04db379ec7b"
+     },
+     {
+       "path": "src/crochet_checker/validation/commercial_linters.py",
+@@ -64,31 +27,31 @@
+     },
+     {
+       "path": "src/crochet_checker/verification/stages.py",
+-      "sha256": "36921c4d52ae7b3af4da9e50f0b8776435900fda3d39e7fc3779f60fd16e51ea"
++      "sha256": "b96a9e698923584fa3a8baaf8c715aa6a95b1bfd8a7542455f0354c131fceaad"
+     },
+     {
+       "path": "src/crochet_checker/verification/limits.py",
+-      "sha256": "e8359c5603270dec2149d9486e7baf493ce38babc6e42514568f4e37ffc21ef8"
++      "sha256": "a66b213f495c19b189cc1a131f1b5aeddb02287ee9236f6f83acebcbb8d0aa3b"
+     },
+     {
+       "path": "src/crochet_checker/verification/verdict.py",
+-      "sha256": "b7406e7f805c28d73dd147ea6fd96be97a6fdd1c58f0d9225fa520c5ae56f756"
++      "sha256": "2b152a5b6add4cf619792bcdb4618d35413c02ff7c3c537e19883524c9c9d46b"
+     },
+     {
+       "path": "src/crochet_checker/verification/batch.py",
+-      "sha256": "fe5d93248f5aab2c96de8fb5584957aa3ca9119d177dceb1187b7910675ecc4a"
++      "sha256": "03e7da1c5fcdf9ebc3c749dbaa055bf9900a31b273eb488320e52ca9eb558084"
+     },
+     {
+       "path": "src/crochet_checker/verification/span.py",
+-      "sha256": "a1ad32f838228087c02640643d21cba54b4a9fdfbdad5cd2d37532d41cfe661e"
++      "sha256": "54ac8e6d1848939b17c6600b308eaf5aa52e24220b993f691c597a3bad6b7430"
+     },
+     {
+       "path": "src/crochet_checker/parser/parser.py",
+-      "sha256": "d037f702e0bcb20213a9327d918d8b980407beb38e33eba8b38cbc04df31fb10"
++      "sha256": "2270a3c1ccd4ad1107acbeeb1b1f6314782467eb2c79cdc81f44c554ee7cd276"
+     },
+     {
+       "path": "src/crochet_checker/parser/grammar.py",
+-      "sha256": "47e040a99ada2a97eaf625c02e087ff797bc64d88b99f49bc75dad5a0cbde0a9"
++      "sha256": "0156fae2fca08c78cbfb87ada82a512be3e1f758e9805821c81303aa0faf9967"
+     },
+     {
+       "path": "src/crochet_checker/parser/normalizer.py",
+@@ -96,7 +59,7 @@
+     },
+     {
+       "path": "src/crochet_checker/model/instruction.py",
+-      "sha256": "aced83c9a9d43fcc6c05ae3890cee050566da0cccb9552585f632682ece6a4cd"
++      "sha256": "f8163d2d3d7d889870b8a423f66c1e7318b1dfbfafc29781c6bb961b5cc76135"
+     },
+     {
+       "path": "src/crochet_checker/model/stitch.py",
+@@ -104,7 +67,7 @@
+     },
+     {
+       "path": "src/crochet_checker/model/row.py",
+-      "sha256": "1dc094db4926a3c45028303960b134dc83cb5e2c691fb9f13b0e13c798f5a9c1"
++      "sha256": "582ebc0a9f5c49301760bbad1c61a88c9bf2b04aceede2c4aedc78f56c676446"
+     },
+     {
+       "path": "src/crochet_checker/model/pattern.py",
+@@ -112,7 +75,7 @@
+     },
+     {
+       "path": "src/crochet_checker/ast/unroller.py",
+-      "sha256": "cd40c10f3e07d5bdad528b0b06ec51a63bad81cf85e4561f2b696369cf8538f2"
++      "sha256": "b0aec19a2d7f590d3ce7fed8ab78776bd9b23f6c50db9659ae0f0330e9b8c559"
+     },
+     {
+       "path": "src/crochet_checker/engine/state_machine.py",
+@@ -128,8 +91,7 @@
+     },
+     {
+       "path": "src/crochet_checker/lexer/markdown_parser.py",
+-      "sha256": "41077d53ad1d69b38720be13340ba5dbdfe87c5fdfcacfba72e9f455d97b7351"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
++      "sha256": "fca1d519c9df566910b428fa53dea321dac73b0c0e0cbb726ec70f2226a88c0e"
+     }
+   ],
+   "cases": [
+@@ -138,27 +100,17 @@
+       "pair_id": "simple-sphere-counts",
+       "role": "corrected",
+       "file": "sphere_valid_counts.txt",
+-<<<<<<< HEAD
+-      "sha256": "17e25ecfefd2d69f9a18a6a18af36866730c2e04227f932829e56aadbd5a9a6f",
+-      "review_status": "provisional-objective-counts",
+-      "expected_status": "PASS",
+-      "expected_findings": []
+-=======
+       "review_status": "provisional-objective-counts",
+       "expected_status": "PASS",
+       "expected_findings": [],
+       "sha256": "17e25ecfefd2d69f9a18a6a18af36866730c2e04227f932829e56aadbd5a9a6f"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     },
+     {
+       "id": "repeat-overconsumption-error",
+       "pair_id": "simple-sphere-counts",
+       "role": "broken",
+       "file": "repeat_overconsumption.txt",
+-<<<<<<< HEAD
+       "sha256": "9abaa526f31556fbe0b931a0c719a6657bd86680cd5965e4d5be987b5b50d781",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+       "review_status": "provisional-objective-counts",
+       "expected_status": "ERROR",
+       "expected_findings": [
+@@ -178,22 +130,14 @@
+           "actual": 18,
+           "source_line": "Round 2: (sc, inc) x 6 (18)"
+         }
+-<<<<<<< HEAD
+       ]
+-=======
+-      ],
+-      "sha256": "9abaa526f31556fbe0b931a0c719a6657bd86680cd5965e4d5be987b5b50d781"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     },
+     {
+       "id": "large-shaping-step-review-only",
+       "pair_id": null,
+       "role": "review",
+       "file": "large_step_review.txt",
+-<<<<<<< HEAD
+       "sha256": "7b68f8253204481f11cea3b50d3640d8733edffc2cfc38cdaad63e3e9a19b6a4",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+       "review_status": "provisional-review-severity",
+       "expected_status": "PASS_WITH_WARNINGS",
+       "expected_findings": [
+@@ -205,22 +149,14 @@
+           "actual": 24,
+           "source_line": "Round 2: inc x 12 (24)"
+         }
+-<<<<<<< HEAD
+       ]
+-=======
+-      ],
+-      "sha256": "7b68f8253204481f11cea3b50d3640d8733edffc2cfc38cdaad63e3e9a19b6a4"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     },
+     {
+       "id": "trailing-repeat-alternative-review",
+       "pair_id": null,
+       "role": "review",
+       "file": "repeat_alternative_review.txt",
+-<<<<<<< HEAD
+       "sha256": "f97e374b13630390ebea87d96c07003ed58b5681e39ef93ebde7611bfef0792f",
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+       "review_status": "provisional-parser-coverage",
+       "expected_status": "NEEDS_REVIEW",
+       "expected_findings": [
+@@ -232,12 +168,7 @@
+           "actual": null,
+           "source_line": "Round 2: (sc, inc) x 6 (18) or (sc, inc) x 3 (9)"
+         }
+-<<<<<<< HEAD
+       ]
+-=======
+-      ],
+-      "sha256": "f97e374b13630390ebea87d96c07003ed58b5681e39ef93ebde7611bfef0792f"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     }
+   ]
+ }
+diff --git a/tests/test_contract.py b/tests/test_contract.py
+--- a/tests/test_contract.py
++++ b/tests/test_contract.py
+@@ -17,15 +17,9 @@
+     "scarf.txt": ("PASS", 0, 0),
+     "simple_hat.txt": ("PASS", 0, 0),
+     "tube_cowl.txt": ("PASS", 0, 0),
+-<<<<<<< HEAD
+-    "baby_booties.txt": ("PASS", 0, 0),
++    "baby_booties.txt": ("ERROR", 4, 0),
+     "intentionally_broken_pattern.txt": ("ERROR", 4, 0),
+-    "mini_sphere.txt": ("PASS", 0, 0),
+-=======
+-    "baby_booties.txt": ("ERROR", 4, 0),
+-    "intentionally_broken_pattern.txt": ("ERROR", 3, 0),
+     "mini_sphere.txt": ("ERROR", 4, 1),
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ }
+ 
+ 
+@@ -37,10 +31,7 @@
+     for name, expected in EXAMPLES.items():
+         report = validate_pattern((ROOT / "examples" / name).read_text(encoding="utf-8"))
+         assert (report.overall_status, len(report.errors), len(report.warnings)) == expected, name
+-<<<<<<< HEAD
+-=======
+         assert report.not_checked == [], name
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+ 
+ def test_benchmark_findings_are_in_the_source():
+@@ -48,12 +39,8 @@
+     chatgpt = validate_pattern((ROOT / "docs" / "chatgpt_corrected.md").read_text(encoding="utf-8"))
+     assert gemini.overall_status == "NEEDS_REVIEW"
+     assert len(gemini.errors) == 0 and len(gemini.warnings) == 1
+-<<<<<<< HEAD
+-    assert len(gemini.not_checked) > 0
+-=======
+     assert gemini.not_checked
+     assert not gemini.valid
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     assert "row-end" in _messages(gemini)[0]
+     assert chatgpt.overall_status == "ERROR"
+     assert len(chatgpt.errors) == 1 and len(chatgpt.warnings) == 0
+@@ -70,15 +57,11 @@
+         "Round 3: (sc, inc) x 6 (18)\n"
+     )
+     assert bad.overall_status == "ERROR"
+-<<<<<<< HEAD
+-    assert any("6 to 18" in message for message in _messages(bad))
+-=======
+     assert any("consumes 12 stitches" in message for message in _messages(bad))
+     assert any(
+         "jumps from 6 to 18" in str(getattr(item, "message", item))
+         for item in bad.warnings
+     )
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     assert good.overall_status == "PASS"
+ 
+ 
+@@ -103,7 +86,6 @@
+         for message in _messages(validate_pattern(nowhere))
+     )
+     assert "photo stitch classifier" in verify_pattern(missing).engines_skipped
+-<<<<<<< HEAD
+ 
+ 
+ def test_a_zero_hook_is_an_error_in_any_sentence():
+@@ -302,5 +284,3 @@
+         "Round 2: inc x 6 (12)\n"
+     )
+     assert not any("tested sample" in message for message in _messages(stated))
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+diff --git a/tests/test_stages.py b/tests/test_stages.py
+--- a/tests/test_stages.py
++++ b/tests/test_stages.py
+@@ -1,9 +1,6 @@
+ from crochet_checker.validation.validator import validate_pattern
+ from crochet_checker.verification import inspect_photo, read_chart_image, run_stages
+-<<<<<<< HEAD
+-=======
+ from crochet_checker.verification.stages import repeat_consumption
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+ 
+ def _messages(report):
+@@ -211,7 +208,6 @@
+     assert read_chart_image()["read"] is False
+ 
+ 
+-<<<<<<< HEAD
+ def test_written_seam_rules_do_not_invent_a_join():
+     leaked = (
+         "HEAD\nRound 1: 6 sc into magic ring (6)\n"
+@@ -376,6 +372,9 @@
+     assert "does not join every round" in blob(spiral)
+     assert "does not join every round" not in blob(no_join)
+     assert "does not join every round" in blob(later)
++    assert "The line says to join and not to join" in blob(
++        "Join with a slip stitch and don't join.\n"
++    )
+     assert "not to stuff, then stuffs" in blob(banned)
+     assert "not to stuff, then stuffs" not in blob(allowed)
+     assert "make 2 and make 3" in blob(copies)
+@@ -556,16 +555,12 @@
+     assert "more than 1.5 mm" not in blob("> Hook H/8 is 2.25 mm.\n")
+ 
+ 
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ def test_skipped_engines_stay_named():
+     report = run_stages("Round 1: 6 sc into magic ring (6)\n")
+     assert report.status == "PASS"
+     assert "photo stitch classifier" in report.engines_skipped
+     assert "process cluster" in report.engines_skipped
+     assert "stitch reachability" in report.engines_ran
+-<<<<<<< HEAD
+-=======
+     assert "repeat consumption" in report.engines_ran
+ 
+ 
+@@ -655,7 +650,7 @@
+ 
+     report = validate_pattern(text)
+     assert any(
+-        "Attempted to work stitch beyond available loops" in item
++        "this round consumes 18 stitches" in item and "only 6 are available" in item
+         for item in _messages(report)
+     )
+     assert any(
+@@ -666,7 +661,6 @@
+         "jumps from 6 to 18" in str(getattr(item, "message", item))
+         for item in report.errors
+     )
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+ 
+ def test_lowercase_assembly_words_are_not_missing_pieces():
+@@ -693,7 +687,6 @@
+         assert good.overall_status == "PASS", (rule.slug, _messages(good))
+ 
+ 
+-<<<<<<< HEAD
+ def test_none_and_made_of_use_the_same_rule():
+     errors = [
+         "Work no stitches.",
+@@ -906,7 +899,7 @@
+     assert report.overall_status == "PASS_WITH_WARNINGS"
+     assert report.errors == []
+     assert any("Review the intended shaping" in str(item) for item in report.warnings)
+-=======
++
+ def test_zero_chain_does_not_report_negative_capacity():
+     text = "Row 1: ch 0, sc in 2nd ch from hook (1)\n"
+     report = validate_pattern(text)
+@@ -916,4 +909,3 @@
+     assert "ch 0 makes no chain." in messages
+     assert not any("cannot hold" in message for message in messages)
+     assert not any("-1" in message for message in messages)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+diff --git a/tests/test_verdict.py b/tests/test_verdict.py
+--- a/tests/test_verdict.py
++++ b/tests/test_verdict.py
+@@ -6,9 +6,6 @@
+     verdict = verify_pattern(bad)
+     assert verdict.status == "PASS_WITH_WARNINGS"
+     assert verdict.errors == []
+-<<<<<<< HEAD
+-    assert any("12 to 24 stitches doubles the count" in item for item in verdict.warnings)
+-=======
+     assert any("12 to 24 stitches doubles" in item for item in verdict.warnings)
+     shape_finding = next(
+         finding for finding in verdict.findings
+@@ -18,20 +15,16 @@
+     assert shape_finding["location"] == "Round 2"
+     assert shape_finding["source_line"] == "Round 2: inc x 12 (24)"
+     assert (shape_finding["expected"], shape_finding["actual"]) == (12, 24)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     assert "text checker" in verdict.engines_ran
+     assert "chart text" in verdict.engines_ran
+     assert "chart image detector" in verdict.engines_skipped
+     assert "photo stitch classifier" in verdict.engines_skipped
+     assert "hosted language model" in verdict.engines_skipped
+-<<<<<<< HEAD
+     assert verdict.to_dict()["ruleset_id"] == "CPC-RULESET-1"
+     assert any(
+         finding["rule_id"] == "CPC.SHAPE.LARGE_STEP_REVIEW"
+         for finding in verdict.findings
+     )
+-=======
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+     good = (
+         "Round 1: 6 sc into magic ring (6)\n"
+@@ -43,28 +36,13 @@
+     assert passed.engines_skipped == verdict.engines_skipped
+ 
+ 
+-<<<<<<< HEAD
+ def test_unparsed_row_requires_review_instead_of_a_clean_pass():
+     from crochet_checker.validation.validator import validate_pattern
+ 
+-=======
+-def test_unparsed_round_is_review_needed_not_a_clean_pass():
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     text = (
+         "Round 1: 6 sc into magic ring (6)\n"
+         "Round 2: puff stitch in each st around\n"
+     )
+-<<<<<<< HEAD
+-    report = validate_pattern(text)
+-    assert report.overall_status == "NEEDS_REVIEW"
+-    assert report.errors == []
+-    assert len(report.not_checked) == 1
+-    assert "puff stitch" in report.not_checked[0]
+-    assert report.findings[0].rule_id == "CPC.PARSER.ROW_UNPARSED"
+-
+-
+-def test_repeat_suffix_is_reviewed_without_counting_the_parsed_prefix():
+-=======
+     verdict = verify_pattern(text)
+ 
+     assert verdict.status == "NEEDS_REVIEW"
+@@ -91,7 +69,6 @@
+ 
+ 
+ def test_trailing_repeat_alternative_fails_closed_as_review():
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     from crochet_checker.validation.validator import validate_pattern
+ 
+     text = (
+@@ -100,22 +77,15 @@
+     )
+     report = validate_pattern(text)
+     assert report.overall_status == "NEEDS_REVIEW"
+-<<<<<<< HEAD
+-    assert report.errors == []
+-    assert len(report.not_checked) == 1
+-=======
+     assert not report.valid
+     assert report.errors == []
+     assert len(report.not_checked) == 1
+     assert report.not_checked[0].startswith("Line 2:")
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+     assert "text after the repeat may be unparsed" in report.not_checked[0]
+     finding = report.findings[0].to_dict()
+     assert finding["rule_id"] == "CPC.PARSER.REPEAT_SUFFIX_UNPARSED"
+     assert finding["severity"] == "review"
+     assert finding["location"] == "Line 2"
+-<<<<<<< HEAD
+-=======
+     assert finding["source_line"] == text.splitlines()[1]
+ 
+     verdict = verify_pattern(text)
+@@ -173,4 +143,3 @@
+     assert payload["stitch_counts"]["Main"]["1"] == 6
+     assert payload["findings"][0]["rule_id"] == "CPC.PARSER.ROW_UNPARSED"
+     assert payload["findings"][0]["severity"] == "review"
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+diff --git a/tests/validation/test_stitch_counts.py b/tests/validation/test_stitch_counts.py
+--- a/tests/validation/test_stitch_counts.py
++++ b/tests/validation/test_stitch_counts.py
+@@ -127,14 +127,12 @@
+     assert scarf.errors == []
+ 
+     boot = validate_pattern(open("examples/baby_booties.txt").read())
+-<<<<<<< HEAD
+-    assert boot.overall_status == "PASS"
+-    assert boot.errors == []
+-=======
+     messages = [getattr(item, "message", str(item)) for item in boot.errors]
+-    assert any("produce 20" in message for message in messages)
++    # Round 8 attempts 25 inputs against a 20-stitch previous round and states
++    # 15; it must not be silently accepted as the main-branch PASS expected.
++    assert boot.overall_status == "ERROR"
++    assert any("25" in message and "20" in message for message in messages)
+     assert not any("produce 10" in message for message in messages)
+->>>>>>> 87702b4272fcc51a84d57a6e5c690ab3f2764336
+ 
+ 
+ def test_markdown_plain_round_and_joins():
