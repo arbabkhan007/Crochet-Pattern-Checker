@@ -17,9 +17,9 @@ EXAMPLES = {
     "scarf.txt": ("PASS", 0, 0),
     "simple_hat.txt": ("PASS", 0, 0),
     "tube_cowl.txt": ("PASS", 0, 0),
-    "baby_booties.txt": ("PASS", 0, 0),
+    "baby_booties.txt": ("ERROR", 4, 0),
     "intentionally_broken_pattern.txt": ("ERROR", 4, 0),
-    "mini_sphere.txt": ("PASS", 0, 0),
+    "mini_sphere.txt": ("ERROR", 4, 1),
 }
 
 
@@ -31,6 +31,7 @@ def test_example_statuses_stay_locked():
     for name, expected in EXAMPLES.items():
         report = validate_pattern((ROOT / "examples" / name).read_text(encoding="utf-8"))
         assert (report.overall_status, len(report.errors), len(report.warnings)) == expected, name
+        assert report.not_checked == [], name
 
 
 def test_benchmark_findings_are_in_the_source():
@@ -38,7 +39,8 @@ def test_benchmark_findings_are_in_the_source():
     chatgpt = validate_pattern((ROOT / "docs" / "chatgpt_corrected.md").read_text(encoding="utf-8"))
     assert gemini.overall_status == "NEEDS_REVIEW"
     assert len(gemini.errors) == 0 and len(gemini.warnings) == 1
-    assert len(gemini.not_checked) > 0
+    assert gemini.not_checked
+    assert not gemini.valid
     assert "row-end" in _messages(gemini)[0]
     assert chatgpt.overall_status == "ERROR"
     assert len(chatgpt.errors) == 1 and len(chatgpt.warnings) == 0
@@ -55,7 +57,11 @@ def test_six_to_eighteen_is_not_a_valid_sphere():
         "Round 3: (sc, inc) x 6 (18)\n"
     )
     assert bad.overall_status == "ERROR"
-    assert any("6 to 18" in message for message in _messages(bad))
+    assert any("consumes 12 stitches" in message for message in _messages(bad))
+    assert any(
+        "jumps from 6 to 18" in str(getattr(item, "message", item))
+        for item in bad.warnings
+    )
     assert good.overall_status == "PASS"
 
 

@@ -149,6 +149,7 @@ def run_stages(text: str) -> StageReport:
     errors.extend(unclosed_repeat(text))
     errors.extend(missing_star(text))
     errors.extend(decrease_cover(text))
+    errors.extend(repeat_consumption(text))
     warnings.extend(over_double(text))
     errors.extend(written_as_mismatch(text))
     errors.extend(eye_count(text))
@@ -173,7 +174,7 @@ def run_stages(text: str) -> StageReport:
     return StageReport(
         errors=_unique(errors),
         warnings=_unique(warnings),
-        engines_ran=[
+        engines_ran=list(dict.fromkeys([
             "dialect scope",
             "termination",
             "stitch reachability",
@@ -218,6 +219,7 @@ def run_stages(text: str) -> StageReport:
             "unclosed repeat",
             "missing star",
             "decrease cover",
+            "repeat consumption",
             "over-double increase",
             "written-as count",
             "eye count",
@@ -226,7 +228,7 @@ def run_stages(text: str) -> StageReport:
             "zero repeat",
             *batch_names(),
             *span_names(),
-        ],
+        ])),
         engines_skipped=list(_SKIPPED),
     )
 
@@ -351,13 +353,14 @@ def reachability(text: str) -> list[str]:
                 )
         if number is not None and previous is not None:
             loops[number - 1] = loops.get(number - 1, set())
-        if header and _STATED.search(stripped):
-            previous = int(_STATED.search(stripped).group(1))
+        stated_match = _STATED.search(stripped) if header else None
+        if header and stated_match and number is not None:
+            previous = int(stated_match.group(1))
             if re.search(r"\b(?:blo|flo|back loop|front loop)\b", scope, re.IGNORECASE):
                 loops[number] = {"other"}
             else:
                 loops[number] = set()
-        elif header and previous is not None:
+        elif header and previous is not None and number is not None:
             loops[number] = set()
     return _unique(errors)
 
@@ -1466,6 +1469,10 @@ def chain_too_short(text: str) -> list[str]:
         if not chain or not stated:
             continue
         length = int(chain.group(1))
+        if length == 0:
+            # The zero-chain rule reports this separately. Do not derive a
+            # negative capacity from the second-chain offset.
+            continue
         count = int(stated.group(1))
         limit = length - 1 if re.search(r"\b2nd\s+ch\b", line, re.IGNORECASE) else length
         if count > limit:
@@ -1527,9 +1534,159 @@ def decrease_cover(text: str) -> list[str]:
     return _unique(errors)
 
 
+def _simple_repeat_count(text: str) -> int | None:
+    """Accept only a wholly recognized, flat repeat expression."""
+    expression = text.strip().rstrip(".").strip()
+    stated = re.search(r"\s*\(\d+\)\s*$", expression)
+    if stated:
+        expression = expression[: stated.start()].strip()
+
+    match = re.fullmatch(
+        r"(?:\((?P<round>[^()\[\]]+)\)|\[(?P<square>[^()\[\]]+)\])"
+        r"\s*[x×]\s*(?P<count>\d+)",
+        expression,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        unit = match.group("round") or match.group("square")
+        count = int(match.group("count"))
+    else:
+        star = re.fullmatch(
+            r"\*(?P<unit>[^*]+)\*\s*(?:rep(?:eat)?\s+)?"
+            r"(?:(?P<times>\d+)\s+times|[x×]\s*(?P<multiplier>\d+))",
+            expression,
+            flags=re.IGNORECASE,
+        )
+        if not star:
+            return None
+        unit = star.group("unit")
+        count = int(star.group("times") or star.group("multiplier"))
+
+    if count < 1:
+        return None
+    atom = re.compile(
+        r"(?:[1-9]\d*\s+)?(?:sc|hdc|dc|tr|sl\s*st|inc|dec)",
+        re.IGNORECASE,
+    )
+    if not unit.strip() or any(
+        not atom.fullmatch(part.strip()) for part in unit.split(",")
+    ):
+        return None
+    return count
+
+
+def repeat_consumption(text: str) -> list[str]:
+    """Report only proven overconsumption in a simple, fully parsed repeat."""
+    from ..parser.normalizer import sanitize_pattern_text
+    from ..parser.parser import CrochetParser
+
+    parser = CrochetParser()
+    errors: list[str] = []
+    previous_count: int | None = None
+    previous_label: str | None = None
+    previous_number: int | None = None
+    previous_kind: str | None = None
+    context_targets = {"each_stitch_around", "each_stitch_across", "remaining"}
+    range_header = re.compile(
+        r"^(?:row|rnd|round|r)s?\.?\s*\d+\s*[-–—]\s*\d+",
+        re.IGNORECASE,
+    )
+
+    for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if _is_piece_line(line) or line.startswith("## "):
+            previous_count = None
+            previous_label = None
+            previous_number = None
+            previous_kind = None
+            continue
+
+        header = _HEADER.match(line)
+        if not header:
+            continue
+
+        kind = "row" if header.group(1).lower().startswith("row") else "round"
+        number = int(header.group(2))
+        if range_header.match(line):
+            previous_count = None
+            previous_label = None
+            previous_number = None
+            previous_kind = kind
+            continue
+        if (
+            previous_kind != kind
+            or previous_number is None
+            or number != previous_number + 1
+        ):
+            previous_count = None
+            previous_label = None
+
+        try:
+            instructions = parser._parse_instruction_text(header.group(3), line)
+        except Exception:
+            instructions = []
+
+        fully_parsed = bool(instructions) and all(
+            not instruction.is_ambiguous and not instruction.parse_warnings
+            for instruction in instructions
+        )
+        operations = [
+            operation
+            for instruction in instructions
+            for operation in (
+                list(instruction.operations) + list(instruction.repeat_unit or [])
+            )
+        ]
+        has_context = any(
+            operation.into_stitch in context_targets for operation in operations
+        )
+        simple_repeat_count = _simple_repeat_count(header.group(3))
+        consumption_error = False
+
+        if (
+            previous_count is not None
+            and fully_parsed
+            and not has_context
+            and len(instructions) == 1
+            and instructions[0].is_repeat_block
+            and instructions[0].repeat_count == simple_repeat_count
+            and simple_repeat_count is not None
+        ):
+            consumed = instructions[0].total_stitches_consumed
+            if consumed > previous_count:
+                label = header.group(1).title()
+                errors.append(
+                    f"Line {line_number}: {label} {number} consumes {consumed} "
+                    f"stitches but {previous_label} produced {previous_count} stitches."
+                )
+                consumption_error = True
+
+        stated = _STATED.search(line)
+        if fully_parsed and not has_context and stated and not consumption_error:
+            computed = sum(
+                instruction.total_stitches_produced for instruction in instructions
+            )
+            if computed == int(stated.group(1)):
+                previous_count = computed
+                previous_label = f"{header.group(1).title()} {number}"
+            else:
+                previous_count = None
+                previous_label = None
+        else:
+            previous_count = None
+            previous_label = None
+
+        previous_number = number
+        previous_kind = kind
+
+    return _unique(errors)
+
+
 def over_double(text: str) -> list[str]:
-    """Warn when a stated increase exceeds 2x; a ratio alone is not proof of error."""
-    warnings: list[str] = []
+    """Warn on a large stated increase; a ratio alone is not proof of error."""
+    warnings = []
     previous = None
     for line_number, line in enumerate(text.splitlines(), 1):
         if _is_piece_line(line) or line.startswith("## "):
@@ -1903,6 +2060,8 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
             if chain and stated:
                 length = as_int(chain.group(1))
                 count = int(stated.group(1))
+                if length == 0:
+                    continue
                 second = re.search(r"\b(?:2nd|second)\s+ch\b", raw, re.IGNORECASE)
                 limit = length - 1 if second else length
                 if count > limit:
@@ -2308,7 +2467,7 @@ def _weight(text: str):
     if not found:
         return None
     found.sort(key=lambda item: (-item[1], item[0]))
-    chosen = []
+    chosen: list[tuple[int, int, str, tuple[int, int]]] = []
     for at, length, name, band in found:
         if any(pos <= at and at + length <= pos + span for pos, span, _name, _band in chosen):
             continue

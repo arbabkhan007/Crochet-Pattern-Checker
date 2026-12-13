@@ -95,13 +95,13 @@ class CrochetParser:
         # Detect and populate pieces for multi-piece patterns
         from .parser import detect_pattern_pieces
 
-        piece_boundaries = detect_pattern_pieces(text)
+        piece_boundaries = detect_pattern_pieces(cleaned)
         if piece_boundaries and len(piece_boundaries) > 1:
             # Multi-piece pattern detected
             from ..model.pattern import PatternPiece
 
             # Parse each piece separately
-            text_lines = text.split("\n")
+            text_lines = cleaned.split("\n")
 
             for piece_info in piece_boundaries:
                 # Extract lines for this piece
@@ -139,7 +139,6 @@ class CrochetParser:
                         make_count=piece_info["make_count"],
                         rounds=self._parse_rounds(piece_content_lines),
                     )
-
                 pattern.pieces.append(piece)
 
         return pattern
@@ -366,18 +365,18 @@ class CrochetParser:
         return hook
 
     def _parse_gauge(self, text: str) -> Gauge | None:
-        """Read a gauge only when both counts are written. rnds is a row count."""
-        from ..model.yarn import Gauge
-
+        """Parse supported stitch/row gauges; leave unsupported text unparsed."""
+        unit_pattern = r"(inches|inch|in|cm|mm)"
         match = re.search(
-            r"(\d+)\s*sts?\s*(?:[x×]|and)\s*(\d+)\s*(?:rows?|rnds?|rounds?)\s*=\s*(\d+\.?\d*)\s*(in|cm|inch)",
+            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*(?:[x×]|and)\s*"
+            rf"(\d+)\s*(?:rows?|rnds?|rounds?)\s*=\s*"
+            rf"(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
             text,
             re.IGNORECASE,
         )
         if match:
-            unit = match.group(4).lower()
-            if unit in ("in", "inch"):
-                unit = "in"
+            raw_unit = match.group(4).lower()
+            unit = "in" if raw_unit.startswith("in") else raw_unit
             return Gauge(
                 stitches_per_unit=int(match.group(1)),
                 rows_per_unit=int(match.group(2)),
@@ -385,17 +384,23 @@ class CrochetParser:
                 unit=unit,
             )
 
+        # Single-axis gauge forms are retained for older patterns that state
+        # stitches around a measured width but omit a row count.
         match = re.search(
-            r"(\d+)\s*sts?\s*(?:around)?\s*(?:measures)?\s*(?:about)?\s*(\d+\.?\d*)\s*(mm|in|cm)",
+            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*"
+            rf"(?:around\s*)?(?:measures?\s*)?(?:about\s*)?(?:=\s*)?"
+            rf"(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
             text,
             re.IGNORECASE,
         )
         if match:
+            raw_unit = match.group(3).lower()
+            unit = "in" if raw_unit.startswith("in") else raw_unit
             return Gauge(
                 stitches_per_unit=int(match.group(1)),
                 rows_per_unit=1,
                 unit_size=float(match.group(2)),
-                unit=match.group(3).lower(),
+                unit=unit,
             )
         return None
 
@@ -680,6 +685,11 @@ class CrochetParser:
         if self._try_parse_compact_around_repeat(clean_text, instruction):
             return instruction
 
+        # Preserve repeat metadata (unit and multiplier), not just the
+        # expanded operations returned by a clause helper.
+        if self._try_parse_repeat_block(clean_text, instruction):
+            return instruction
+
         clause_operations = self._parse_clause_operations(clean_text)
         if clause_operations:
             instruction.operations = clause_operations
@@ -853,7 +863,7 @@ class CrochetParser:
             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
             text,
             re.IGNORECASE,
-        ) or re.match(r"join\s+(?:with\s+)?sl\s*st\b", text, re.IGNORECASE):
+        ):
             return [
                 ParsedOperation(
                     stitch_type=StitchType.SLIP_STITCH,
@@ -889,9 +899,11 @@ class CrochetParser:
                 into = "each_stitch_across"
             else:
                 into = "each_stitch_around"
-            return [ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)]
+            return [
+                ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)
+            ]
 
-        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE):
             return []
 
         times = re.match(
@@ -1615,6 +1627,7 @@ def _line_starts_new_section(line: str) -> bool:
         return True
     return False
 
+
 def detect_pattern_pieces(text: str) -> list[dict]:
     """
     Detect piece boundaries in multi-piece patterns.
@@ -1668,12 +1681,12 @@ def detect_pattern_pieces(text: str) -> list[dict]:
             make_match = re.search('\\(make\\s+(\\d+)\\)', raw_name, re.IGNORECASE)
             name = re.split('\\s*\\(', raw_name, maxsplit=1)[0].strip(" :")
             make_count = int(make_match.group(1)) if make_match else 1
-        elif caps or made:
-            match = caps or made
+        else:
+            match = caps if caps is not None else made
+            if match is None:
+                continue
             name = match.group(1).strip()
             make_count = int(match.group(2)) if match.group(2) else 1
-        else:
-            continue
 
         if (
             name.upper() in non_piece_words

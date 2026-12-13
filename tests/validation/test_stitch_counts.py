@@ -127,8 +127,12 @@ def test_foundation_and_clauses():
     assert scarf.errors == []
 
     boot = validate_pattern(open("examples/baby_booties.txt").read())
-    assert boot.overall_status == "PASS"
-    assert boot.errors == []
+    messages = [getattr(item, "message", str(item)) for item in boot.errors]
+    # Round 8 attempts 25 inputs against a 20-stitch previous round and states
+    # 15; it must not be silently accepted as the main-branch PASS expected.
+    assert boot.overall_status == "ERROR"
+    assert any("25" in message and "20" in message for message in messages)
+    assert not any("produce 10" in message for message in messages)
 
 
 def test_markdown_plain_round_and_joins():

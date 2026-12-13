@@ -1,32 +1,53 @@
 {
   "schema_version": 1,
+  "source_base_commit": "1aa750b45d7fbe0c0b7e662d602e97da3315d0b2",
   "ruleset_id": "CPC-RULESET-1",
   "review_status": "provisional",
-  "review_note": "These cases lock a small set of deterministic outputs. Their literal stitch arithmetic was checked, but independent human craft review and broader real-pattern review remain pending. They do not assess fit or target shape.",
+  "review_note": "Literal arithmetic and expected deterministic/review outcomes were checked locally. Independent human craft review, representative real-pattern review, and broad holdout evaluation remain pending. These cases do not assess fit or certify target shape.",
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "f266859152d08392cabc976b94cff51558ff208df196800f3f283964cee28941"
+      "sha256": "61dba3ca88bf11744e7f26239548a9ff40b111a23fe6103c14c6efd16e5e7f7e"
+    },
+    {
+      "path": "src/crochet_checker/validation/count_assessment.py",
+      "sha256": "ebb6c352d512621c82c83acd0f3b180aa9a3ea3248658299c1252861cf992e3d"
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "619981126c74e32da47ad0ca7e15c56e7d5bfabdbb1f15e350625de61ed98a9e"
+      "sha256": "3c3d5c4036fd2c053d4f864707c16e789a5d4d63ce6d6be0bcf6c04db379ec7b"
+    },
+    {
+      "path": "src/crochet_checker/validation/commercial_linters.py",
+      "sha256": "c4e049224fbd8d83490dec9f0f9876ffa8fa9c121526d65c4cd03924a124b72b"
+    },
+    {
+      "path": "src/crochet_checker/validation/joins.py",
+      "sha256": "74aec7e3ebf2a104485e4325df5be5bd2a067da0ac65f650d4f090f37050d836"
     },
     {
       "path": "src/crochet_checker/verification/stages.py",
-      "sha256": "749d3b0b7dc95aced7c10c1fdecfb6a05becad647352f48c06884234df63f862"
+      "sha256": "b96a9e698923584fa3a8baaf8c715aa6a95b1bfd8a7542455f0354c131fceaad"
     },
     {
       "path": "src/crochet_checker/verification/limits.py",
-      "sha256": "152af0009c5f282cabe26b7cfaf7e2f019da3ff584599f5ae8163a01e22909dc"
+      "sha256": "a66b213f495c19b189cc1a131f1b5aeddb02287ee9236f6f83acebcbb8d0aa3b"
     },
     {
       "path": "src/crochet_checker/verification/verdict.py",
-      "sha256": "b01c40d3aa55faf9e0c3a39e3e48c73d211b3d334c1810ce7672f10d0858410e"
+      "sha256": "2b152a5b6add4cf619792bcdb4618d35413c02ff7c3c537e19883524c9c9d46b"
+    },
+    {
+      "path": "src/crochet_checker/verification/batch.py",
+      "sha256": "03e7da1c5fcdf9ebc3c749dbaa055bf9900a31b273eb488320e52ca9eb558084"
+    },
+    {
+      "path": "src/crochet_checker/verification/span.py",
+      "sha256": "54ac8e6d1848939b17c6600b308eaf5aa52e24220b993f691c597a3bad6b7430"
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "0f58384194b47769103b5808a857db7c04d1924d1d4a0482c6809ec9d5ce7483"
+      "sha256": "2270a3c1ccd4ad1107acbeeb1b1f6314782467eb2c79cdc81f44c554ee7cd276"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",
@@ -34,7 +55,43 @@
     },
     {
       "path": "src/crochet_checker/parser/normalizer.py",
-      "sha256": "ebde4c82b6760db72f159c5bc26037d952f98fe9e232ad2d0c71ad7746e540f8"
+      "sha256": "cd8320b51a32289a3847677c5d9fabc179f6962395ae8a51b22181a74c688471"
+    },
+    {
+      "path": "src/crochet_checker/model/instruction.py",
+      "sha256": "f8163d2d3d7d889870b8a423f66c1e7318b1dfbfafc29781c6bb961b5cc76135"
+    },
+    {
+      "path": "src/crochet_checker/model/stitch.py",
+      "sha256": "d076595f02cdef0e0942ecf480886dadac632be68e6a827e033969ea781d290d"
+    },
+    {
+      "path": "src/crochet_checker/model/row.py",
+      "sha256": "582ebc0a9f5c49301760bbad1c61a88c9bf2b04aceede2c4aedc78f56c676446"
+    },
+    {
+      "path": "src/crochet_checker/model/pattern.py",
+      "sha256": "1f622cba5a5c2bd78839a43bd0446c507c3031d629a2953c872fd97350ce6bbc"
+    },
+    {
+      "path": "src/crochet_checker/ast/unroller.py",
+      "sha256": "b0aec19a2d7f590d3ce7fed8ab78776bd9b23f6c50db9659ae0f0330e9b8c559"
+    },
+    {
+      "path": "src/crochet_checker/engine/state_machine.py",
+      "sha256": "272893873f9dfae500f712f77d0727c261c7f38ae936197dfa265d9cb1032661"
+    },
+    {
+      "path": "src/crochet_checker/engine/assembly_graph.py",
+      "sha256": "bfc1b85bb4dcd536e9e5b41a580ccf22ab8b9b31e158c9fe9001907403a43add"
+    },
+    {
+      "path": "src/crochet_checker/lexer/glossary_extractor.py",
+      "sha256": "9fdd82a23643f28fb1cb42f1e1e1b9ecd26c8a0e3081a68d682ce3aa1fc5043d"
+    },
+    {
+      "path": "src/crochet_checker/lexer/markdown_parser.py",
+      "sha256": "fca1d519c9df566910b428fa53dea321dac73b0c0e0cbb726ec70f2226a88c0e"
     }
   ],
   "cases": [
@@ -43,10 +100,10 @@
       "pair_id": "simple-sphere-counts",
       "role": "corrected",
       "file": "sphere_valid_counts.txt",
-      "sha256": "17e25ecfefd2d69f9a18a6a18af36866730c2e04227f932829e56aadbd5a9a6f",
       "review_status": "provisional-objective-counts",
       "expected_status": "PASS",
-      "expected_findings": []
+      "expected_findings": [],
+      "sha256": "17e25ecfefd2d69f9a18a6a18af36866730c2e04227f932829e56aadbd5a9a6f"
     },
     {
       "id": "repeat-overconsumption-error",

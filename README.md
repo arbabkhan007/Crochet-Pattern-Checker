@@ -1,144 +1,34 @@
-<div align="center">
+# Crochet Pattern Checker
 
-# ðŸ§¶ Crochet Pattern Checker
+A deterministic checker for written crochet patterns. It parses US rounds and rows, counts stitches, and reports contradictions. The deterministic check does not use a language model to decide stitch counts.
 
-**Deterministic crochet pattern verification, visualization & PDF publishing â€” no AI guesswork.**
-
-Parse US rounds/rows, count every stitch, and catch contradictions before you hook a single loop.
-Gauge, yarn, hooks, USâ†”UK conversion, diagrams, 3D simulation, and printable sheets included.
-
-[![CI](https://github.com/arbabkhan007/Crochet-Pattern-Checker/actions/workflows/tests.yml/badge.svg)](https://github.com/arbabkhan007/Crochet-Pattern-Checker/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](./pyproject.toml)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](./pyproject.toml)
-
-**[Try the web app](#web-app)** Â· **[Quick start](#quick-start)** Â· **[API](#api)** Â· **[Commands](#commands)**
-
-</div>
-
-## âœ¨ Features
-
-- âœ… **Stitch-count validation** â€” repeats, increases/decreases math, round order, chain length, seams, eye counts
-- ðŸ“Š **Visualize** â€” 2D diagrams, stitch maps, assembly & geometry maps, 3D simulation (OBJ/glTF/SVG export)
-- ðŸ“ **Gauge calculator** â€” swatch â†’ finished size (in/cm), stitches-for-size
-- ðŸ§µ **Yarn & hooks** â€” yardage estimates, hook recommendations from Craft Yarn Council standards, WPI â†’ weight
-- ðŸ”€ **US â†” UK converter** â€” word-boundary-safe terminology translation
-- ðŸ“„ **Shareable HTML reports** â€” verdict, stitch-count ladder, findings; printable pattern sheets (WeasyPrint PDF)
-- ðŸŒ **Web app + REST API** â€” FastAPI with CORS, OpenAPI docs at `/docs`, Docker one-command deploy
-- ðŸ”’ **Deterministic & honest** â€” written counts only; estimates always name their assumptions. No photo counting, no invented sizes.
-- 🧩 **Axiom engine** — formal, explainable verification that a pattern is *constructible as written*: proves non-negative counts, executability on the virtual hook, stated-count agreement, a real foundation, bounded growth, form closure and unimodal topology — no physical prototype needed. Axiom sets are pluggable via a safe DSL for other crafts.
-
-## ðŸš€ Quick start
-
-```bash
-git clone https://github.com/arbabkhan007/Crochet-Pattern-Checker.git
-cd Crochet-Pattern-Checker
-python -m pip install -e ".[dev]"
-
-# Check a pattern (exit 1 on errors)
-crochet-check check examples/amigurumi.txt
-
-# Prove a pattern is constructible (axiom engine, no physical test)
-crochet-check verify examples/amigurumi.txt
-
-# Run all four layers and save a report (without --pdf/sign-offs it is not release-ready)
-crochet-check validate-all examples/amigurumi.txt --output output/release-audit.json
-
-# Web app (UI + API)
-crochet-check serve --port 8000
-# â†’ http://localhost:8000  Â·  API docs at /docs
-
-# Or with Docker
-docker compose up --build
-```
-
-## ðŸŒ Web app
-
-Tabs: **Check** Â· **Visualize** Â· **Gauge & Yarn** Â· **US â†” UK** Â· **Report** â€” dark-mode aware, responsive, no external assets.
-
-## ðŸ”Œ API
-
-| Endpoint | What it does |
-|---|---|
-| `POST /api/check` | Validate a pattern â†’ verdict, score, errors, warnings |
-| `POST /api/render` Â· `/api/simulate` | Diagrams, stitch maps, 3D simulation |
-| `POST /api/gauge` | Gauge swatch â†’ finished size (estimate) |
-| `POST /api/chart` | Stitch-count ladder and silhouette from written counts |
-| `POST /api/verify` | Axiom-engine proof a pattern is constructible (no physical test) |
-| `GET /api/verify/axioms` | Catalog of axioms that run for a craft |
-| `POST /api/yarn` Â· `GET /api/hooks` | Yardage estimate Â· hook recommendation |
-| `POST /api/convert` | US â†” UK terminology conversion |
-| `POST /api/report` Â· `/api/pdf` | Shareable HTML report Â· printable sheet |
-| `GET /api/health` Â· `/api/version` | Liveness & version |
-
-## âŒ¨ï¸ Commands
-
-| Command | What it does |
-|---|---|
-| `crochet-check check <file>` | Validate stitch counts (exit 1 on errors) |
-| `crochet-check gauge -s 40 -r 40 --sts-per-4in 20 --rows-per-4in 20` | Finished size from a swatch |
-| `crochet-check convert <file> --to us-to-uk` | Convert terminology |
-| `crochet-check report <file> -o report.html` | Shareable HTML report |
-| `crochet-check render` / `simulate` / `render-3d` | Diagrams, stitch maps, 3D meshes |
-| `crochet-check measure` / `yarn-calc` / `progress` | Estimates & round checklist |
-| `crochet-check pdf` / `diff` / `export` / `explain` / `standards` | Printable sheets, diffs, exports, reference |
-| `crochet-check serve` | Web app + API |
-| `crochet-check verify <file>` | Axiom-engine constructibility proof (no physical test) |
-| `crochet-check validate-all <file> --pdf <file.pdf>` | Four-layer report and fail-closed release gate; see [docs](docs/four_layer_validation.md) |
-
----
-
-
-Version 1.0.0. Repository: [arbabkhan007/Crochet-Pattern-Checker](https://github.com/arbabkhan007/Crochet-Pattern-Checker).
+Version 1.0.0 · [Repository](https://github.com/arbabkhan007/Crochet-Pattern-Checker)
 
 ## What a result means
 
-The checker analyzes written pattern text. `PASS` means only that deterministic checks reported no errors or warnings; it is not proof of physical construction, photo or chart interpretation, measured gauge, fit, or safety. Optional specialist reviews may add textual findings, but they neither replace the deterministic verdict nor verify a made object. Unparsed instructions are surfaced as not checked, and estimates keep their assumptions visible.
+`PASS` means the written checks that ran found no errors or warnings. It does not certify physical construction, fit, gauge, safety, or the interpretation of every sentence. `NEEDS_REVIEW` means some count or instruction could not be fully verified; consult the `not_checked` details. The report also exposes its `valid` value, count assessments, and stitch-count report.
 
-See [Detailed result semantics](docs/result-semantics.md) for stable rule IDs, `NEEDS_REVIEW`, the checks that run, and concrete examples.
+The `check` command prints errors, warnings, lines not checked, purchase limitations, and checks that were not run. It does not count stitches from photographs or interpret chart images. A reported measurement or yarn quantity is an estimate, not a measured result.
 
-## Web companion (optional)
+A line beginning with `>` is treated as a quotation, and a prohibition such as `do not` is not treated as an instruction. The checker recognizes written closure and assembly references such as `Cinch shut` and `sew head to body`; these do not prove that a physical piece was made.
 
-`web/studio/` is a browser companion for this checker: pattern library, row counter, PDF and web
-import, a pattern canvas, courses, and a photo texture aid. It is built with React and TypeScript and
-is separate from the Python package.
-
-It does not change what this checker does. The studio calls `POST /api/check` and shows that verdict;
-the Python engine still owns parsing, validation and measurement. The studio's own score is labelled
-in its interface as a browser-side pre-check.
-
-```bash
-cd web/studio
-npm install
-npm run build
-cd ../..
-uvicorn crochet_checker.web.app:app --port 8000
-```
-
-Open `http://localhost:8000/studio/`. The root UI at `/` also includes the checker, visualization,
-gauge/yarn, conversion, and report tools. Without a built `web/studio/dist`, only the `/studio` mount
-is skipped; the root UI and API remain available.
-
-The photo aid measures image texture and ranks stitches by fit. It is not a chart image detector and
-it does not count a photo, so it does not change the non-goals listed above.
-
-## Install
+## Quick start
 
 ```bash
 git clone https://github.com/arbabkhan007/Crochet-Pattern-Checker.git
 cd Crochet-Pattern-Checker
 python -m pip install -e ".[dev]"
-```
 
-PDF generation also needs WeasyPrint and its system libraries. The other checks do not.
-
-## Check a pattern
-
-```bash
 crochet-check check examples/amigurumi.txt
+crochet-check verify examples/amigurumi.txt
+crochet-check serve --port 8000
 ```
 
-A correct start for a 6-stitch sphere is:
+PDF output may require WeasyPrint and its system libraries. See the project configuration for the supported optional dependencies.
+
+## Count-safety example
+
+This is a valid start for a six-stitch sphere:
 
 ```text
 Round 1: 6 sc into magic ring (6)
@@ -147,79 +37,46 @@ Round 3: (sc, inc) x 6 (18)
 Round 4: (2 sc, inc) x 6 (24)
 ```
 
-`Round 2: (sc, inc) x 6 (18)` after a 6-stitch round is an error. That round uses 12 stitches and more than doubles the count. It is not a valid example.
+`Round 2: (sc, inc) x 6 (18)` after a six-stitch round is an error: the repeat consumes 12 input stitches when only 6 are available. A count change greater than twofold is a review warning on its own, not proof of an error. A declared total does not repair an over-consumed or otherwise unverified sequence.
 
-Exit status is 1 when the report has an error. Warnings do not change the exit status. `PASS_WITH_WARNINGS` is still a completed check.
+## Commands
 
-## What the checker catches
-
-On written US instructions it checks stitch counts, repeats, increases that more than double, decreases that miss their count, round order, dialect scope, a chain that is too short for the stated count, a missing repeat star, an eye count that disagrees with its materials line, a seam whose two stitch counts disagree, and an inch edge sewn to a much shorter edge. The lesson files under `consensus_lessons/` are the proofs: each wrong file is not clean, and each corrected file passes.
-
-`docs/spec_gap.md` is the inventory. If this README and that file disagree, the file is the detailed list and this page is the contract.
-
-## Commands that also exist
-
-| Command | What it does | What it does not do |
-|---|---|---|
-| `crochet-check check` | Runs the written checker | Does not invent counts from a photo |
-| `crochet-check render` | Writes 2D diagrams, a stitch map, a 3D stitch file, a stitch table, an assembly map, a geometry map, and a shape mesh | Does not read a chart image. Geometry is a stitch count, not a millimetre. The shape mesh does not track each loop |
-| `crochet-check render-3d` | Writes the shape mesh, one point per written stitch, the 2D stitch map, the stitch table, the assembly map, and the geometry map | The shape mesh does not track each loop. Geometry is not a millimetre. A color comment is a written label, and an assembly line is not a stitch map |
-| `crochet-check simulate` | Places one point per written stitch and writes the 2D map, 3D points, stitch table, assembly map, geometry map, and shape mesh. A color is shown only when the round names one color letter | Not a photo, not a measured size, not a guessed stitch join, and not an invented dye. Geometry is not a millimetre |
-| `crochet-check measure` | Estimates measurements from the parsed piece and names the untested gauge | Does not replace a gauge swatch and does not invent a finished size |
-| `crochet-check pdf` | Writes a printable sheet with template, page size, landscape, duplex facing pages, crop marks, PDF bookmarks, a count ladder, a text fingerprint, large print, ink saver, a binding margin, parsed-round charts, a written-stitch map, a written color key, count changes, round marks, and empty worked boxes. A .pdf path uses WeasyPrint when installed | Does not certify the pattern, read a chart image, invent a gauge, or change the check. The stitch map is not a measured size |
-| `crochet-check explain` | Names the written result in words | Does not call a chat model, invent a finished size, or override the stitch count |
-| `crochet-check yarn-calc` | Rough yardage estimate | Not weighed, not a finished size, and not a substitute for a measured swatch |
-| `crochet-check progress` | Local round checklist | Not a validator |
-| `crochet-check diff` | Compares the written stitch counts of two files | Does not call a count change a cone or a disk, and does not measure a shape |
-| `crochet-check export` | Writes the existing stitch points as obj or gltf, the stitch map as svg, or the sheet as html | Does not write InDesign, does not use millimetres, and does not certify a print file |
-
-## Coordinated multi-model review (optional)
-
-The normal checker remains deterministic and does not call hosted chat. The optional `/consensus` dashboard and `/api/consensus/runs` endpoint run a coordinated specialist review only after providers are explicitly selected and a user submits a pattern.
-
-Set `CROCHET_CONSENSUS_PROVIDERS` to the provider IDs to run (for example, `openai,anthropic`). Supported IDs are `openai`, `anthropic`, `google`, `xai`, `deepseek`, `mistral`, `meta_llama`, `qwen`, and `openai_compatible`; configure each selected provider's real API key (when required), explicit model ID, and custom base URL (when required) in the server environment. Credentials stay server-side. Local readiness means only that configuration is present; it is not a live model, quota, or credential check. An omitted provider selection means no hosted models are called. See `.env.example` for the supported settings; do not commit real credentials.
-
-Each selected provider is assigned a specialist role, whether or not its configuration is ready; only selected, ready providers are called. The defaults cycle through stitch arithmetic, construction/assembly, instruction clarity, materials completeness, and adversarial counterexample review; `CROCHET_ROLE_<PROVIDER_ID>` can assign a role explicitly. Independent reviews run concurrently within the configured concurrency limit. Successful independent reviews are then cross-examined anonymously and adversarially; failed, missing, skipped, or unconfigured participants are never represented as completed reviews.
-
-Every completed attempt returns and stores a structured report with role assignments, per-phase calls, model participation and failures, source-grounded findings, disagreements, open questions, consensus-policy checks, and a reason whenever consensus was not reached. A consensus label is withheld unless the configured participation, role, phase, evidence, and support-threshold policy is satisfied. A catastrophic orchestration failure is also stored as a fail-closed report, with participation marked unknown when it cannot be confirmed. Run history is local SQLite at `.crochet_consensus/history.sqlite3` by default; protect it because it contains submitted pattern text.
-
-The deterministic checker remains authoritative for the rules it verifies. AI findings are advisory, cannot override deterministic arithmetic, and do not certify physical construction, gauge, fit, safety, or quality. Proposed corrections remain separate drafts and must be revalidated.
-
-## Examples
-
-| File | Result |
+| Command | Purpose and limits |
 |---|---|
-| `examples/amigurumi.txt` | PASS |
-| `examples/simple_hat.txt` | PASS |
-| `examples/scarf.txt` | PASS |
-| `examples/baby_booties.txt` | ERROR, 4 |
-| `examples/intentionally_broken_pattern.txt` | ERROR, 3 |
-| `examples/mini_sphere.txt` | ERROR, 4, plus 1 warning |
+| `check <file>` | Deterministic written-pattern check; exits nonzero when the report is invalid. |
+| `verify <file>` | Axiom-engine constructibility proof; it is not a physical test. |
+| `validate-all <file>` | Four-layer report and release gate; release readiness also requires the requested artifact and human sign-offs. |
+| `render`, `render-3d`, `simulate` | Written-count diagrams, maps, and geometry; not chart-image interpretation or measured dimensions. |
+| `measure`, `gauge`, `yarn-calc` | Estimates from written counts or an entered swatch gauge; not measurements of a made piece. |
+| `convert`, `standards`, `diff`, `export` | Terminology conversion, standards lookup, count comparison, and exports of existing written representations. |
+| `pdf`, `report`, `explain`, `progress` | Printable/report output, rule-based explanation, and a local round checklist. |
+| `image` | Creates a placeholder cover by default; an image provider may be configured separately. It does not analyze stitches in an image. |
+| `config` | Shows or sets provider configuration. Keep any configured credentials private. |
+| `serve` | Starts the web UI and REST API. |
 
-## Benchmarks that still report a finding
+The normal checker is deterministic. Optional provider-based or consensus review is separate and advisory; it cannot override deterministic stitch-count findings or certify a made object.
 
-The three viewpoint files are kept as pasted. The checker is not edited to hide their findings.
+## Web app and API
 
-- `docs/gemini_corrected.md`, whole file: `PASS_WITH_WARNINGS`. A short-row turn does not state the row-end stitches.
-- `docs/chatgpt_corrected.md`, whole file: `ERROR`. A seam of 3 stitches cannot close 4 stitches.
+The web app includes checking, visualization, gauge/yarn, conversion, and reporting tools. The API includes pattern checking, rendering/simulation, gauge, chart, verification, yarn/hooks, conversion, reports/PDF, health, and version routes. API documentation is available at `/docs` while the server is running.
 
-Those are findings in the source text, not a failed install.
+## Example regression patterns
+
+| File | Expected result |
+|---|---|
+| `examples/amigurumi.txt` | `PASS` |
+| `examples/simple_hat.txt` | `PASS` |
+| `examples/scarf.txt` | `PASS` |
+| `examples/baby_booties.txt` | `ERROR` (four findings) |
+| `examples/intentionally_broken_pattern.txt` | `ERROR` (four findings, including over-consumption) |
+| `examples/mini_sphere.txt` | `ERROR` (four findings) and one warning |
+
+These are regression examples, not independent craft review or proof of general coverage. The golden fixture set is deliberately small and remains provisional; see `tests/golden_fixtures/README.md`.
 
 ## Tests
 
 ```bash
-python -m pytest tests/test_contract.py tests/test_stages.py tests/test_verdict.py tests/test_span.py tests/validation -q
-python scripts/check_consensus.py
+python -m pytest -q
 ```
 
-`tests/test_span.py` proves 5,000 impossible sentences. Those sentences are cases of the general checks. They are not 5,000 named engines.
-
-## Published standards
-
-Yarn weights 0-7, hooks, needles, steel pairs, and terms are in `docs/standards.md`.
-Source: Craft Yarn Council's www.YarnStandards.com. Size 8 is announced and not numbered.
-These tables do not change a check result.
-
-## Not in this package
-
-`experimental/` is not imported and is not part of this contract. A module that is not named on this page is not a feature of the checker.
+`tests/test_span.py` includes 5,000 generated sentence cases. That is synthetic test coverage, not evidence of broad real-pattern performance or 5,000 independent rules. The `learning_pairs/` files are regression probes; they are not a substitute for independent human craft review.

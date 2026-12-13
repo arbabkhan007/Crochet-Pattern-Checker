@@ -15,7 +15,6 @@ from .chains import ChainAllocation, TurningChainRulesEngine
 from .commercial_linters import AssemblyInterfaceValidator, FabricDensityCalculator
 from .corners import CornerMismatchError, CornerSequenceValidator
 from .exhaustion import ExhaustionReport, OrphanedStitchAnalyzer, OrphanedStitchError
-from .reporter import PatternReporter
 from .four_layer import FourLayerValidationPipeline, validate_four_layers
 from .pipeline_models import (
     FindingSeverity,
@@ -26,8 +25,11 @@ from .pipeline_models import (
     verify_report_digest,
 )
 from .publication_quality import audit_publication_quality, compare_pdf_anchors
+from .reporter import PatternReporter
 from .validator import (
+    FindingRecord,
     PatternValidator,
+    RULESET_ID,
     Severity as CompilerSeverity,
     ValidationError,
     ValidationReport,
@@ -35,7 +37,7 @@ from .validator import (
     validate_pattern,
 )
 
-# cli.py imports Severity; the compiler enum remains the compatibility object.
+# Preserve the enum identity used by legacy CLI consumers.
 Severity = CompilerSeverity
 
 try:
@@ -47,11 +49,11 @@ try:
     )
     from .text_counts import validate_stitch_counts_text
 except ImportError:
-    validate_stitch_counts = None
-    validate_stitch_counts_text = None
     StitchCountReport = None
     StitchCountValidator = None
     ValidationFinding = None
+    validate_stitch_counts = None
+    validate_stitch_counts_text = None
 
 
 class OverallStatus(str, _Enum):
@@ -75,6 +77,7 @@ __all__ = [
     "CornerSequenceValidator",
     "ExhaustionReport",
     "FabricDensityCalculator",
+    "FindingRecord",
     "FindingSeverity",
     "FourLayerReport",
     "FourLayerValidationPipeline",
@@ -90,6 +93,7 @@ __all__ = [
     "PatternValidator",
     "PipelineFinding",
     "PostStitchFoundationValidator",
+    "RULESET_ID",
     "Severity",
     "ShortRowPerimeterChecker",
     "SpatialFitChecker",

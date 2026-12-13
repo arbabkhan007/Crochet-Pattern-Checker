@@ -49,7 +49,12 @@ def find_join_interfaces(text: str) -> list[JoinInterface]:
         parent = names[0] if names else "parent"
         child = names[1] if len(names) > 1 else "child"
         found.append(
-            JoinInterface(parent, child, int(skipped.group(1)), int(other.group(1)))
+            JoinInterface(
+                parent,
+                child,
+                int(skipped.group(1)),
+                int(other.group(1)),
+            )
         )
     return found
 

@@ -1,16 +1,45 @@
-"""What a passing result does not mean.
+"""Coverage notes and explicit limits for the written-text checker.
 
-These notes are not errors. A photo and a chart image are not opened.
-A cinch with no number, and a lowercase sew line, are read by the written
-checks. They are not listed here.
+Numbered row/round bodies that the parser cannot fully analyze are review
+items. Prose-only assembly or unread-instruction notes remain informational;
+they are not errors and do not, by themselves, change a verdict.
+
+A photo and a chart image are not opened. A cinch with no number and a
+lowercase sew line are read by the written checks. They are not listed as
+unread instructions.
 """
 
 from __future__ import annotations
 
 import re
 
+from ..parser.grammar import is_row_header
+from ..parser.normalizer import sanitize_pattern_text
+from ..parser.parser import CrochetParser
+
+
+SKIPPED = (
+    "chart image detector",
+    "photo stitch classifier",
+    "hosted language model",
+    "vision training set",
+    "process cluster",
+)
+
+
+def skipped_line() -> str:
+    return (
+        "Not run: a chart image, a photo stitch count, a hosted model, "
+        "a vision training set, and a process cluster."
+    )
+
+
 def has_unparsed_repeat_suffix(body: str) -> bool:
-    """Detect a parsed-looking flat repeat followed by ignored alternative text."""
+    """Detect a parsed-looking repeat prefix followed by unparsed text.
+
+    This is a coverage signal, never proof of a stitch-count error. The caller
+    requires the parser to indicate incomplete coverage before reporting it.
+    """
     candidate = body.strip().rstrip(".").strip()
     stated = re.search(r"\s*\(\d+\)\s*$", candidate)
     if stated:
@@ -34,22 +63,19 @@ def has_unparsed_repeat_suffix(body: str) -> bool:
 
 
 def parser_coverage_notes(text: str) -> list[str]:
-    """Audit only recognized Row/Round headers for empty or partly parsed bodies."""
-    from ..parser.grammar import is_row_header
-    from ..parser.normalizer import sanitize_pattern_text
-    from ..parser.parser import CrochetParser
-
+    """Audit recognized row/round headers for empty or partly parsed bodies."""
     parser = CrochetParser()
     notes: list[str] = []
     for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
         line = raw.strip()
-        if not line or line.startswith(">") or line.startswith("```"):
+        if not line or line.startswith((">", "|", "```")):
             continue
         candidate = line
         for marker in ("- ", "* ", "+ "):
             if candidate.startswith(marker):
                 candidate = candidate[len(marker) :].strip()
                 break
+
         is_header, _, _, body, _ = is_row_header(candidate)
         if not is_header:
             continue
@@ -58,6 +84,7 @@ def parser_coverage_notes(text: str) -> list[str]:
                 f"Line {line_number}: row/round header has no instruction body to verify."
             )
             continue
+
         try:
             instructions = parser._parse_instruction_text(body.strip(), line)
         except Exception:
@@ -66,8 +93,6 @@ def parser_coverage_notes(text: str) -> list[str]:
             instruction.is_ambiguous or bool(instruction.parse_warnings)
             for instruction in instructions
         )
-        # A tail after a repeat is review-worthy only when the parser also
-        # signals incomplete coverage; valid repeat-plus-clause lines are read.
         if has_unparsed_repeat_suffix(body) and not_fully_parsed:
             notes.append(
                 f"Line {line_number}: text after the repeat may be unparsed; "
@@ -81,24 +106,8 @@ def parser_coverage_notes(text: str) -> list[str]:
     return notes
 
 
-SKIPPED = (
-    "chart image detector",
-    "photo stitch classifier",
-    "hosted language model",
-    "vision training set",
-    "process cluster",
-)
-
-
-def skipped_line() -> str:
-    return (
-        "Not run: a chart image, a photo stitch count, a hosted model, "
-        "a vision training set, and a process cluster."
-    )
-
-
 def unread_notes(text: str) -> list[str]:
-    """Return parser-coverage and existing prose/assembly notes without duplication."""
+    """Return parser coverage and prose/assembly notes without duplication."""
     items = parser_coverage_notes(text) + unread_instruction_lines(text) + assembly_gaps(text)
     return list(dict.fromkeys(items))
 
@@ -114,14 +123,11 @@ def purchase_blockers() -> list[str]:
 
 
 def assembly_gaps(text: str) -> list[str]:
-    """Read sew and flatten lines that do not give a comparable count.
-
-    The count is not guessed. A missing number is named, not passed.
-    """
-    notes = []
-    made = {}
+    """Name sew/flatten lines whose written counts cannot be compared."""
+    notes: list[str] = []
+    made: dict[str, int] = {}
     for line in text.splitlines():
-        if line.lstrip().startswith(">") or _PROHIBITION.search(line):
+        if line.lstrip().startswith((">", "|")) or _PROHIBITION.search(line):
             continue
         match = re.search(
             r"\b([A-Za-z][A-Za-z]+)\s*(?:\(make\s+(\d+)\)|[—–-]\s*make\s+(\d+)\b)",
@@ -129,34 +135,32 @@ def assembly_gaps(text: str) -> list[str]:
             re.IGNORECASE,
         )
         if match:
-            count = int(match.group(2) or match.group(3))
-            made[match.group(1).lower()] = count
-    named = set()
+            made[match.group(1).lower()] = int(match.group(2) or match.group(3))
+
+    named: set[str] = set()
     flatten = False
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith(">") or line.startswith("#") or _PROHIBITION.search(line):
+        if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
             continue
         if re.search(r"\bflatten\b", line, re.IGNORECASE) and len(re.findall(r"\d+", line)) < 2:
             flatten = True
-        if re.search(r"\d", line):
-            continue
-        if not re.search(r"\b(?:sew|attach)\b", line, re.IGNORECASE):
+        if re.search(r"\d", line) or not re.search(r"\b(?:sew|attach)\b", line, re.IGNORECASE):
             continue
         for name, count in made.items():
-            if name in named:
+            if name in named or not re.search(rf"\b{re.escape(name)}s?\b", line, re.IGNORECASE):
                 continue
-            if re.search(rf"\b{name}s?\b", line, re.IGNORECASE):
-                named.add(name)
-                notes.append(
-                    f"{name} is made {count} times, but the sew line does not say how many. "
-                    "The count was not guessed."
-                )
+            named.add(name)
+            notes.append(
+                f"{name} is made {count} times, but the sew line does not say how many. "
+                "The count was not guessed."
+            )
     if flatten:
         notes.append(
             "A flatten line does not give two stitch counts, so the seam was not compared."
         )
     return notes
+
 
 _INSTRUCTION = re.compile(
     r"^(?:row|rnd|round|r)s?\.?\s*\d+"
@@ -169,7 +173,7 @@ _INSTRUCTION = re.compile(
     re.IGNORECASE,
 )
 _CINCH = re.compile(r"\bcinch", re.IGNORECASE)
-_SEW = re.compile(r"(?<![A-Za-z])sew\s+[a-z]+\s+to\s+[a-z]+\b")
+_SEW = re.compile(r"(?<![A-Za-z])sew\s+[a-z]+\s+to\s+[a-z]+\b", re.IGNORECASE)
 _PROHIBITION = re.compile(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", re.IGNORECASE)
 
 
@@ -180,11 +184,7 @@ def _plain(line: str) -> str:
 
 
 def _consumed_lines(text: str) -> set[str] | None:
-    """Lines the parser attached to a round or row.
-
-    None means the parser could not be asked. That is not evidence that
-    every line was unread.
-    """
+    """Lines attached to a parsed row or round; None means parsing failed."""
     try:
         from ..parser.parser import parse_pattern
 
@@ -199,20 +199,12 @@ def _consumed_lines(text: str) -> set[str] | None:
     found: set[str] = set()
     for item in items:
         source = str(getattr(item, "source_text", None) or "")
-        for raw in source.splitlines():
-            stripped = raw.strip()
-            if not stripped:
-                continue
-            found.add(_plain(stripped))
+        found.update(_plain(raw.strip()) for raw in source.splitlines() if raw.strip())
     return found
 
 
 def unread_instruction_lines(text: str) -> list[str]:
-    """Name stitch lines the parser did not count.
-
-    These are not errors. A quoted line and a prohibition are not
-    instructions. A cinch and a lowercase sew line have their own checks.
-    """
+    """Name likely stitch lines the parser did not count; these are not errors."""
     consumed = _consumed_lines(text)
     if consumed is None:
         return []
@@ -220,18 +212,14 @@ def unread_instruction_lines(text: str) -> list[str]:
     hidden = 0
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith(">") or line.startswith("#"):
-            continue
-        if _PROHIBITION.search(line):
+        if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
             continue
         plain = _plain(line)
         if not plain or not _INSTRUCTION.search(plain):
             continue
         if _CINCH.search(line) and not re.search(r"\d", line):
             continue
-        if _SEW.search(line):
-            continue
-        if plain in consumed:
+        if _SEW.search(line) or plain in consumed:
             continue
         if len(notes) >= 8:
             hidden += 1

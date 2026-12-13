@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+# Keep the larger cache for the generated 5,000-case span proof suite.
 re._MAXCACHE = 4096
 from dataclasses import dataclass
 

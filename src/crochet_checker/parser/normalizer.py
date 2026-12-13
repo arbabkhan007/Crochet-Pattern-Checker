@@ -179,5 +179,7 @@ def sanitize_pattern_text(raw_text: str) -> str:
     text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
     text = re.sub(r"__(.+?)__", r"\1", text)
     text = re.sub(r"`([^`]+)`", r"\1", text)
+    # A single hash is a title. ## and deeper are piece headings and must
+    # survive, or the stitch counter glues the next piece onto the last round.
     text = re.sub(r"(?m)^[ \t]*#(?!#)[ \t]*", "", text)
     return text
