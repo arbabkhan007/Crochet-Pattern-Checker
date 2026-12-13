@@ -39,14 +39,14 @@ class MarkdownParser:
             elif section_type == "piece":
                 # A heading is only the name. Older splits bundled later
                 # rounds into this section; keep those as rounds, not the name.
-                piece_lines = [line for line in section_content.split('\n')]
+                piece_lines = [line for line in section_content.split("\n")]
                 piece_name = next((line.strip() for line in piece_lines if line.strip()), "Main")
                 construction_type = self._detect_construction_type(section_content)
                 current_piece = PieceNode(
                     name=piece_name, construction_type=construction_type
                 )
                 pattern.add_piece(current_piece)
-                leftover = '\n'.join(piece_lines[1:])
+                leftover = "\n".join(piece_lines[1:])
                 if leftover.strip():
                     for round_node in self._parse_rounds(leftover, line_number):
                         current_piece.add_round(round_node)

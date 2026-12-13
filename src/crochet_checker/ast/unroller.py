@@ -209,11 +209,12 @@ class ASTUnroller:
         )
         if not re.search(r"\beach\b|\bfrom\s+hook\b", text, flags=re.IGNORECASE):
             for match in stitch_pattern.finditer(text):
+                count = int(match.group(1) or 1)
                 instructions.append(
                     InstructionNode(
                         action="stitch",
                         stitch_type=re.sub(r"\s+", "", match.group(2).lower()),
-                        count=int(match.group(1) or 1),
+                        count=count,
                         line_number=line_number,
                     )
                 )

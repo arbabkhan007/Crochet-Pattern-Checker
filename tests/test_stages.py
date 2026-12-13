@@ -1,5 +1,6 @@
 from crochet_checker.validation.validator import validate_pattern
 from crochet_checker.verification import inspect_photo, read_chart_image, run_stages
+from crochet_checker.verification.stages import repeat_consumption
 
 
 def _messages(report):
@@ -371,6 +372,9 @@ def test_a_line_cannot_state_two_endings():
     assert "does not join every round" in blob(spiral)
     assert "does not join every round" not in blob(no_join)
     assert "does not join every round" in blob(later)
+    assert "The line says to join and not to join" in blob(
+        "Join with a slip stitch and don't join.\n"
+    )
     assert "not to stuff, then stuffs" in blob(banned)
     assert "not to stuff, then stuffs" not in blob(allowed)
     assert "make 2 and make 3" in blob(copies)
@@ -557,6 +561,106 @@ def test_skipped_engines_stay_named():
     assert "photo stitch classifier" in report.engines_skipped
     assert "process cluster" in report.engines_skipped
     assert "stitch reachability" in report.engines_ran
+    assert "repeat consumption" in report.engines_ran
+
+
+def test_simple_repeat_overconsumption_is_an_objective_error():
+    text = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: (sc, inc) x 6 (18)\n"
+    )
+    report = run_stages(text)
+
+    assert any("Round 2 consumes 12 stitches" in item for item in report.errors)
+
+
+def test_repeat_consumption_only_reports_wholly_recognized_simple_repeats():
+    excessive = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: (sc, inc) x 6 (18)\n"
+    )
+    assert repeat_consumption(excessive) == [
+        "Line 2: Round 2 consumes 12 stitches but Round 1 produced 6 stitches."
+    ]
+
+    exact_cover = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: (sc, inc) x 3 (9)\n"
+    )
+    assert repeat_consumption(exact_cover) == []
+
+    star_repeat = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: *sc, inc* 3 times (9)\n"
+    )
+    assert repeat_consumption(star_repeat) == []
+
+
+def test_repeat_consumption_skips_trailing_alternatives_and_unsupported_text():
+    alternative = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: (sc, inc) x 6 (18) or (sc, inc) x 3 (9)\n"
+    )
+    unsupported_tail = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: (sc, inc) x 6 (18), then adjust as needed\n"
+    )
+    assert repeat_consumption(alternative) == []
+    assert repeat_consumption(unsupported_tail) == []
+
+
+def test_repeat_consumption_requires_verified_consecutive_same_kind_rows():
+    unverified_previous = (
+        "Round 1: 6 sc into magic ring (7)\n"
+        "Round 2: (sc, inc) x 6 (18)\n"
+    )
+    skipped_number = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 3: (sc, inc) x 6 (18)\n"
+    )
+    piece_boundary = (
+        "Head\nRound 1: 6 sc into magic ring (6)\n"
+        "Arm\nRound 2: (sc, inc) x 6 (18)\n"
+    )
+    row_to_round = (
+        "Row 1: 6 sc across (6)\n"
+        "Round 2: (sc, inc) x 6 (18)\n"
+    )
+    for text in (unverified_previous, skipped_number, piece_boundary, row_to_round):
+        assert repeat_consumption(text) == []
+
+
+def test_context_dependent_instruction_is_not_proven_by_repeat_consumption():
+    text = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: inc in each st around (12)\n"
+    )
+    assert repeat_consumption(text) == []
+
+
+def test_more_than_doubling_alone_is_a_warning():
+    text = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: 18 sc (18)\n"
+    )
+    stage_report = run_stages(text)
+
+    assert not any("jumps from 6 to 18" in item for item in stage_report.errors)
+    assert any("jumps from 6 to 18" in item for item in stage_report.warnings)
+
+    report = validate_pattern(text)
+    assert any(
+        "this round consumes 18 stitches" in item and "only 6 are available" in item
+        for item in _messages(report)
+    )
+    assert any(
+        "jumps from 6 to 18" in str(getattr(item, "message", item))
+        for item in report.warnings
+    )
+    assert not any(
+        "jumps from 6 to 18" in str(getattr(item, "message", item))
+        for item in report.errors
+    )
 
 
 def test_lowercase_assembly_words_are_not_missing_pieces():
@@ -795,3 +899,13 @@ def test_large_increases_are_warnings_not_proof_of_bad_shaping():
     assert report.overall_status == "PASS_WITH_WARNINGS"
     assert report.errors == []
     assert any("Review the intended shaping" in str(item) for item in report.warnings)
+
+def test_zero_chain_does_not_report_negative_capacity():
+    text = "Row 1: ch 0, sc in 2nd ch from hook (1)\n"
+    report = validate_pattern(text)
+    messages = _messages(report)
+
+    assert report.overall_status == "ERROR"
+    assert "ch 0 makes no chain." in messages
+    assert not any("cannot hold" in message for message in messages)
+    assert not any("-1" in message for message in messages)
