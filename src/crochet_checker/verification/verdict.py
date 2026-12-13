@@ -11,9 +11,8 @@ from dataclasses import dataclass, field
 
 from ..validation.validator import RULESET_ID, validate_pattern
 
-from .batch import batch_names
+from .stages import run_stages
 from .limits import purchase_blockers, unread_notes
-from .span import span_names
 
 
 SKIPPED = (
@@ -61,44 +60,11 @@ def verify_pattern(text: str) -> Verdict:
         score=int(report.score),
         errors=[str(getattr(item, "message", item)) for item in report.errors],
         warnings=[str(getattr(item, "message", item)) for item in report.warnings],
-        engines_ran=[
+        engines_ran=list(dict.fromkeys([
             "text checker",
             "row/round parser coverage",
-            "dialect scope",
-            "termination",
-            "stitch reachability",
-            "references",
-            "chart text",
-            "short-row gap",
-            "ambiguity",
-            "gauge band",
-            "unverified claims",
-            "prose frill",
-            "eyes on a frill",
-            "cinch close",
-            "closed join",
-            "chain underside",
-            "dropped body",
-            "front and back post",
-            "eyes before stuffing",
-            "row-end density",
-            "incoming cover",
-            "missing color",
-            "round order",
-            "every base stitch",
-            "chain length",
-            "unclosed repeat",
-            "missing star",
-            "decrease cover",
-            "over-double increase",
-            "written-as count",
-            "eye count",
-            "future round",
-            "make count",
-            "zero repeat",
-            *batch_names(),
-            *span_names(),
-        ],
+            *run_stages(text).engines_ran,
+        ])),
         engines_skipped=list(SKIPPED),
         not_checked=list(report.not_checked),
         not_a_purchase=purchase_blockers(),

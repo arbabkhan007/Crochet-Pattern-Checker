@@ -38,8 +38,21 @@ def test_broken_pattern_fails():
 
 
 def test_closure_warns_on_unclosed_sphere():
-    # mini_sphere stops at 12 stitches with no closing instruction.
-    proof = verify_pattern_axioms(_text("mini_sphere.txt"))
+    # Keep this count-valid but unclosed example inline: the public
+    # mini_sphere fixture is intentionally count-invalid on the PR branch.
+    text = (
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: inc x 6 (12)\n"
+        "Round 3: (sc, inc) x 6 (18)\n"
+        "Round 4: (2 sc, inc) x 6 (24)\n"
+        "Round 5: (3 sc, inc) x 6 (30)\n"
+        "Round 6: (4 sc, inc) x 6 (36)\n"
+        "Round 7: (4 sc, dec) x 6 (30)\n"
+        "Round 8: (3 sc, dec) x 6 (24)\n"
+        "Round 9: (2 sc, dec) x 6 (18)\n"
+        "Round 10: (sc, dec) x 6 (12)\n"
+    )
+    proof = verify_pattern_axioms(text)
     by = _by_id(proof)
     assert by["AX.CROCHET.CLOSURE.CLOSED"].status == AxiomStatus.FAILED.value
     assert by["AX.CROCHET.CLOSURE.CLOSED"].severity == "warning"

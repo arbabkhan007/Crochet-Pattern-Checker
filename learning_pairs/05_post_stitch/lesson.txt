@@ -1,0 +1,3 @@
+Post stitch foundation
+
+fpdc has to enter a stitch at least as tall as hdc. An sc round is too short. Change the previous round to hdc, and write the post round as (fpdc) x 6 so the count stays 6.

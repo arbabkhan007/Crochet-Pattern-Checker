@@ -204,7 +204,7 @@ class SpatialFitChecker:
         else:
             pairs = [
                 (name, width, socket)
-                for (name, width), socket in zip(tabs, sockets)
+                for (name, width), socket in zip(tabs, sockets, strict=False)
             ]
         for name, width, socket in pairs:
             if width > socket:
@@ -316,7 +316,7 @@ class InchSpanChecker:
 
 
 class NeckJumpChecker:
-    """Warn on one large shaping step without prescribing a target shape."""
+    """Warn on one known large shaping step without prescribing a shape."""
 
     def check(self, text: str) -> list[str]:
         warnings = []
@@ -364,7 +364,7 @@ def _materials_section(text: str) -> tuple[str, str]:
             break
     if start is None:
         return "", text
-    collected = []
+    collected: list[str] = []
     end = start + 1
     for line in lines[start + 1:]:
         if _HEADER.match(line.strip()) or re.match(r"^#{1,6}\s+\S", line.strip()):
@@ -411,7 +411,7 @@ def _glossary_terms(text: str) -> list[str]:
             break
     if start is None:
         return []
-    terms = []
+    terms: list[str] = []
     for line in lines[start + 1:]:
         stripped = line.strip()
         if not stripped:
@@ -450,9 +450,10 @@ def _instruction_tokens(text: str) -> list[str]:
     tokens = []
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped or not _HEADER.match(stripped):
+        header = _HEADER.match(stripped)
+        if not stripped or header is None:
             continue
-        body = _HEADER.match(stripped).group(3)
+        body = header.group(3)
         for match in re.finditer(r"\d+-[A-Za-z0-9-]+", body):
             tokens.append(match.group(0))
         for match in re.finditer(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", body):
