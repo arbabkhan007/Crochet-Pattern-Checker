@@ -17,7 +17,7 @@ console = Console()
 
 
 @click.group()
-@click.version_option(version="0.2.0", prog_name="crochet-pattern-checker")
+@click.version_option(version="1.0.0", prog_name="crochet-pattern-checker")
 def cli():
     """Crochet Pattern Checker - Verify, Visualize, and Publish crochet patterns."""
 
@@ -33,7 +33,7 @@ def check(pattern_file, strict, output_json, verbose):
 
     text = read_pattern_file(pattern_file)
     if not output_json:
-        console.print("\n[bold]Crochet Pattern Checker[/bold] v0.2.0")
+        console.print("\n[bold]Crochet Pattern Checker[/bold] v1.0.0")
         console.print(f"Checking: [cyan]{Path(pattern_file).name}[/cyan]\n")
     pattern = CrochetParser().parse(text)
     if not output_json:
@@ -59,11 +59,24 @@ def check(pattern_file, strict, output_json, verbose):
             prev = dc
         console.print()
     report = validate_pattern(pattern, strict=strict)
+    from .verification.limits import skipped_line
+
+    notes = report.not_checked
     if output_json:
-        click.echo(json.dumps(report.to_dict(), indent=2, default=str))
+        payload = report.to_dict()
+        payload["not_checked"] = notes
+        payload["not_run"] = skipped_line()
+        click.echo(json.dumps(payload, indent=2, default=str))
+        if not report.valid:
+            sys.exit(1)
         return
     _display(report, verbose)
-    if report.errors:
+    if notes:
+        console.print("\n[bold]Not checked[/bold]")
+        for note in notes:
+            console.print(f"  [dim]-[/dim] {note}")
+    console.print(f"\n[dim]{skipped_line()}[/dim]")
+    if not report.valid:
         sys.exit(1)
 
 
@@ -155,21 +168,24 @@ def _display(report, verbose=False):
     table.add_column("Check", style="cyan")
     table.add_column("Status")
     table.add_column("Findings")
-    if report.stitch_counts:
-        e = len(report.stitch_counts.errors)
+    stitch_findings = getattr(report.stitch_counts, "findings", None)
+    stitch_errors = getattr(report.stitch_counts, "errors", None)
+    if stitch_findings is not None and stitch_errors is not None:
+        e = len(stitch_errors)
         w = len(
-            [f for f in report.stitch_counts.findings if f.severity == Severity.WARNING]
+            [f for f in stitch_findings if f.severity == Severity.WARNING]
         )
         table.add_row(
             "Stitch Counts",
             Text("OK" if e == 0 else "X", style="green" if e == 0 else "red"),
             f"{e} errors, {w} warnings",
         )
-    if report.row_transitions:
+    transition_findings = getattr(report.row_transitions, "findings", None)
+    if transition_findings is not None:
         e = len(
             [
                 f
-                for f in report.row_transitions.findings
+                for f in transition_findings
                 if f.severity in (Severity.ERROR, Severity.CRITICAL)
             ]
         )
@@ -310,79 +326,6 @@ def image_cmd(pattern_file, output, provider, style):
     category = getattr(pattern.metadata, "category", "") or ""
     config = ImageConfig(provider=provider, style=style)
     img = ImageProvider(config).generate_cover_image(title, category)
-    if output is None:
-        output = str(
-            Path("output")
-            / Path(pattern_file).stem
-            / (Path(pattern_file).stem + "_cover.svg")
-        )
-    Path(output).parent.mkdir(parents=True, exist_ok=True)
-    if img.startswith("<svg"):
-        Path(output).write_text(img)
-        console.print(f"[green]SVG cover saved to: {output}[/green]")
-    else:
-        import base64
-
-        out = output.replace(".svg", ".png")
-        Path(out).write_bytes(base64.b64decode(img))
-        console.print(f"[green]Cover saved to: {out}[/green]")
-    console.print(f"  Provider: {provider} | Style: {style}")
-
-
-@cli.command("config")
-@click.option("--set-key", nargs=2, metavar="PROVIDER KEY")
-@click.option("--show", is_flag=True)
-def config_cmd(set_key, show):
-    """Configure AI and image providers."""
-    import json
-
-    cf = Path.home() / ".crochet_checker_config.json"
-    if show:
-        if cf.exists():
-            config = json.loads(cf.read_text())
-            console.print("\n[bold]Configuration:[/bold]")
-            for k, v in config.items():
-                console.print(f"  {k}: {v[:8]}...{v[-4:]}")
-        else:
-            console.print("\n[yellow]No config found.[/yellow]")
-        console.print(
-            "\n[bold]Providers:[/bold] openai, anthropic, gemini, ollama, dalle, stable_diffusion"
-        )
-        return
-    if set_key:
-        p, k = set_key
-        config = json.loads(cf.read_text()) if cf.exists() else {}
-        config[f"{p}_api_key"] = k
-        cf.write_text(json.dumps(config, indent=2))
-        console.print(f"[green]Key for {p} saved.[/green]")
-
-
-@cli.command("image")
-@click.argument("pattern_file", type=click.Path(exists=True))
-@click.option("--output", "-o", default=None)
-@click.option(
-    "--provider",
-    default="placeholder",
-    type=click.Choice(["placeholder", "dalle", "gemini", "stable_diffusion"]),
-)
-@click.option(
-    "--style",
-    default="watercolor",
-    type=click.Choice(["watercolor", "realistic", "cartoon", "minimalist"]),
-)
-def image_cmd(pattern_file, output, provider, style):
-    """Generate cover image for pattern."""
-    from crochet_checker.utils import read_pattern_file
-
-    from .image import ImageConfig, ImageProvider
-
-    text = read_pattern_file(pattern_file)
-    pattern = CrochetParser().parse(text)
-    title = getattr(pattern.metadata, "title", None) or Path(pattern_file).stem
-    category = getattr(pattern.metadata, "category", "") or ""
-    img = ImageProvider(
-        ImageConfig(provider=provider, style=style)
-    ).generate_cover_image(title, category)
     if output is None:
         output = str(
             Path("output")

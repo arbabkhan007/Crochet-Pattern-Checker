@@ -20,6 +20,18 @@ from .chains import ChainAllocation, TurningChainRulesEngine
 from .corners import CornerMismatchError, CornerSequenceValidator
 from .exhaustion import ExhaustionReport, OrphanedStitchAnalyzer, OrphanedStitchError
 from .reporter import PatternReporter
+from .audit_rules import (
+    GhostMaterialLinter,
+    GlossaryLinter,
+    ModuloDriftChecker,
+    PostStitchFoundationValidator,
+    ShortRowPerimeterChecker,
+    SpatialFitChecker,
+)
+from .commercial_linters import (
+    AssemblyInterfaceValidator,
+    FabricDensityCalculator,
+)
 from .validator import PatternValidator, ValidationError, ValidationResult
 
 __all__ = [
@@ -41,6 +53,10 @@ __all__ = [
     # Assembly
     "AssemblyGraphValidator",
     "AssemblyError",
+    "AssemblyInterfaceValidator",
+    "FabricDensityCalculator",
+    "GhostMaterialLinter",
+    "PostStitchFoundationValidator",
 ]
 
 
@@ -50,7 +66,12 @@ from enum import Enum as _Enum
 from .validator import (
     Severity as CompilerSeverity,
 )
+
+# cli.py imports Severity; the compiler enum is the same object.
+Severity = CompilerSeverity
 from .validator import (
+    FindingRecord,
+    RULESET_ID,
     ValidationReport,
     validate_pattern,
 )
@@ -77,6 +98,8 @@ __all__.extend(
         "CompilerSeverity",
         "OverallStatus",
         "StitchCountReport",
+        "FindingRecord",
+        "RULESET_ID",
         "ValidationReport",
         "validate_pattern",
         "validate_stitch_counts",

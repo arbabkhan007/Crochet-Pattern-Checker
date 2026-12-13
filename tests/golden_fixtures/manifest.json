@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "source_base_commit": "1aa750b45d7fbe0c0b7e662d602e97da3315d0b2",
+  "ruleset_id": "CPC-RULESET-1",
+  "review_status": "provisional",
+  "review_note": "Literal arithmetic and expected deterministic/review outcomes were checked locally. Independent human craft review, representative real-pattern review, and broad holdout evaluation remain pending. These cases do not assess fit or certify target shape.",
+  "ruleset_sources": [
+    {
+      "path": "src/crochet_checker/validation/validator.py",
+      "sha256": "54cb790011e2cd326dd9b0ea553345bf281460a04c77b298b3e12dc8d945a514"
+    },
+    {
+      "path": "src/crochet_checker/validation/count_assessment.py",
+      "sha256": "84345869ffa8ca305809533c5454c580f9a10b86c12bad397100a04b6a969cad"
+    },
+    {
+      "path": "src/crochet_checker/validation/audit_rules.py",
+      "sha256": "f3ca54577653a0663c4ef83fd1f6967474186f812f87de41d6953a9552e0e3cd"
+    },
+    {
+      "path": "src/crochet_checker/validation/commercial_linters.py",
+      "sha256": "c4e049224fbd8d83490dec9f0f9876ffa8fa9c121526d65c4cd03924a124b72b"
+    },
+    {
+      "path": "src/crochet_checker/validation/joins.py",
+      "sha256": "74aec7e3ebf2a104485e4325df5be5bd2a067da0ac65f650d4f090f37050d836"
+    },
+    {
+      "path": "src/crochet_checker/verification/stages.py",
+      "sha256": "36921c4d52ae7b3af4da9e50f0b8776435900fda3d39e7fc3779f60fd16e51ea"
+    },
+    {
+      "path": "src/crochet_checker/verification/limits.py",
+      "sha256": "e8359c5603270dec2149d9486e7baf493ce38babc6e42514568f4e37ffc21ef8"
+    },
+    {
+      "path": "src/crochet_checker/verification/verdict.py",
+      "sha256": "b7406e7f805c28d73dd147ea6fd96be97a6fdd1c58f0d9225fa520c5ae56f756"
+    },
+    {
+      "path": "src/crochet_checker/verification/batch.py",
+      "sha256": "fe5d93248f5aab2c96de8fb5584957aa3ca9119d177dceb1187b7910675ecc4a"
+    },
+    {
+      "path": "src/crochet_checker/verification/span.py",
+      "sha256": "a1ad32f838228087c02640643d21cba54b4a9fdfbdad5cd2d37532d41cfe661e"
+    },
+    {
+      "path": "src/crochet_checker/parser/parser.py",
+      "sha256": "d037f702e0bcb20213a9327d918d8b980407beb38e33eba8b38cbc04df31fb10"
+    },
+    {
+      "path": "src/crochet_checker/parser/grammar.py",
+      "sha256": "47e040a99ada2a97eaf625c02e087ff797bc64d88b99f49bc75dad5a0cbde0a9"
+    },
+    {
+      "path": "src/crochet_checker/parser/normalizer.py",
+      "sha256": "cd8320b51a32289a3847677c5d9fabc179f6962395ae8a51b22181a74c688471"
+    },
+    {
+      "path": "src/crochet_checker/model/instruction.py",
+      "sha256": "aced83c9a9d43fcc6c05ae3890cee050566da0cccb9552585f632682ece6a4cd"
+    },
+    {
+      "path": "src/crochet_checker/model/stitch.py",
+      "sha256": "d076595f02cdef0e0942ecf480886dadac632be68e6a827e033969ea781d290d"
+    },
+    {
+      "path": "src/crochet_checker/model/row.py",
+      "sha256": "1dc094db4926a3c45028303960b134dc83cb5e2c691fb9f13b0e13c798f5a9c1"
+    },
+    {
+      "path": "src/crochet_checker/model/pattern.py",
+      "sha256": "1f622cba5a5c2bd78839a43bd0446c507c3031d629a2953c872fd97350ce6bbc"
+    },
+    {
+      "path": "src/crochet_checker/ast/unroller.py",
+      "sha256": "cd40c10f3e07d5bdad528b0b06ec51a63bad81cf85e4561f2b696369cf8538f2"
+    },
+    {
+      "path": "src/crochet_checker/engine/state_machine.py",
+      "sha256": "272893873f9dfae500f712f77d0727c261c7f38ae936197dfa265d9cb1032661"
+    },
+    {
+      "path": "src/crochet_checker/engine/assembly_graph.py",
+      "sha256": "bfc1b85bb4dcd536e9e5b41a580ccf22ab8b9b31e158c9fe9001907403a43add"
+    },
+    {
+      "path": "src/crochet_checker/lexer/glossary_extractor.py",
+      "sha256": "9fdd82a23643f28fb1cb42f1e1e1b9ecd26c8a0e3081a68d682ce3aa1fc5043d"
+    },
+    {
+      "path": "src/crochet_checker/lexer/markdown_parser.py",
+      "sha256": "41077d53ad1d69b38720be13340ba5dbdfe87c5fdfcacfba72e9f455d97b7351"
+    }
+  ],
+  "cases": [
+    {
+      "id": "repeat-count-valid-progression",
+      "pair_id": "simple-sphere-counts",
+      "role": "corrected",
+      "file": "sphere_valid_counts.txt",
+      "review_status": "provisional-objective-counts",
+      "expected_status": "PASS",
+      "expected_findings": [],
+      "sha256": "17e25ecfefd2d69f9a18a6a18af36866730c2e04227f932829e56aadbd5a9a6f"
+    },
+    {
+      "id": "repeat-overconsumption-error",
+      "pair_id": "simple-sphere-counts",
+      "role": "broken",
+      "file": "repeat_overconsumption.txt",
+      "review_status": "provisional-objective-counts",
+      "expected_status": "ERROR",
+      "expected_findings": [
+        {
+          "rule_id": "CPC.STITCH.REPEAT_OVERCONSUMPTION",
+          "severity": "error",
+          "location": "Line 2",
+          "expected": 6,
+          "actual": 12,
+          "source_line": "Round 2: (sc, inc) x 6 (18)"
+        },
+        {
+          "rule_id": "CPC.STITCH.LARGE_INCREASE_REVIEW",
+          "severity": "warning",
+          "location": "Line 2",
+          "expected": 6,
+          "actual": 18,
+          "source_line": "Round 2: (sc, inc) x 6 (18)"
+        }
+      ],
+      "sha256": "9abaa526f31556fbe0b931a0c719a6657bd86680cd5965e4d5be987b5b50d781"
+    },
+    {
+      "id": "large-shaping-step-review-only",
+      "pair_id": null,
+      "role": "review",
+      "file": "large_step_review.txt",
+      "review_status": "provisional-review-severity",
+      "expected_status": "PASS_WITH_WARNINGS",
+      "expected_findings": [
+        {
+          "rule_id": "CPC.SHAPE.LARGE_STEP_REVIEW",
+          "severity": "warning",
+          "location": "Round 2",
+          "expected": 12,
+          "actual": 24,
+          "source_line": "Round 2: inc x 12 (24)"
+        }
+      ],
+      "sha256": "7b68f8253204481f11cea3b50d3640d8733edffc2cfc38cdaad63e3e9a19b6a4"
+    },
+    {
+      "id": "trailing-repeat-alternative-review",
+      "pair_id": null,
+      "role": "review",
+      "file": "repeat_alternative_review.txt",
+      "review_status": "provisional-parser-coverage",
+      "expected_status": "NEEDS_REVIEW",
+      "expected_findings": [
+        {
+          "rule_id": "CPC.PARSER.REPEAT_SUFFIX_UNPARSED",
+          "severity": "review",
+          "location": "Line 2",
+          "expected": null,
+          "actual": null,
+          "source_line": "Round 2: (sc, inc) x 6 (18) or (sc, inc) x 3 (9)"
+        }
+      ],
+      "sha256": "f97e374b13630390ebea87d96c07003ed58b5681e39ef93ebde7611bfef0792f"
+    }
+  ]
+}
