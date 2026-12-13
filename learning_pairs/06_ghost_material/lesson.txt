@@ -1,0 +1,3 @@
+Ghost material
+
+A safety eye listed under Materials must appear in the instructions. Naming it in the header is not enough.

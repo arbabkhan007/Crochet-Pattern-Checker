@@ -15,6 +15,7 @@ from ..model.pattern import ConstructionType, Pattern, PatternMetadata
 from ..model.row import Round, Row
 from ..model.stitch import ABBREVIATION_MAP, StitchType
 from ..model.yarn import Gauge, Hook, Yarn
+from .normalizer import sanitize_pattern_text
 from .grammar import (
     EACH_AROUND,
     MAGIC_RING_START,
@@ -62,7 +63,8 @@ class CrochetParser:
             A structured Pattern object
         """
         self.warnings = []
-        lines = self._split_into_lines(text)
+        cleaned = sanitize_pattern_text(text)
+        lines = self._split_into_lines(cleaned)
         metadata, yarn, hook, gauge, lines = self._extract_metadata(lines)
 
         # Determine if pattern uses rows or rounds
@@ -93,13 +95,13 @@ class CrochetParser:
         # Detect and populate pieces for multi-piece patterns
         from .parser import detect_pattern_pieces
 
-        piece_boundaries = detect_pattern_pieces(text)
+        piece_boundaries = detect_pattern_pieces(cleaned)
         if piece_boundaries and len(piece_boundaries) > 1:
             # Multi-piece pattern detected
             from ..model.pattern import PatternPiece
 
             # Parse each piece separately
-            text_lines = text.split("\n")
+            text_lines = cleaned.split("\n")
 
             for piece_info in piece_boundaries:
                 # Extract lines for this piece
@@ -114,25 +116,29 @@ class CrochetParser:
                     if is_header or self._looks_like_instruction(line):
                         piece_content_lines.append(line)
 
-                # Parse rounds/rows for this piece
-                if (
-                    construction == ConstructionType.IN_THE_ROUND
-                    or construction == ConstructionType.JOINED_ROUNDS
-                ):
-                    piece_rounds = self._parse_rounds(piece_content_lines)
+                # Each piece chooses rows or rounds from its own headers.
+                row_headers = 0
+                round_headers = 0
+                for line in piece_content_lines:
+                    header, header_type, _, _, _ = is_row_header(line)
+                    if not header:
+                        continue
+                    if header_type.lower() == "row":
+                        row_headers += 1
+                    elif header_type.lower() in ("round", "rnd", "r"):
+                        round_headers += 1
+                if row_headers > round_headers:
                     piece = PatternPiece(
                         name=piece_info["name"],
                         make_count=piece_info["make_count"],
-                        rounds=piece_rounds,
+                        rows=self._parse_rows(piece_content_lines),
                     )
                 else:
-                    piece_rows = self._parse_rows(piece_content_lines)
                     piece = PatternPiece(
                         name=piece_info["name"],
                         make_count=piece_info["make_count"],
-                        rows=piece_rows,
+                        rounds=self._parse_rounds(piece_content_lines),
                     )
-
                 pattern.pieces.append(piece)
 
         return pattern
@@ -178,11 +184,7 @@ class CrochetParser:
 
             # After instructions start, collect notes/finishing
             if seen_instruction:
-                if (
-                    lower.startswith("finish")
-                    or lower.startswith("assembly")
-                    or lower.startswith("sew")
-                ):
+                if lower.startswith(("finish", "assembly", "sew")):
                     in_finishing = True
                     in_notes = False
                 if in_finishing:
@@ -231,7 +233,7 @@ class CrochetParser:
                 continue
 
             # Designer
-            if lower.startswith("designer:") or lower.startswith("design:"):
+            if lower.startswith(("designer:", "design:")):
                 metadata.designer = line.split(":", 1)[1].strip()
                 continue
 
@@ -362,41 +364,43 @@ class CrochetParser:
 
         return hook
 
-    def _parse_gauge(self, text: str) -> Gauge:
-        """Parse gauge information from text."""
+    def _parse_gauge(self, text: str) -> Gauge | None:
+        """Parse a supported gauge form, or leave unsupported text unparsed."""
         from ..model.yarn import Gauge
 
-        gauge = Gauge()
-
-        # Try "N sts x N rows = X in/cm"
+        unit_pattern = r"(inches|inch|in|cm|mm)"
         match = re.search(
-            r"(\d+)\s*sts?\s*[x×]\s*(\d+)\s*rows?\s*=\s*(\d+\.?\d*)\s*(in|cm|inch)",
+            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*[x×]\s*"
+            rf"(\d+)\s*rows?\s*=\s*(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
             text,
             re.IGNORECASE,
         )
         if match:
-            gauge.stitches_per_unit = int(match.group(1))
-            gauge.rows_per_unit = int(match.group(2))
-            gauge.unit_size = float(match.group(3))
-            gauge.unit = match.group(4).lower()
-            if gauge.unit in ("in", "inch"):
-                gauge.unit = "in"
-            return gauge
+            unit = match.group(4).lower()
+            return Gauge(
+                stitches_per_unit=int(match.group(1)),
+                rows_per_unit=int(match.group(2)),
+                unit_size=float(match.group(3)),
+                unit="in" if unit.startswith("in") else unit,
+            )
 
-        # Try "N sts = X in/cm"
         match = re.search(
-            r"(\d+)\s*sts?\s*(?:around)?\s*(?:measures)?\s*(?:about)?\s*(\d+\.?\d*)\s*(mm|in|cm)",
+            rf"(\d+)\s*(?:stitches?|sts?|sc|hdc|dc|tr)\s*"
+            rf"(?:around\s*)?(?:measures?\s*)?(?:about\s*)?(?:=\s*)?"
+            rf"(\d+(?:\.\d+)?)\s*{unit_pattern}\b",
             text,
             re.IGNORECASE,
         )
         if match:
-            gauge.stitches_per_unit = int(match.group(1))
-            gauge.unit_size = float(match.group(2))
-            gauge.unit = match.group(3).lower()
-            gauge.rows_per_unit = 1
-            return gauge
+            unit = match.group(3).lower()
+            return Gauge(
+                stitches_per_unit=int(match.group(1)),
+                rows_per_unit=1,
+                unit_size=float(match.group(2)),
+                unit="in" if unit.startswith("in") else unit,
+            )
 
-        return gauge
+        return None
 
     def _detect_construction(self, lines: list[str]) -> ConstructionType:
         """Detect whether the pattern uses rows or rounds."""
@@ -454,6 +458,13 @@ class CrochetParser:
                         instructions=instructions,
                         source_text=line,
                     )
+            elif _line_starts_new_section(line) or (
+                is_header and header_type.lower() == "row"
+            ):
+                # The next piece, or a row, is not part of this round.
+                if current_round is not None:
+                    rounds.append(current_round)
+                    current_round = None
             elif current_round is not None:
                 # Continuation of current round
                 additional = self._parse_instruction_text(line, line)
@@ -505,6 +516,12 @@ class CrochetParser:
                         instructions=instructions,
                         source_text=line,
                     )
+            elif _line_starts_new_section(line) or (
+                is_header and header_type.lower() in ("round", "rnd", "r")
+            ):
+                if current_row is not None:
+                    rows.append(current_row)
+                    current_row = None
             elif current_row is not None:
                 additional = self._parse_instruction_text(line, line)
                 current_row.instructions.extend(additional)
@@ -568,7 +585,7 @@ class CrochetParser:
     def _parse_instruction_text(self, text: str, source_line: str) -> list[Instruction]:
         """Parse a piece of instruction text into Instruction objects."""
         text = text.strip()
-        if not text:
+        if not text or self._is_glossary_definition(text):
             return []
 
         # Split on sentence boundaries (periods followed by space and new instruction)
@@ -622,6 +639,25 @@ class CrochetParser:
             stated_stitch_count=stated_count,
         )
 
+        # "*sc, inc* 6 times" is the same repeat as "(sc, inc) x 6".
+        # Do this before the comma split, which would otherwise cut the group
+        # into "sc" and "inc" and count it once.
+        if self._try_parse_star_repeat(clean_text, instruction):
+            return instruction
+
+        # A comma outside parentheses starts another clause. Prefix parsers
+        # such as "10 sc" and "ch 40" used to return before reading the rest.
+        clauses = self._split_top_level_commas(clean_text)
+        if len(clauses) > 1:
+            operations = []
+            for clause in clauses:
+                operations.extend(self._parse_clause_operations(clause))
+            if operations:
+                instruction.operations = operations
+                self._apply_foundation_count(instruction, clean_text)
+                instruction.confidence = 0.85
+                return instruction
+
         # Try different parsing strategies in order of specificity
 
         # Strategy 1: Magic ring start - "6 sc into magic ring"
@@ -656,6 +692,16 @@ class CrochetParser:
         if self._try_parse_stitch_times_count(clean_text, instruction):
             return instruction
 
+        # "sc around" and "sc in each stitch" mean one stitch in every
+        # previous stitch. The generic scan would count that as 1.
+        if self._try_parse_shorthand_around(clean_text, instruction):
+            return instruction
+
+        # A glossary cluster is one stitch. Do this before the generic scan,
+        # which would match "tr" inside "3-tr-cl" and "ch" inside "each".
+        if self._try_parse_cluster_each(clean_text, instruction):
+            return instruction
+
         # Strategy 9: Generic parsing - try to find any recognizable operations
         if self._try_parse_generic(clean_text, instruction):
             return instruction
@@ -674,6 +720,174 @@ class CrochetParser:
             clean = text[: match.start()].strip().rstrip(",")
             return clean, count
         return text, None
+
+
+    def _split_top_level_commas(self, text: str) -> list[str]:
+        """Split on commas that are not inside parentheses or brackets."""
+        parts: list[str] = []
+        buf: list[str] = []
+        depth = 0
+        in_star = False
+        for ch in text:
+            if ch == "*" and depth == 0:
+                in_star = not in_star
+                buf.append(ch)
+            elif ch in "([":
+                depth += 1
+                buf.append(ch)
+            elif ch in ")]":
+                depth = max(0, depth - 1)
+                buf.append(ch)
+            elif ch == "," and depth == 0 and not in_star:
+                part = "".join(buf).strip()
+                if part:
+                    parts.append(part)
+                buf = []
+            else:
+                buf.append(ch)
+        tail = "".join(buf).strip()
+        if tail:
+            parts.append(tail)
+        return parts
+
+    def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
+        """Parse one comma-separated clause into operations."""
+        text = re.sub(r"^(?:then\s+)", "", clause.strip(), flags=re.IGNORECASE)
+        text = re.sub(r"^turn\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
+        if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
+            return []
+
+        if re.match(
+            r"sl\s*st\s+(?:to\s+join|in\s+(?:the\s+)?first|"
+            r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
+            text,
+            re.IGNORECASE,
+        ):
+            return [
+                ParsedOperation(
+                    stitch_type=StitchType.SLIP_STITCH,
+                    count=1,
+                    into_stitch="join",
+                )
+            ]
+
+        each = re.match(
+            r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
+            r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
+            r"each\s+(st|sts|ch)\s+(around|across)",
+            text,
+            re.IGNORECASE,
+        )
+        if each:
+            stitch = self._resolve_stitch(each.group(1))
+            if each.group(2).lower() == "ch":
+                into = "each_chain"
+            elif each.group(3).lower() == "across":
+                into = "each_stitch_across"
+            else:
+                into = "each_stitch_around"
+            return [
+                ParsedOperation(stitch_type=stitch, count=1, into_stitch=into)
+            ]
+
+        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE):
+            return []
+
+        times = re.match(
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s*[x×]\s*(\d+)",
+            text,
+            re.IGNORECASE,
+        )
+        if times:
+            return [
+                ParsedOperation(
+                    stitch_type=self._resolve_stitch(times.group(1)),
+                    count=int(times.group(2)),
+                )
+            ]
+
+        counted = re.match(
+            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b",
+            text,
+            re.IGNORECASE,
+        )
+        if counted and not re.search(r"\bin\s+each\b", text, re.IGNORECASE):
+            return [
+                ParsedOperation(
+                    stitch_type=self._resolve_stitch(counted.group(2)),
+                    count=int(counted.group(1)),
+                )
+            ]
+
+        chain = re.match(r"ch\s+(\d+)", text, re.IGNORECASE)
+        if chain:
+            return [
+                ParsedOperation(
+                    stitch_type=StitchType.CHAIN,
+                    count=int(chain.group(1)),
+                )
+            ]
+
+        star = Instruction(source_text=text, normalized_text=text)
+        if self._try_parse_star_repeat(text, star):
+            return list(star.operations)
+
+        if REPEAT_BLOCK.search(text):
+            temp = Instruction(source_text=text, normalized_text=text)
+            if self._try_parse_repeat_block(text, temp):
+                return list(temp.operations)
+        return []
+
+    def _apply_foundation_count(self, instruction: Instruction, text: str) -> None:
+        """A starting chain is the stitch count only when nothing is worked into it.
+
+        'ch 40, sl st to join (40)' counts as 40. 'ch 20, sc in 2nd ch from
+        hook, sc in each ch across (19)' counts as 19. A turning chain beside
+        'sc in each st across' stays at 0 and does not consume the row.
+        """
+        chains = [
+            op for op in instruction.operations if op.stitch_type == StitchType.CHAIN
+        ]
+        if not chains:
+            return
+        chain_n = chains[0].count
+        if re.search(r"2nd\s+ch\s+from\s+hook", text, re.IGNORECASE) and re.search(
+            r"each\s+ch", text, re.IGNORECASE
+        ):
+            stitch = StitchType.SINGLE_CROCHET
+            found = re.search(
+                r"(sc|hdc|dc|tr)\s+in\s+each\s+ch", text, re.IGNORECASE
+            )
+            if found:
+                stitch = self._resolve_stitch(found.group(1))
+            instruction.operations = [
+                ParsedOperation(
+                    stitch_type=StitchType.CHAIN,
+                    count=chain_n,
+                    into_stitch="foundation_chain",
+                ),
+                ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
+            ]
+            return
+        joined = any(op.into_stitch == "join" for op in instruction.operations)
+        has_body = any(
+            op.into_stitch not in ("join", "foundation", "foundation_chain")
+            and op.stitch_type not in (StitchType.CHAIN, StitchType.SLIP_STITCH)
+            for op in instruction.operations
+        )
+        if joined and not has_body:
+            instruction.operations = [
+                ParsedOperation(
+                    stitch_type=StitchType.CHAIN,
+                    count=chain_n,
+                    into_stitch="foundation",
+                ),
+                ParsedOperation(
+                    stitch_type=StitchType.SLIP_STITCH,
+                    count=1,
+                    into_stitch="join",
+                ),
+            ]
 
     def _try_parse_magic_ring(self, text: str, instruction: Instruction) -> bool:
         """Try to parse 'N sc into magic ring' style instructions."""
@@ -700,16 +914,22 @@ class CrochetParser:
         return True
 
     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
-        """Try to parse '(stuff) x N' style instructions."""
-        match = REPEAT_BLOCK.search(text)
-        if not match:
-            return False
+        """Try to parse '(stuff) x N' style instructions.
 
-        repeat_text = match.group(1)
-        repeat_count = int(match.group(2))
-
-        # Parse the repeat unit
-        unit_ops = self._parse_operation_sequence(repeat_text)
+        A nested repeat such as '[(sc, inc) x 2] x 3' must multiply the outer
+        count too. The first bracket match is only the inner '(sc, inc) x 2'.
+        """
+        wrapped = self._wrapping_repeat(text)
+        if wrapped:
+            repeat_text, repeat_count = wrapped
+            unit_ops = self._operations_for_repeat_unit(repeat_text)
+        else:
+            match = REPEAT_BLOCK.search(text)
+            if not match:
+                return False
+            repeat_text = match.group(1)
+            repeat_count = int(match.group(2))
+            unit_ops = self._parse_operation_sequence(repeat_text)
         if not unit_ops:
             return False
 
@@ -730,6 +950,76 @@ class CrochetParser:
         instruction.confidence = 0.9
         return True
 
+    def _try_parse_star_repeat(self, text: str, instruction: Instruction) -> bool:
+        """Parse '*sc, inc* 6 times' as one repeat, same as '(sc, inc) x 6'.
+
+        The stated count is checked later. '*sc, inc* 6 times (12)' produces
+        18, so that line stays an error. 'repeat around' is not a fixed count
+        and is left alone.
+        """
+        stripped = text.strip().rstrip(".").strip()
+        match = re.fullmatch(
+            r"\*(.+?)\*\s*(?:rep(?:eat)?\s+)?(?:(\d+)\s+times|[x×]\s*(\d+))",
+            stripped,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return False
+        unit = match.group(1).strip()
+        if not unit or "*" in unit:
+            return False
+        count = int(match.group(2) or match.group(3))
+        if count < 1:
+            return False
+        unit_ops = self._parse_operation_sequence(unit)
+        if not unit_ops:
+            return False
+
+        instruction.is_repeat_block = True
+        instruction.repeat_unit = unit_ops
+        instruction.repeat_count = count
+        instruction.operations = []
+        for _ in range(count):
+            for op in unit_ops:
+                instruction.operations.append(
+                    op.model_copy(
+                        update={"is_part_of_repeat": True, "repeat_count": count}
+                    )
+                )
+        instruction.confidence = 0.9
+        return True
+
+    def _wrapping_repeat(self, text: str) -> tuple[str, int] | None:
+        """Return the inside and count when the whole clause is one bracket repeat."""
+        stripped = text.strip().rstrip(".").strip()
+        if len(stripped) < 5 or stripped[0] not in "([" :
+            return None
+        depth = 0
+        end = None
+        for index, char in enumerate(stripped):
+            if char in "([":
+                depth += 1
+            elif char in ")]":
+                depth -= 1
+                if depth == 0:
+                    end = index
+                    break
+        if end is None:
+            return None
+        tail = stripped[end + 1 :].strip()
+        count_match = re.fullmatch(r"[x×]\s*(\d+)", tail, flags=re.IGNORECASE)
+        if not count_match:
+            return None
+        return stripped[1:end], int(count_match.group(1))
+
+    def _operations_for_repeat_unit(self, text: str) -> list[ParsedOperation]:
+        """Parse a repeat unit, including a repeat nested inside it."""
+        if self._wrapping_repeat(text):
+            temp = Instruction(source_text=text, normalized_text=text)
+            if self._try_parse_repeat_block(text, temp):
+                return list(temp.operations)
+        return self._parse_operation_sequence(text)
+
     def _try_parse_each_around(self, text: str, instruction: Instruction) -> bool:
         """Try to parse 'sc in each st around' style instructions."""
         match = EACH_AROUND.match(text)
@@ -737,14 +1027,16 @@ class CrochetParser:
             return False
 
         stitch = self._resolve_stitch(match.group(1))
+        where = match.group(3).lower() if match.lastindex and match.lastindex >= 3 else "around"
+        into = "each_stitch_around" if where == "around" else "each_stitch_across"
 
-        # "each st around" means we don't know the exact count from the text
+        # "each st around/across" means we don't know the exact count from the text
         # The count depends on the previous round's stitch count
         instruction.operations = [
             ParsedOperation(
                 stitch_type=stitch,
                 count=1,  # Will be expanded based on context
-                into_stitch="each_stitch_around",
+                into_stitch=into,
             )
         ]
         instruction.confidence = 0.85
@@ -828,6 +1120,64 @@ class CrochetParser:
         count = int(match.group(2))
 
         instruction.operations = [ParsedOperation(stitch_type=stitch, count=count)]
+        instruction.confidence = 0.9
+        return True
+
+    def _try_parse_shorthand_around(self, text: str, instruction: Instruction) -> bool:
+        """Parse 'sc around' and 'sc in each stitch' as one stitch per loop.
+
+        A decrease is not included. 'dec around' consumes two loops each time,
+        so treating it as one decrease per stitch would invent the wrong count.
+        """
+        cleaned = text.strip().rstrip(".")
+        match = re.match(
+            r"(sc|hdc|dc|tr|sl\s*st|inc)"
+            r"(?:\s+in\s+each\s+(?:stitch(?:es)?|sts?))?"
+            r"(?:\s+(around|across))?\s*$",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if not match or not (
+            re.search(r"\baround\b|\bacross\b", cleaned, flags=re.IGNORECASE)
+            or re.search(r"\beach\s+stitch", cleaned, flags=re.IGNORECASE)
+        ):
+            return False
+        where = (match.group(2) or "around").lower()
+        instruction.operations = [
+            ParsedOperation(
+                stitch_type=self._resolve_stitch(match.group(1)),
+                count=1,
+                into_stitch=(
+                    "each_stitch_around" if where == "around" else "each_stitch_across"
+                ),
+            )
+        ]
+        instruction.confidence = 0.9
+        return True
+
+    def _is_glossary_definition(self, text: str) -> bool:
+        """A line such as '3-tr-cl: 3 treble cluster' defines a stitch. It is not a round."""
+        return bool(
+            re.match(r"\d+-[a-z]+-cl\s*:\s*\S", text.strip(), flags=re.IGNORECASE)
+        )
+
+    def _try_parse_cluster_each(self, text: str, instruction: Instruction) -> bool:
+        """Count '3-tr-cl in each stitch' as one cluster in every previous stitch."""
+        match = re.match(
+            r"(\d+-[a-z]+-cl)\s+in\s+each\s+(?:stitch(?:es)?|sts?)"
+            r"(?:\s+(?:around|across))?\s*$",
+            text.strip().rstrip("."),
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return False
+        instruction.operations = [
+            ParsedOperation(
+                stitch_type=StitchType.CLUSTER,
+                count=1,
+                into_stitch="each_stitch_around",
+            )
+        ]
         instruction.confidence = 0.9
         return True
 
@@ -962,9 +1312,32 @@ def parse_instruction(text: str) -> Instruction:
     return result
 
 
+
+def _line_starts_new_section(line: str) -> bool:
+    """True when a line starts another piece and must not join the previous round."""
+    stripped = line.strip()
+    if re.match(r"^#{2,6}\s+\S", stripped):
+        return True
+    if re.match(
+        r"^[A-Z][A-Z\s,/&]{1,40}\s*(?:\(make\s+\d+\))?\s*:?\s*$",
+        stripped,
+    ):
+        return True
+    if re.match(
+        r"^[A-Z][A-Za-z][A-Za-z\s,/&]{0,40}\s*\(make\s+\d+\)\s*:?\s*$",
+        stripped,
+    ):
+        return True
+    return False
+
+
 def detect_pattern_pieces(text: str) -> list[dict]:
     """
     Detect piece boundaries in multi-piece patterns.
+
+    A piece line must be a markdown heading (## or deeper), an ALL-CAPS
+    name, or a line with an explicit make count. A bare title such as
+    "Amigurumi Bunny" is not a piece.
 
     Returns list of dicts with:
     - name: piece name (e.g., "HEAD", "ARMS")
@@ -974,43 +1347,73 @@ def detect_pattern_pieces(text: str) -> list[dict]:
     """
     import re
 
-    lines = text.split("\n")
+    lines = text.split('\n')
     pieces = []
     current_piece = None
 
-    # Words that should NOT be treated as piece names
-    non_piece_words = {"FO", "FINISH", "ASSEMBLY", "NOTES", "MATERIALS"}
+    non_piece_words = {
+        "FO",
+        "FINISH",
+        "ASSEMBLY",
+        "NOTES",
+        "MATERIALS",
+        "GLOSSARY",
+        "INSTRUCTIONS",
+        "PATTERN",
+        "ABBREVIATIONS",
+        "SPECIAL STITCHES",
+    }
 
     for i, line in enumerate(lines):
         line_stripped = line.strip()
+        if not line_stripped:
+            continue
 
-        # Match patterns like "HEAD (make 1)", "ARMS (make 2)", "BODY:"
-        match = re.match(
-            r"^([A-Z][A-Z\s,/&]+?)\s*(?:\(make\s+(\d+)\))?\s*:?\s*$", line_stripped
+        heading = re.match('^(#{2,6})\\s+(.+)$', line_stripped)
+        caps = re.match(
+            '^([A-Z][A-Z\\s,/&]+?)\\s*(?:\\(make\\s+(\\d+)\\))?\\s*:?\\s*$',
+            line_stripped,
+        )
+        made = re.match(
+            '^([A-Z][A-Za-z][A-Za-z\\s,/&]*?)\\s*\\(make\\s+(\\d+)\\)\\s*:?\\s*$',
+            line_stripped,
         )
 
-        if match:
-            name = match.group(1).strip()
-
-            # Skip if this is not a real piece name
-            if name in non_piece_words or len(name) < 2:
+        if heading:
+            raw_name = heading.group(2)
+            make_match = re.search('\\(make\\s+(\\d+)\\)', raw_name, re.IGNORECASE)
+            name = re.split('\\s*\\(', raw_name, maxsplit=1)[0].strip(" :")
+            make_count = int(make_match.group(1)) if make_match else 1
+        else:
+            match = caps if caps is not None else made
+            if match is None:
                 continue
+            name = match.group(1).strip()
+            make_count = int(match.group(2)) if match.group(2) else 1
 
-            # Save previous piece
-            if current_piece:
+        if (
+            name.upper() in non_piece_words
+            or len(name) < 2
+            or re.search('\\b(?:round|row|rnd)\\b', name, re.IGNORECASE)
+        ):
+            # A glossary or notes heading ends the previous piece.
+            if current_piece is not None:
                 current_piece["end_line"] = i
                 pieces.append(current_piece)
+                current_piece = None
+            continue
 
-            # Start new piece
-            make_count = int(match.group(2)) if match.group(2) else 1
-            current_piece = {
-                "name": name,
-                "make_count": make_count,
-                "start_line": i + 1,  # +1 to skip the header line
-                "end_line": len(lines),  # Default to end
-            }
+        if current_piece:
+            current_piece["end_line"] = i
+            pieces.append(current_piece)
 
-    # Add last piece
+        current_piece = {
+            "name": name,
+            "make_count": make_count,
+            "start_line": i + 1,
+            "end_line": len(lines),
+        }
+
     if current_piece:
         pieces.append(current_piece)
 

@@ -1,0 +1,3 @@
+Socket join
+
+Worked body stitches plus skipped body stitches must equal the previous body count. The limb must hold the same number the body skips.

@@ -3,7 +3,10 @@ Validator - Main entry point for pattern validation
 Implements the multi-pass compiler design for comprehensive pattern validation
 """
 
+import re
 from dataclasses import dataclass, field
+from enum import Enum as _Enum
+from typing import Any
 
 from ..ast.nodes import InstructionNode, PatternNode
 from ..ast.unroller import ASTUnroller
@@ -34,7 +37,7 @@ class ValidationResult:
     errors: list[ValidationError] = field(default_factory=list)
     warnings: list[ValidationError] = field(default_factory=list)
     info: list[ValidationError] = field(default_factory=list)
-    stitch_counts: dict[int, int] = field(default_factory=dict)
+    stitch_counts: dict[tuple[str, int], int] = field(default_factory=dict)
     execution_time: float = 0.0
 
 
@@ -132,8 +135,55 @@ class PatternValidator:
                 continue
 
             prev_count = 0
+            previous_loops = None
+            foundation_chain = None
+            last_number = None
+            round_nodes = piece.rounds
 
             for round_idx, instructions in enumerate(piece_rounds, 1):
+                raw_text = ""
+                line_number = 0
+                number = None
+                if round_idx - 1 < len(round_nodes):
+                    raw_text = round_nodes[round_idx - 1].raw_text
+                    line_number = round_nodes[round_idx - 1].line_number
+                    number = round_nodes[round_idx - 1].number
+                # A repeated "Round 1" is a new piece when headings were not split.
+                if number is not None and last_number is not None and (
+                    number <= last_number or number > last_number + 1
+                ):
+                    previous_loops = None
+                    foundation_chain = None
+                if number is not None:
+                    last_number = number
+                parsed = self._parsed_round_instructions(raw_text)
+                if parsed is not None:
+                    message = self._continuity_message(
+                        raw_text, line_number, previous_loops, foundation_chain
+                    )
+                    if message:
+                        self.errors.append(
+                            ValidationError(
+                                line_number=line_number,
+                                message=message,
+                                severity="error",
+                                piece_name=piece_name,
+                                round_number=round_idx,
+                            )
+                        )
+                    counted = self._loops_after_round(raw_text, previous_loops)
+                    ops = [op for inst in parsed for op in inst.operations]
+                    if ops and all(
+                        getattr(op.stitch_type, "value", "") == "chain" for op in ops
+                    ):
+                        foundation_chain = counted
+                    else:
+                        foundation_chain = None
+                    previous_loops = counted
+                    stitch_counts[(piece_name, round_idx)] = counted
+                    total_stitches += counted
+                    prev_count = counted
+                    continue
                 # Initialize state machine for this round
                 if round_idx == 1:
                     # Foundation round: works into a magic ring / chain,
@@ -180,8 +230,11 @@ class PatternValidator:
                             )
                         self.state_machine.warnings.clear()
 
-                # Finalize round
+                # Finalize round. This path is only for text the live parser
+                # could not read. Parsed rounds are checked above.
                 final_count = self.state_machine.finalize_round()
+                previous_loops = None
+                foundation_chain = None
                 stitch_counts[(piece_name, round_idx)] = final_count
                 total_stitches += final_count
                 prev_count = final_count
@@ -201,6 +254,90 @@ class PatternValidator:
             stitch_counts=stitch_counts,
         )
 
+    def _parsed_round_instructions(self, raw_text: str):
+        """Parse one round with the live instruction parser, not the unroller."""
+        from ..parser.grammar import is_row_header
+        from ..parser.parser import CrochetParser
+
+        # Bold and code markers hide headers. A single asterisk is a repeat
+        # marker, as in "*sc, inc* 6 times", and must not be deleted.
+        from ..parser.normalizer import sanitize_pattern_text
+
+        cleaned = sanitize_pattern_text(raw_text or "").strip()
+        if not cleaned:
+            return None
+        header, _header_type, _number, rest, _end = is_row_header(cleaned)
+        text = rest if header else cleaned
+        return CrochetParser()._parse_instruction_text(text, cleaned)
+
+    def _context_consumed(self, instructions, previous) -> int:
+        """Loops a round works into, expanding 'each st around'."""
+        context = {"each_stitch_around", "each_stitch_across", "remaining"}
+        skip = {"join", "foundation", "foundation_chain"}
+        from ..model.stitch import STITCH_CONSUMPTION
+
+        total = 0
+        for instruction in instructions:
+            for op in instruction.operations:
+                value = getattr(op.stitch_type, "value", "")
+                target = getattr(op, "into_stitch", None)
+                if value in ("chain", "magic_ring") or target in skip:
+                    continue
+                if target in context:
+                    total += 0 if previous is None else previous
+                    continue
+                total += STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(op.count)
+        return total
+
+    def _continuity_message(self, raw_text, line_number, previous, foundation_chain):
+        """Flag a count change that the stitches do not explain.
+
+        '(sc, inc) x 6' after 6 stitches is an increase, so it is not a loop
+        error. '9 sc' after '10 sc' is. A starting chain is the base for the
+        next row, and one turning-chain row may use one less stitch.
+        """
+        instructions = self._parsed_round_instructions(raw_text) or []
+        ops = [op for instruction in instructions for op in instruction.operations]
+        if not ops or previous is None:
+            return None
+        if all(getattr(op.stitch_type, "value", "") == "chain" for op in ops):
+            return None
+        values = {getattr(op.stitch_type, "value", "") for op in ops}
+        produced = self._loops_after_round(raw_text, previous)
+        consumed = self._context_consumed(instructions, previous)
+        if consumed > previous and "increase" not in values:
+            return (
+                f"Line {line_number}: Attempted to work stitch beyond available loops. "
+                f"Position: {previous}, Available: {previous}"
+            )
+        if produced < previous and "decrease" not in values:
+            if foundation_chain and produced == foundation_chain - 1:
+                return None
+            noun = "stitch" if produced == 1 else "stitches"
+            return (
+                f"Line {line_number}: worked {produced} {noun} into {previous} "
+                f"without a decrease."
+            )
+        return None
+
+    def _loops_after_round(self, raw_text: str, previous) -> int:
+        """Stitches the next round can work into."""
+        instructions = self._parsed_round_instructions(raw_text) or []
+        ops = [op for instruction in instructions for op in instruction.operations]
+        if ops and all(
+            getattr(op.stitch_type, "value", "") == "chain" for op in ops
+        ):
+            return sum(int(op.count) for op in ops)
+        total = 0
+        available = previous
+        for instruction in instructions:
+            total += _produced_with_context(instruction, available)
+            if _needs_previous_round(instruction):
+                available = 0
+            elif available is not None:
+                available -= instruction.total_stitches_consumed
+        return total
+
     def _validate_assembly(self, pattern_ast: PatternNode):
         """Validate assembly connections between pieces"""
         # Register all pieces
@@ -217,12 +354,17 @@ class PatternValidator:
         # This would need to be enhanced to detect join instructions
         # For now, just validate completeness
         orphans = self.assembly_graph.detect_orphan_pieces()
+        recorded_joins = bool(getattr(self.assembly_graph, "edges", None))
 
-        if orphans and len(pattern_ast.pieces) > 1:
+        # With no recorded joins, every piece looks orphaned. That is not
+        # evidence of a bad pattern, and a heading used to swallow later
+        # rounds into the piece name.
+        if orphans and recorded_joins:
+            names = [name.splitlines()[0].strip() for name in orphans]
             self.warnings.append(
                 ValidationError(
                     line_number=0,
-                    message=f"Pieces without joins detected: {', '.join(orphans)}",
+                    message=f"Pieces without joins detected: {', '.join(names)}",
                     severity="warning",
                 )
             )
@@ -282,9 +424,6 @@ rep - repeat
 # Compatibility exports
 # ============================================================================
 
-from enum import Enum as _Enum
-
-
 class Severity(_Enum):
     INFO = "info"
     WARNING = "warning"
@@ -305,6 +444,33 @@ class _CompatFinding:
         return self.message
 
 
+@dataclass(frozen=True)
+class FindingRecord:
+    """Stable additive machine-readable representation of a finding."""
+
+    rule_id: str
+    severity: str
+    message: str
+    location: str | None = None
+    expected: int | None = None
+    actual: int | None = None
+    source_line: str | None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "rule_id": self.rule_id,
+            "severity": self.severity,
+            "message": self.message,
+            "location": self.location,
+            "expected": self.expected,
+            "actual": self.actual,
+            "source_line": self.source_line,
+        }
+
+
+RULESET_ID = "CPC-RULESET-1"
+
+
 @dataclass
 class ValidationReport:
     """
@@ -313,14 +479,18 @@ class ValidationReport:
     """
 
     valid: bool = True
-    errors: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    errors: list[str | _CompatFinding] = field(default_factory=list)
+    warnings: list[str | _CompatFinding] = field(default_factory=list)
     stitch_count: int = 0
     score: int = 100
     overall_status: str = "PASS"
-    stitch_counts: dict[int, int] = field(default_factory=dict)
+    stitch_counts: dict[tuple[str, int], int] = field(default_factory=dict)
     row_transitions: list[dict] = field(default_factory=list)
     consistency: bool = True
+    not_checked: list[str] = field(default_factory=list)
+    findings: list[FindingRecord] = field(default_factory=list)
+    count_assessments: list[dict] = field(default_factory=list)
+    ruleset_id: str = RULESET_ID
 
     @property
     def has_errors(self) -> bool:
@@ -331,6 +501,17 @@ class ValidationReport:
         return self.valid
 
     def to_dict(self) -> dict:
+        """Return a JSON-safe report without dropping per-piece counts."""
+        stitch_counts: dict[str, dict[str, int] | int] = {}
+        for key, count in self.stitch_counts.items():
+            if isinstance(key, tuple) and len(key) == 2:
+                piece, ordinal = key
+                piece_counts = stitch_counts.setdefault(str(piece), {})
+                if isinstance(piece_counts, dict):
+                    piece_counts[str(ordinal)] = count
+            else:
+                stitch_counts[str(key)] = count
+
         return {
             "valid": self.valid,
             "errors": [getattr(item, "message", str(item)) for item in self.errors],
@@ -338,18 +519,212 @@ class ValidationReport:
             "stitch_count": self.stitch_count,
             "score": self.score,
             "overall_status": self.overall_status,
-            "stitch_counts": self.stitch_counts,
+            "stitch_counts": stitch_counts,
             "row_transitions": self.row_transitions,
             "consistency": self.consistency,
+            "not_checked": list(self.not_checked),
+            "findings": [finding.to_dict() for finding in self.findings],
+            "count_assessments": list(self.count_assessments),
+            "ruleset_id": self.ruleset_id,
         }
 
 
-def validate_pattern(pattern_input):
+def _finding_source(message: str, source_text: str) -> tuple[str | None, str | None]:
+    """Resolve source location and source line when a finding exposes one."""
+    lines = source_text.splitlines()
+    line_match = re.match(r"^Line (\d+):", message)
+    if line_match:
+        number = int(line_match.group(1))
+        source_line = lines[number - 1].strip() if number <= len(lines) else None
+        return f"Line {number}", source_line
+
+    label_match = re.match(r"^(Round/row|Round|Row) (\d+)\b", message, re.IGNORECASE)
+    if not label_match:
+        return None, None
+
+    label = label_match.group(1)
+    number = int(label_match.group(2))
+    location = f"{label} {number}"
+    try:
+        from ..parser.grammar import is_row_header
+        from ..parser.normalizer import sanitize_pattern_text
+
+        sanitized = sanitize_pattern_text(source_text).splitlines()
+        for index, candidate in enumerate(sanitized):
+            clean = candidate.strip()
+            for marker in ("- ", "* ", "+ "):
+                if clean.startswith(marker):
+                    clean = clean[len(marker) :].strip()
+                    break
+            is_header, header_type, header_number, _, _ = is_row_header(clean)
+            if not is_header or header_number != number:
+                continue
+            if label.lower() == "row" and header_type.lower() != "row":
+                continue
+            if label.lower() == "round" and header_type.lower() == "row":
+                continue
+            if index < len(lines):
+                return location, lines[index].strip()
+    except Exception:
+        pass
+    return location, None
+
+
+def _finding_record(message: str, severity: str, source_text: str) -> FindingRecord:
+    """Assign audited IDs to known findings; keep legacy findings explicit."""
+    rule_id = "CPC.LEGACY.UNCLASSIFIED"
+    expected = None
+    actual = None
+
+    repeat = re.search(
+        r"\b(?:Round|Row) (\d+) consumes (\d+) stitches but "
+        r"(?:Round|Row) (\d+) produced (\d+) stitches\b",
+        message,
+        re.IGNORECASE,
+    )
+    increase = re.search(
+        r"\b(?:Round|Row) (\d+) jumps from (\d+) to (\d+)\. "
+        r"More than doubling is a large increase",
+        message,
+        re.IGNORECASE,
+    )
+    stated = re.search(
+        r"\b(?:Round/row|Round|Row) (\d+): stated (\d+) stitches "
+        r"but operations produce (\d+)",
+        message,
+        re.IGNORECASE,
+    )
+    shape_step = re.search(
+        r"\b(?:Round/row|Round|Row) (\d+): 12 to 24 stitches doubles "
+        r"the count in one round",
+        message,
+        re.IGNORECASE,
+    )
+
+    if repeat:
+        rule_id = "CPC.STITCH.REPEAT_OVERCONSUMPTION"
+        expected = int(repeat.group(4))
+        actual = int(repeat.group(2))
+    elif increase:
+        rule_id = "CPC.STITCH.LARGE_INCREASE_REVIEW"
+        expected = int(increase.group(2))
+        actual = int(increase.group(3))
+    elif stated:
+        rule_id = "CPC.STITCH.STATED_COUNT_MISMATCH"
+        expected = int(stated.group(2))
+        actual = int(stated.group(3))
+    elif shape_step:
+        rule_id = "CPC.SHAPE.LARGE_STEP_REVIEW"
+        severity = "warning"
+        expected = 12
+        actual = 24
+    elif "text after the repeat may be unparsed" in message:
+        rule_id = "CPC.PARSER.REPEAT_SUFFIX_UNPARSED"
+        severity = "review"
+    elif "parser could not fully interpret" in message:
+        rule_id = "CPC.PARSER.ROW_UNPARSED"
+        severity = "review"
+    elif "row/round header has no instruction body" in message:
+        rule_id = "CPC.PARSER.EMPTY_ROW_BODY"
+        severity = "review"
+    elif "parser coverage could not complete" in message:
+        rule_id = "CPC.PARSER.COVERAGE_AUDIT_FAILED"
+        severity = "review"
+    elif "count calculation is not fully verified" in message:
+        rule_id = "CPC.COUNT.ASSUMPTION_OR_CONTEXT_REVIEW"
+        severity = "review"
+    elif "numbering skips" in message:
+        rule_id = "CPC.COUNT.NUMBERING_GAP_REVIEW"
+        severity = "review"
+
+    location, source_line = _finding_source(message, source_text)
+    return FindingRecord(
+        rule_id=rule_id,
+        severity=severity,
+        message=message,
+        location=location,
+        expected=expected,
+        actual=actual,
+        source_line=source_line,
+    )
+
+
+def _build_finding_records(
+    errors: list[str],
+    warnings: list[str],
+    not_checked: list[str],
+    source_text: str,
+) -> list[FindingRecord]:
+    records = [
+        _finding_record(str(message), "error", source_text) for message in errors
+    ]
+    records.extend(
+        _finding_record(str(message), "warning", source_text) for message in warnings
+    )
+    records.extend(
+        _finding_record(str(message), "review", source_text) for message in not_checked
+    )
+    return records
+
+
+_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
+
+
+def _needs_previous_round(instruction) -> bool:
+    """True when the instruction count depends on the previous round."""
+    return any(
+        getattr(op, "into_stitch", None) in _CONTEXT_TARGETS
+        for op in getattr(instruction, "operations", []) or []
+    )
+
+
+def _produced_with_context(instruction, previous: int | None) -> int:
+    """Count stitches produced, expanding context-dependent operations.
+
+    'inc in each st around' is stored as one increase. Without the previous
+    round that is 2, not 12. A joined foundation chain ('ch 40, sl st to
+    join') counts as the chain length. A turning chain does not.
+    """
+    ops = getattr(instruction, "operations", []) or []
+    targets = {getattr(op, "into_stitch", None) for op in ops}
+    has_foundation = "foundation" in targets
+    needs_context = bool(targets & set(_CONTEXT_TARGETS))
+    if not has_foundation and not needs_context and not targets & {"join", "foundation_chain"}:
+        return instruction.total_stitches_produced
+    if needs_context and previous is None and not has_foundation:
+        return instruction.total_stitches_produced
+
+    from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
+
+    remaining = 0 if previous is None else previous
+    total = 0
+    for op in ops:
+        target = getattr(op, "into_stitch", None)
+        if target == "foundation":
+            total += op.count
+            remaining = op.count
+            continue
+        if target in ("join", "foundation_chain"):
+            continue
+        if target in _CONTEXT_TARGETS:
+            per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+            total += remaining * per
+            remaining = 0
+            continue
+        per = STITCH_PRODUCTION.get(op.stitch_type, 1)
+        cons = STITCH_CONSUMPTION.get(op.stitch_type, 1)
+        total += op.count * per
+        remaining -= op.count * cons
+    return total
+
+
+def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationReport:
     """
     Validate raw pattern text or a parsed Pattern object and return the
     compatibility ValidationReport expected by legacy callers.
     """
 
+    pattern_text: str | None
     if isinstance(pattern_input, str):
         pattern_text = pattern_input
     else:
@@ -369,33 +744,133 @@ def validate_pattern(pattern_input):
     # The compiler pipeline validates spatial consumption, while the legacy
     # suite also expects internal counts such as "(sc, inc) x 7 (18)" to fail
     # because the operations produce 21 stitches, not 18.
+    # "each st around" / "remaining" are resolved from the previous round
+    # instead of the placeholder count stored on the operation.
     try:
         from ..parser.parser import parse_pattern
+        from ..verification.limits import has_unparsed_repeat_suffix
+        from .count_assessment import (
+            _is_explicit_range_start,
+            _is_non_count_instruction,
+        )
 
         parsed = (
             pattern_input
             if not isinstance(pattern_input, str)
             else parse_pattern(pattern_text)
         )
-        rows_or_rounds = parsed.rounds or parsed.rows
+        if parsed.pieces and len(parsed.pieces) > 1:
+            groups = [
+                piece.rounds or piece.rows
+                for piece in parsed.pieces
+                if piece.rounds or piece.rows
+            ]
+        else:
+            groups = [parsed.rounds or parsed.rows]
 
-        for item in rows_or_rounds:
-            for instruction in item.instructions:
-                stated = getattr(instruction, "stated_stitch_count", None)
-                if stated is None:
-                    continue
+        for rows_or_rounds in groups:
+            previous = None
+            previous_number = None
+            previous_kind = None
 
-                computed = instruction.total_stitches_produced
-                if computed != stated:
-                    message = (
-                        f"Round/row {getattr(item, 'round_number', getattr(item, 'row_number', '?'))}: "
-                        f"stated {stated} stitches but operations produce {computed}"
+            for item in rows_or_rounds:
+                item_kind = "Round" if hasattr(item, "round_number") else "Row"
+                number = int(
+                    getattr(item, "round_number", getattr(item, "row_number", 0))
+                )
+                if previous_number is not None and (
+                    item_kind != previous_kind
+                    or number <= previous_number
+                    or (
+                        number > previous_number + 1
+                        and not _is_explicit_range_start(
+                            str(getattr(item, "source_text", "") or ""),
+                            number,
+                            item_kind,
+                        )
                     )
-                    if message not in errors:
-                        errors.append(message)
+                ):
+                    previous = None
+                produced_this_round = 0
+                available = previous
+                round_unverified = False
+                for instruction in item.instructions:
+                    if _is_non_count_instruction(instruction.source_text or ""):
+                        continue
+                    if (
+                        instruction.is_ambiguous
+                        or bool(instruction.parse_warnings)
+                        or (_needs_previous_round(instruction) and available is None)
+                        or (
+                            instruction.is_repeat_block
+                            and has_unparsed_repeat_suffix(instruction.source_text or "")
+                        )
+                    ):
+                        round_unverified = True
+                        continue
+                    computed = _produced_with_context(instruction, available)
+                    produced_this_round += computed
+                    if _needs_previous_round(instruction):
+                        available = 0
+                    elif available is not None:
+                        available -= instruction.total_stitches_consumed
+
+                    stated = getattr(instruction, "stated_stitch_count", None)
+                    if stated is None:
+                        continue
+                    if computed != stated:
+                        round_label = str(
+                            getattr(item, "round_number", getattr(item, "row_number", "?"))
+                        )
+                        plain = (
+                            _needs_previous_round(instruction)
+                            and previous is not None
+                            and not any(
+                                getattr(getattr(op, "stitch_type", None), "value", "")
+                                in ("increase", "decrease")
+                                for op in instruction.operations
+                            )
+                        )
+                        if plain:
+                            message = (
+                                f"Round/row {round_label}: plain round received {previous} stitches "
+                                f"and has no increase or decrease, but states {stated}."
+                            )
+                        else:
+                            message = (
+                                f"Round/row {round_label}: "
+                                f"stated {stated} stitches but operations produce {computed}"
+                            )
+                        if message not in errors:
+                            errors.append(message)
+                previous = None if round_unverified else produced_this_round
+                previous_number = number
+                previous_kind = item_kind
     except Exception:
         # The compiler result remains authoritative if legacy parsing is
         # unavailable for an unusual input.
+        pass
+
+    try:
+        from .joins import join_interface_errors
+
+        for message in join_interface_errors(pattern_text):
+            if message not in errors:
+                errors.append(message)
+    except Exception:
+        pass
+
+    try:
+        from .audit_rules import audit_findings
+
+        audit_errors, audit_warnings = audit_findings(pattern_text)
+        for message in audit_errors:
+            if message not in errors:
+                errors.append(message)
+        for message in audit_warnings:
+            if message not in warnings:
+                warnings.append(message)
+    except Exception:
         pass
 
     # Keep the score useful for legacy callers.
@@ -410,17 +885,15 @@ def validate_pattern(pattern_input):
         status = "PASS"
 
     # AI and suggestion consumers expect error.message, not plain strings.
-    error_objects = [
-        item if hasattr(item, "message") else _CompatFinding(str(item))
-        for item in errors
+    error_objects: list[str | _CompatFinding] = [
+        _CompatFinding(str(item)) for item in errors
     ]
-    warning_objects = [
-        item if hasattr(item, "message") else _CompatFinding(str(item), "warning")
-        for item in warnings
+    warning_objects: list[str | _CompatFinding] = [
+        _CompatFinding(str(item), "warning") for item in warnings
     ]
 
     report = ValidationReport(
-        valid=result.is_valid,
+        valid=bool(result.is_valid) and not errors,
         errors=error_objects,
         warnings=warning_objects,
         stitch_count=result.total_stitches,
@@ -430,4 +903,73 @@ def validate_pattern(pattern_input):
         consistency=not bool(errors),
     )
 
+    try:
+        from ..verification.limits import unread_notes
+
+        report.not_checked = unread_notes(pattern_text)
+    except Exception:
+        # A coverage-audit failure must not be converted into a clean pass.
+        report.not_checked = [
+            "Row/round parser coverage could not complete; manual review is required."
+        ]
+
+    try:
+        from .count_assessment import assess_pattern_counts
+
+        report.count_assessments = assess_pattern_counts(pattern_text)
+    except Exception:
+        # Failure to build the count trace is itself an unassessed condition.
+        report.not_checked.append(
+            "Per-row/round count assessment could not complete; manual review is required."
+        )
+
+    for assessment in report.count_assessments:
+        line_number = assessment.get("source_line_number")
+        location = (
+            f"Line {line_number}"
+            if line_number is not None
+            else f"{assessment['item_kind']} {assessment['number']}"
+        )
+        if any(note.startswith("Numbering skips") for note in assessment["notes"]):
+            gap_note = (
+                f"{location}: numbering skips; intervening row/round operations "
+                "were not assessed."
+            )
+            if gap_note not in report.not_checked:
+                report.not_checked.append(gap_note)
+
+        state = assessment["calculation_state"]
+        if state not in {"assumed_from_declaration", "context_unavailable", "unparsed"}:
+            continue
+        if report.errors and state in {"assumed_from_declaration", "context_unavailable"}:
+            # An ERROR verdict and the per-row trace already expose this
+            # propagation gap; keep the parser-specific not_checked list exact.
+            continue
+        line_number = assessment.get("source_line_number")
+        if line_number is not None and any(
+            note.startswith(f"Line {line_number}:") for note in report.not_checked
+        ):
+            continue
+        location = (
+            f"Line {line_number}"
+            if line_number is not None
+            else f"{assessment['item_kind']} {assessment['number']}"
+        )
+        report.not_checked.append(
+            f"{location}: count calculation is not fully verified "
+            f"(state: {state}); review the count trace."
+        )
+
+    if report.not_checked:
+        report.not_checked = list(dict.fromkeys(report.not_checked))
+        report.valid = False
+        if not report.errors:
+            report.overall_status = "NEEDS_REVIEW"
+
+    report.findings = _build_finding_records(
+        errors,
+        warnings,
+        report.not_checked,
+        pattern_text,
+    )
     return report

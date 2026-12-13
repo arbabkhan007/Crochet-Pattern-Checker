@@ -1,0 +1,273 @@
+"""Provenance-aware stitch-count trace for rows and rounds.
+
+The arithmetic here reports counts calculated from written operations; it
+cannot observe the physical stitches in a crocheter's work. Declared counts
+are never silently substituted for calculated counts: when a declaration is
+used to seed later context after an uncalculated row, it is recorded as an
+assumption.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass
+from typing import Literal
+
+
+CalculationState = Literal[
+    "verified",
+    "declared_mismatch",
+    "assumed_from_declaration",
+    "unparsed",
+    "context_unavailable",
+]
+
+
+@dataclass(frozen=True)
+class CountAssessment:
+    """Separate written, calculated, and assumed counts for one row/round."""
+
+    piece: str
+    item_kind: str
+    number: int
+    source_text: str
+    source_line_number: int | None
+    incoming_count: int | None
+    incoming_count_assumed: bool
+    actual_count: int | None
+    declared_count: int | None
+    assumed_count: int | None
+    calculation_state: CalculationState
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+_NON_COUNT_PHRASE = re.compile(
+    r"^(?:repeat|rep)\s+until\b|^join to (?:round|rnd)\b|"
+    r"^(?:cinch|fasten off|sew|attach|stuff|insert|"
+    r"weave in|cut yarn|place|mount|finish|finishing|assembly|turn)\b|"
+    r"^use (?:the )?(?:unused|front|back) loops?\b",
+
+    re.IGNORECASE,
+)
+_SECTION_NAMES = {
+    "head", "body", "arm", "arms", "ear", "ears", "leg", "legs", "tail",
+    "fin", "fins", "wing", "wings", "torso", "brim", "sole", "heel", "toe",
+    "top", "bottom", "panel", "strap", "handle", "border", "sleeve", "front",
+    "back", "neck", "foot", "feet", "flower", "petals", "base", "collar", "cuff",
+}
+
+
+def _is_non_count_instruction(source_text: str) -> bool:
+    """Recognize common finishing prose and component labels, not stitch work."""
+    text = source_text.strip().strip("*# :.").strip()
+    if not text:
+        return False
+    return bool(_NON_COUNT_PHRASE.search(text) or text.casefold() in _SECTION_NAMES)
+
+
+def _is_explicit_range_start(source_text: str, number: int, item_kind: str) -> bool:
+    """A declared round/row range is an explicit summarized interval."""
+    from ..parser.grammar import is_row_header
+
+    header, header_kind, start, _body, end = is_row_header(source_text)
+    return (
+        header
+        and header_kind.casefold() == item_kind.casefold()
+        and end > start
+        and number == start
+    )
+
+
+def assess_pattern_counts(pattern_text: str) -> list[dict]:
+    """Build a conservative per-piece count trace from parsed instructions.
+
+    A declared count can continue the trace only as an explicit assumption
+    when operations or required context are unavailable. A row whose
+    calculated and declared counts disagree does not seed the next row.
+    """
+    from ..parser.normalizer import sanitize_pattern_text
+    from ..parser.parser import parse_pattern
+    from ..verification.limits import has_unparsed_repeat_suffix
+    from .validator import _needs_previous_round, _produced_with_context
+
+    parsed = parse_pattern(pattern_text)
+    source_lines = sanitize_pattern_text(pattern_text).splitlines()
+    source_cursor = 0
+    if parsed.pieces and len(parsed.pieces) > 1:
+        groups = [
+            (piece.name, piece.rounds or piece.rows)
+            for piece in parsed.pieces
+            if piece.rounds or piece.rows
+        ]
+    else:
+        groups = [("Main", parsed.rounds or parsed.rows)]
+
+    assessments: list[CountAssessment] = []
+    for piece_name, items in groups:
+        previous_count: int | None = None
+        previous_assumed = False
+        previous_number: int | None = None
+        previous_kind: str | None = None
+
+        for item in items:
+            item_kind = "Round" if hasattr(item, "round_number") else "Row"
+            number = int(getattr(item, "round_number", getattr(item, "row_number", 0)))
+            source_text = str(getattr(item, "source_text", "") or "")
+            explicit_range_start = _is_explicit_range_start(
+                source_text, number, item_kind
+            )
+            numbering_gap = (
+                previous_number is not None
+                and item_kind == previous_kind
+                and number > previous_number + 1
+                and not explicit_range_start
+            )
+            if previous_number is not None and (
+                item_kind != previous_kind
+                or number <= previous_number
+                or numbering_gap
+            ):
+                previous_count = None
+                previous_assumed = False
+            instructions = [
+                instruction
+                for instruction in list(getattr(item, "instructions", []) or [])
+                if not _is_non_count_instruction(instruction.source_text or "")
+            ]
+            normalized_source = sanitize_pattern_text(source_text).strip()
+            source_index = next(
+                (
+                    index
+                    for index in range(source_cursor, len(source_lines))
+                    if source_lines[index].strip() == normalized_source
+                ),
+                None,
+            )
+            if source_index is None:
+                # Component extraction can reorder pieces; fall back to an
+                # earlier exact source occurrence when the forward scan misses.
+                source_index = next(
+                    (
+                        index
+                        for index, line in enumerate(source_lines)
+                        if line.strip() == normalized_source
+                    ),
+                    None,
+                )
+            source_line_number = source_index + 1 if source_index is not None else None
+            if source_index is not None:
+                source_cursor = source_index + 1
+            declared_values = {
+                int(instruction.stated_stitch_count)
+                for instruction in instructions
+                if instruction.stated_stitch_count is not None
+            }
+            notes: list[str] = []
+            if (
+                previous_number is not None
+                and item_kind == previous_kind
+                and number > previous_number + 1
+                and not explicit_range_start
+            ):
+                notes.append(
+                    f"Numbering skips from {previous_kind} {previous_number} to "
+                    f"{item_kind} {number}; intervening operations are not inferred."
+                )
+            declared_count = next(iter(declared_values)) if len(declared_values) == 1 else None
+            if len(declared_values) > 1:
+                notes.append("Multiple different ending counts are stated in this row/round.")
+
+            has_unparsed_suffix = any(
+                instruction.is_repeat_block
+                and has_unparsed_repeat_suffix(instruction.source_text or "")
+                for instruction in instructions
+            )
+            parser_unparsed = (
+                not instructions
+                or any(
+                    instruction.is_ambiguous or bool(instruction.parse_warnings)
+                    for instruction in instructions
+                )
+                or has_unparsed_suffix
+                or len(declared_values) > 1
+            )
+            needs_context = any(_needs_previous_round(instruction) for instruction in instructions)
+            incoming_count = previous_count
+            incoming_assumed = previous_assumed
+            actual_count: int | None = None
+            assumed_count: int | None = None
+
+            if parser_unparsed:
+                state: CalculationState = "unparsed"
+                notes.append("The written operations were not fully parsed; no calculated count is asserted.")
+            elif needs_context and previous_count is None:
+                state = "context_unavailable"
+                notes.append("A prior stitch count is required for this context-dependent instruction.")
+            else:
+                available = previous_count
+                total = 0
+                for instruction in instructions:
+                    total += _produced_with_context(instruction, available)
+                    if _needs_previous_round(instruction):
+                        available = 0
+                    elif available is not None:
+                        available -= instruction.total_stitches_consumed
+                actual_count = total
+                state = "verified"
+                if declared_count is not None and actual_count != declared_count:
+                    state = "declared_mismatch"
+                    notes.append(
+                        f"Calculated count {actual_count} differs from declared count {declared_count}."
+                    )
+                elif incoming_assumed:
+                    state = "assumed_from_declaration"
+                    assumed_count = actual_count
+                    notes.append(
+                        "This calculation depends on an incoming count previously assumed from a declaration."
+                    )
+
+            if state in ("unparsed", "context_unavailable") and declared_count is not None:
+                state = "assumed_from_declaration"
+                assumed_count = declared_count
+                notes.append(
+                    "Declared count is carried forward as an assumption; it was not independently calculated."
+                )
+
+            assessments.append(
+                CountAssessment(
+                    piece=str(piece_name),
+                    item_kind=item_kind,
+                    number=number,
+                    source_text=source_text,
+                    source_line_number=source_line_number,
+                    incoming_count=incoming_count,
+                    incoming_count_assumed=incoming_assumed,
+                    actual_count=actual_count,
+                    declared_count=declared_count,
+                    assumed_count=assumed_count,
+                    calculation_state=state,
+                    notes=tuple(notes),
+                )
+            )
+
+            if state == "declared_mismatch":
+                # Neither the computed value nor the conflicting declaration is
+                # a safe basis for later context without human clarification.
+                previous_count = None
+                previous_assumed = False
+            elif actual_count is not None and state in ("verified", "assumed_from_declaration"):
+                previous_count = actual_count
+                previous_assumed = state == "assumed_from_declaration"
+            elif state == "assumed_from_declaration" and assumed_count is not None:
+                previous_count = assumed_count
+                previous_assumed = True
+            else:
+                previous_count = None
+                previous_assumed = False
+            previous_number = number
+            previous_kind = item_kind
+
+    return [assessment.to_dict() for assessment in assessments]

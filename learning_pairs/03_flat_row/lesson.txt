@@ -1,0 +1,3 @@
+Flat row
+
+After a chain of 10 and a row of 10 sc, the next row still has 10 loops. Working 9 sc drops a stitch, and the following row of 10 no longer fits.
