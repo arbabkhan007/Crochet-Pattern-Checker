@@ -26,20 +26,26 @@ from reportlab.platypus import (
     Frame,
     HRFlowable,
     KeepTogether,
+    PageBreak,
     PageTemplate,
     Paragraph,
     Spacer,
     Table,
     TableStyle,
+    Image as RLImage,
 )
 
 FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
 INK = colors.HexColor("#111111")
 MUTED = colors.HexColor("#5b5b5b")
 RULE = colors.HexColor("#c8c8c8")
-BAND = colors.HexColor("#f0f0f0")
-NOTE_BG = colors.HexColor("#f7f7f7")
-ACCENT = colors.HexColor("#1f5130")
+BAND = colors.HexColor("#DCEFE8")
+NOTE_BG = colors.HexColor("#FFF4DD")
+ACCENT = colors.HexColor("#1F624E")
+GOLD = colors.HexColor("#D69B35")
+BERRY = colors.HexColor("#9C4168")
+ROW_PALE = colors.HexColor("#FFF9EF")
+ROW_MINT = colors.HexColor("#F1F8F4")
 
 
 def register_fonts() -> tuple[str, str, str]:
@@ -109,8 +115,10 @@ def styles() -> dict[str, ParagraphStyle]:
         "sub": mk(name="s", fontSize=9.5, leading=13, textColor=MUTED, spaceAfter=10),
         "h1": mk(name="h1", fontName=BOLD, fontSize=15.5, leading=19, spaceBefore=16,
                  spaceAfter=6, textColor=ACCENT),
-        "h2": mk(name="h2", fontName=BOLD, fontSize=12, leading=15, spaceBefore=11, spaceAfter=5),
-        "h3": mk(name="h3", fontName=BOLD, fontSize=10.3, leading=13, spaceBefore=9, spaceAfter=4),
+        "h2": mk(name="h2", fontName=BOLD, fontSize=12, leading=15, spaceBefore=11, spaceAfter=5,
+                 textColor=BERRY),
+        "h3": mk(name="h3", fontName=BOLD, fontSize=10.3, leading=13, spaceBefore=9, spaceAfter=4,
+                 textColor=ACCENT),
         "p": mk(name="p", fontSize=9.2, leading=13.2, spaceAfter=5, alignment=TA_LEFT),
         "li": mk(name="li", fontSize=9.2, leading=13.2, spaceAfter=2.5, leftIndent=11,
                  bulletIndent=2),
@@ -156,21 +164,21 @@ def build_table(rows: list[list[str]], width: float) -> Table:
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), BAND),
-                ("LINEBELOW", (0, 0), (-1, 0), 0.7, RULE),
-                ("GRID", (0, 0), (-1, -1), 0.3, RULE),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.0, GOLD),
+                ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#D8CBAE")),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("TOPPADDING", (0, 0), (-1, -1), 3.2),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
                 ("LEFTPADDING", (0, 0), (-1, -1), 4),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#fafafa")]),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [ROW_PALE, ROW_MINT]),
             ]
         )
     )
     return t
 
 
-def parse(md: str, width: float) -> list:
+def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
     lines = md.split("\n")
     flow: list = []
     i = 0
@@ -209,15 +217,31 @@ def parse(md: str, width: float) -> list:
             flow += [Spacer(1, 3), box, Spacer(1, 7)]
             continue
 
-        # table
-        if st.startswith("|") and i + 1 < len(lines) and is_sep(lines[i + 1]):
-            rows = [split_row(st)]
-            i += 2
-            while i < len(lines) and lines[i].strip().startswith("|"):
-                rows.append(split_row(lines[i]))
-                i += 1
-            flow += [Spacer(1, 3), build_table(rows, width), Spacer(1, 8)]
-            continue
+        # table: tolerate blank lines used between Markdown table rows.
+        if st.startswith("|"):
+            sep_i = i + 1
+            while sep_i < len(lines) and not lines[sep_i].strip():
+                sep_i += 1
+            if sep_i < len(lines) and is_sep(lines[sep_i]):
+                rows = [split_row(st)]
+                i = sep_i + 1
+                while i < len(lines):
+                    if not lines[i].strip():
+                        next_row = i + 1
+                        while next_row < len(lines) and not lines[next_row].strip():
+                            next_row += 1
+                        if next_row < len(lines) and lines[next_row].strip().startswith("|"):
+                            i = next_row
+                            continue
+                        i = next_row
+                        break
+                    if not lines[i].strip().startswith("|"):
+                        break
+                    if not is_sep(lines[i]):
+                        rows.append(split_row(lines[i]))
+                    i += 1
+                flow += [Spacer(1, 3), build_table(rows, width), Spacer(1, 8)]
+                continue
 
         # blockquote (callout)
         if st.startswith(">"):
@@ -225,7 +249,7 @@ def parse(md: str, width: float) -> list:
             while i < len(lines) and lines[i].strip().startswith(">"):
                 buf.append(re.sub(r"^\s*>\s?", "", lines[i]))
                 i += 1
-            inner = parse("\n".join(buf), width - 14 * mm)
+            inner = parse("\n".join(buf), width - 14 * mm, keep_paragraphs=False)
             box = Table([[inner]], colWidths=[width], hAlign="LEFT")
             box.setStyle(
                 TableStyle(
@@ -259,6 +283,8 @@ def parse(md: str, width: float) -> list:
             elif lvl == 1:
                 flow += [CondPageBreak(42 * mm), Paragraph(inline(txt), S["h1"])]
             elif lvl == 2:
+                if txt.strip().casefold() == "finishing & assembly":
+                    flow.append(PageBreak())
                 flow += [CondPageBreak(34 * mm), Paragraph(inline(txt), S["h2"])]
             else:
                 flow += [CondPageBreak(26 * mm), Paragraph(inline(txt), S["h3"])]
@@ -283,7 +309,11 @@ def parse(md: str, width: float) -> list:
                     txt += " " + lines[i].strip()
                     i += 1
                 bullet = marker if marker[0].isdigit() else "\u2022"
-                items.append(Paragraph(inline(txt), S["li"], bulletText=bullet))
+                # Put the marker in the embedded text run (not ReportLab's
+                # private bulletText encoding) so copy/paste and text extraction work.
+                items.append(KeepTogether([
+                    Paragraph(f"{escape(bullet)}&nbsp;&nbsp;{inline(txt)}", S["li"])
+                ]))
             flow += [Spacer(1, 2), *items, Spacer(1, 6)]
             continue
 
@@ -301,12 +331,20 @@ def parse(md: str, width: float) -> list:
             i += 1
         para = " ".join(buf)
         sty = S["sub"] if (len(flow) == 1 and not first_h1) else S["p"]
-        flow.append(Paragraph(inline(para), sty))
+        paragraph = Paragraph(inline(para), sty)
+        flow.append(KeepTogether([paragraph]) if keep_paragraphs else paragraph)
 
     return flow
 
 
-def render(md_path: Path, pdf_path: Path, header: str = "", footer: str = "") -> None:
+def render(
+    md_path: Path,
+    pdf_path: Path,
+    header: str = "",
+    footer: str = "",
+    cover_image: Path | None = None,
+    verification_text: str = "",
+) -> None:
     md = md_path.read_text(encoding="utf-8")
     page = A4
     lm = rm = 16 * mm
@@ -314,6 +352,8 @@ def render(md_path: Path, pdf_path: Path, header: str = "", footer: str = "") ->
     bm = 16 * mm
     fw = page[0] - lm - rm
 
+    title_match = re.search(r"(?m)^#\s+(.+)$", md)
+    document_title = title_match.group(1).strip() if title_match else md_path.stem
     doc = BaseDocTemplate(
         str(pdf_path),
         pagesize=page,
@@ -321,9 +361,9 @@ def render(md_path: Path, pdf_path: Path, header: str = "", footer: str = "") ->
         rightMargin=rm,
         topMargin=tm,
         bottomMargin=bm,
-        title="Bobble Snowflake Tree Skirt - NS-14 (Corrected Edition)",
+        title=document_title,
         author=header.split("|")[0].strip() or "Novality Store",
-        subject="Crochet pattern, corrected edition",
+        subject="US-terms crochet pattern; written-count static checks only",
     )
     frame = Frame(lm, bm, fw, page[1] - tm - bm, id="body",
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
@@ -348,7 +388,59 @@ def render(md_path: Path, pdf_path: Path, header: str = "", footer: str = "") ->
         canvas.restoreState()
 
     doc.addPageTemplates([PageTemplate(id="main", frames=[frame], onPage=furniture)])
-    doc.build(parse(md, fw))
+    story = []
+    if cover_image is not None:
+        if not cover_image.is_file():
+            raise FileNotFoundError(f"Cover image not found: {cover_image}")
+        title_text = document_title
+        story.extend([
+            Spacer(1, 7 * mm),
+            Paragraph("NOVALITY STORE  ·  CROCHET PATTERN", ParagraphStyle(
+                "cover_brand", parent=S["h3"], fontSize=9, leading=12,
+                textColor=GOLD, alignment=1, spaceAfter=4 * mm)),
+            Paragraph(inline(title_text), ParagraphStyle(
+                "cover_title", parent=S["title"], fontSize=27, leading=32,
+                alignment=1, spaceAfter=2 * mm)),
+            Paragraph("DESIGN CODE NS-01  ·  US CROCHET TERMINOLOGY", ParagraphStyle(
+                "cover_subtitle", parent=S["h3"], fontSize=9, leading=12,
+                textColor=BERRY, alignment=1, spaceAfter=5 * mm)),
+        ])
+        img = RLImage(str(cover_image))
+        max_w, max_h = 125 * mm, 184 * mm
+        scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
+        img.drawWidth = img.imageWidth * scale
+        img.drawHeight = img.imageHeight * scale
+        card = Table([[img]], colWidths=[145 * mm], rowHeights=[188 * mm], hAlign="CENTER")
+        card.setStyle(TableStyle([
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1EAD8")),
+            ("BOX", (0, 0), (-1, -1), 1.4, GOLD),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.extend([card, Spacer(1, 3 * mm)])
+        story.append(Paragraph(
+            "AI-generated visual concept; it is not a photograph of a physically made sample.",
+            ParagraphStyle("cover_note", parent=S["note"], alignment=1,
+                           textColor=MUTED, fontSize=7.5, leading=9)))
+        if verification_text:
+            badge = Table([[Paragraph(f"<b>{inline(verification_text)}</b>", ParagraphStyle(
+                "verify_badge", parent=S["cellb"], fontSize=8, leading=11,
+                textColor=ACCENT, alignment=1))]], colWidths=[150 * mm], hAlign="CENTER")
+            badge.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), BAND),
+                ("BOX", (0, 0), (-1, -1), 0.8, ACCENT),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]))
+            story.extend([Spacer(1, 2 * mm), badge])
+        story.append(PageBreak())
+        md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
+    story.extend(parse(md, fw))
+    doc.build(story)
 
 
 DEFAULT_HEADER = "Novality Store  |  Design Code NS-14  |  Corrected Edition"
@@ -367,10 +459,15 @@ if __name__ == "__main__":
     ap.add_argument("--header", default=DEFAULT_HEADER, help="running header text")
     ap.add_argument("--footer", default=DEFAULT_FOOTER, help="running footer text")
     ap.add_argument("--no-header", action="store_true", help="omit the running header")
+    ap.add_argument("--cover-image", type=Path, help="optional cover image file")
+    ap.add_argument("--verification-text", default="", help="evidence-based verification badge")
     a = ap.parse_args()
 
     dst = Path(a.dest)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    render(Path(a.source), dst, "" if a.no_header else a.header, a.footer)
+    render(
+        Path(a.source), dst, "" if a.no_header else a.header, a.footer,
+        cover_image=a.cover_image, verification_text=a.verification_text,
+    )
     print(f"wrote {dst}  ({dst.stat().st_size:,} bytes)")
 
