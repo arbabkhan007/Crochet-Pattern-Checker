@@ -238,9 +238,26 @@ def dialect_scope(text: str) -> list[str]:
     preamble = next((body for name, body in pieces if not name), "")
     default = _declared_dialect(preamble)
     for name, body in pieces:
-        declared = _declared_dialect(body) or default
-        us = _terms(body, _US_ONLY)
-        uk = _terms(body, _UK_ONLY)
+        # A genuinely side-by-side US/UK table is two separately labelled
+        # dialects, not a single mixed-dialect piece. Check prose for scope
+        # conflicts here; the table columns are evaluated independently below.
+        dual_table = False
+        table_lines = []
+        for line in body.splitlines():
+            cells = [cell.strip().lower() for cell in line.strip().strip("|").split("|")]
+            if line.strip().startswith("|") and "us terms" in cells and "uk terms" in cells:
+                dual_table = True
+                table_lines.append(line)
+                continue
+            if dual_table and line.strip().startswith("|"):
+                table_lines.append(line)
+                continue
+            if dual_table and not line.strip().startswith("|"):
+                dual_table = False
+        prose = "\n".join(line for line in body.splitlines() if line not in table_lines)
+        declared = _declared_dialect(prose) or default
+        us = _terms(prose, _US_ONLY)
+        uk = _terms(prose, _UK_ONLY)
         if not us and not uk:
             continue
         label = name or "This pattern"
