@@ -1,0 +1,735 @@
+{
+  "valid": false,
+  "errors": [
+    "Piece 'Cranial' is named in assembly but never started.",
+    "Fasten off ended this yarn. A later round in the same piece was not continued.",
+    "Cinch shut closed this piece. Stuffing, safety eyes, or a later round were not added after it."
+  ],
+  "warnings": [
+    "Short-row turns create vertical row-end sites, but no row-end stitch count is stated."
+  ],
+  "stitch_count": 0,
+  "score": 25,
+  "overall_status": "ERROR",
+  "stitch_counts": {},
+  "row_transitions": [],
+  "consistency": false,
+  "not_checked": [
+    "Line 57: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+    "Line 59: parser could not fully interpret this instruction; review manually: Round 2: [inc] around. (12 sts)",
+    "Line 61: parser could not fully interpret this instruction; review manually: Round 3: [sc 1, inc] 6 times. (18 sts)",
+    "Line 63: parser could not fully interpret this instruction; review manually: Round 4: [sc 2, inc] 6 times. (24 sts)",
+    "Line 65: parser could not fully interpret this instruction; review manually: Round 5: [sc 3, inc] 6 times. (30 sts)",
+    "Line 67: parser could not fully interpret this instruction; review manually: Round 6: [sc 4, inc] 6 times. (36 sts)",
+    "Line 69: parser could not fully interpret this instruction; review manually: Round 7: [sc 5, inc] 6 times. (42 sts)",
+    "Line 71: parser could not fully interpret this instruction; review manually: Rounds 8-13: sc in each st around. (42 sts)",
+    "Line 76: parser could not fully interpret this instruction; review manually: Round 14: hdc in each st around. (42 sts)",
+    "Line 83: parser could not fully interpret this instruction; review manually: Round 15: Switch to Color B. [sc 5, fpdc 1 around the post of the corresponding Round 14",
+    "Line 90: parser could not fully interpret this instruction; review manually: Round 16: Switch to Color A, sc in each st around. (42 sts)",
+    "Line 96: parser could not fully interpret this instruction; review manually: Row 17a (partial): sc 16, turn. (16 sts)",
+    "Line 98: parser could not fully interpret this instruction; review manually: Row 17b (partial): Ch 1, dec, sc 12, dec, turn. (14 sts)",
+    "Line 100: parser could not fully interpret this instruction; review manually: Row 17c (partial): Ch 1, dec, sc 10, dec, turn. (12 sts)",
+    "Line 108: parser could not fully interpret this instruction; review manually: Round 19: [sc 4, dec] 4 times, [sc 3, dec] 4 times. (36 sts)",
+    "Line 112: parser could not fully interpret this instruction; review manually: Round 20: [sc 4, dec] 6 times. (30 sts)",
+    "Line 114: parser could not fully interpret this instruction; review manually: Round 21: [sc 3, dec] 6 times. (24 sts)",
+    "Line 118: parser could not fully interpret this instruction; review manually: Round 22: [sc 2, dec] 6 times. (18 sts)",
+    "Line 131: parser could not fully interpret this instruction; review manually: Rounds 2-20: sc in each st around. (12 sts)",
+    "Line 146: parser could not fully interpret this instruction; review manually: Rounds 22a-28a: sc in the 6 base sts, sc 2 across the ch-2 bridge. (8 sts)",
+    "Line 148: parser could not fully interpret this instruction; review manually: Round 29a: [dec] 4 times. (4 sts)",
+    "Line 156: parser could not fully interpret this instruction; review manually: Rounds 22b-28b: sc in the 6 skipped sts, sc 2 across the underside of the ch-2 bridge. (8 sts)",
+    "Line 158: parser could not fully interpret this instruction; review manually: Round 29b: [sc 2, dec] 2 times. (6 sts)",
+    "Line 160: parser could not fully interpret this instruction; review manually: Round 30b: [dec] 3 times. (3 sts)",
+    "Line 170: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+    "Line 172: parser could not fully interpret this instruction; review manually: Round 2: [sc 2, inc] 2 times. (8 sts)",
+    "Line 174: parser could not fully interpret this instruction; review manually: Rounds 3-15: sc in each st around. (8 sts)",
+    "Line 187: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+    "Line 189: parser could not fully interpret this instruction; review manually: Round 2: [inc] around. (12 sts)",
+    "Line 191: parser could not fully interpret this instruction; review manually: Round 3: [sc 1, inc] 6 times. (18 sts)",
+    "Line 193: parser could not fully interpret this instruction; review manually: Round 4: [sc 2, inc] 6 times. (24 sts)",
+    "Line 195: parser could not fully interpret this instruction; review manually: Round 5: [sc 3, inc] 6 times. (30 sts)",
+    "Line 197: parser could not fully interpret this instruction; review manually: Round 6: [sc 4, inc] 6 times. (36 sts)",
+    "Line 199: parser could not fully interpret this instruction; review manually: Round 7: [sc 5, inc] 6 times. (42 sts)",
+    "Line 201: parser could not fully interpret this instruction; review manually: Round 8: [sc 6, inc] 6 times. (48 sts)",
+    "Line 203: parser could not fully interpret this instruction; review manually: Rounds 9-14: sc in each st around. (48 sts)",
+    "Line 211: row/round header has no instruction body to verify.",
+    "Line 233: parser could not fully interpret this instruction; review manually: Round 16: sc in each st around. (64 sts)",
+    "Line 235: parser could not fully interpret this instruction; review manually: Round 17: [sc 6, dec] 8 times. (56 sts)",
+    "Line 237: parser could not fully interpret this instruction; review manually: Round 18: [sc 5, dec] 8 times. (48 sts)",
+    "Line 239: parser could not fully interpret this instruction; review manually: Rounds 19-21: sc in each st around. (48 sts)",
+    "Line 241: parser could not fully interpret this instruction; review manually: Round 22: [sc 6, dec] 6 times. (42 sts)",
+    "Line 243: parser could not fully interpret this instruction; review manually: Round 23: [sc 5, dec] 6 times. (36 sts)",
+    "Line 247: parser could not fully interpret this instruction; review manually: Round 24: [sc 4, dec] 6 times. (30 sts)",
+    "Line 249: parser could not fully interpret this instruction; review manually: Round 25: [sc 3, dec] 6 times. (24 sts)",
+    "Line 251: parser could not fully interpret this instruction; review manually: Round 26: [sc 2, dec] 6 times. (18 sts)",
+    "Line 262: parser could not fully interpret this instruction; review manually: Row 1: With Color C, ch 21, sc in 2nd ch from hook and each ch across, turn. (20 sts)",
+    "Line 264: parser could not fully interpret this instruction; review manually: Row 2: Ch 1, FLO sc 18, dec, turn. (19 sts)",
+    "Line 266: parser could not fully interpret this instruction; review manually: Row 3: Ch 1, BLO dec, sc 15, dec, turn. (17 sts)",
+    "Line 268: parser could not fully interpret this instruction; review manually: Row 4: Ch 1, FLO sc 16, inc, turn. (18 sts)",
+    "Line 270: parser could not fully interpret this instruction; review manually: Row 5: Ch 1, [sc 4, dec] 3 times, turn. (15 sts)",
+    "Line 272: parser could not fully interpret this instruction; review manually: Row 6: Ch 1, sc 13, dec, turn. (14 sts)",
+    "Line 274: parser could not fully interpret this instruction; review manually: Row 7: Ch 1, dec, sc 12, turn. (13 sts)",
+    "Line 276: parser could not fully interpret this instruction; review manually: Row 8: Ch 1, sc 11, dec, turn. (12 sts)",
+    "Line 278: parser could not fully interpret this instruction; review manually: Row 9: Ch 1, dec, sc 10, turn. (11 sts)",
+    "Line 280: parser could not fully interpret this instruction; review manually: Row 10: Ch 1, sc 9, dec, turn. (10 sts)",
+    "Line 282: parser could not fully interpret this instruction; review manually: Row 11: Ch 1, dec, sc 8, turn. (9 sts)",
+    "Line 284: parser could not fully interpret this instruction; review manually: Row 12: Ch 1, sc 7, dec. (8 sts) Do not turn - continue into the webbing.",
+    "Not counted: gauge: 24 sts x 26 rnds = 4 in (10 cm) in sc with a 3.0 mm hook",
+    "Not counted: - inc = 2 sc in same st",
+    "Not counted: - dec = invisible decrease",
+    "Not counted: - hdc = half double crochet",
+    "Not counted: - dc = double crochet",
+    "Not counted: - fpdc = front post double crochet",
+    "Not counted: - sl st = slip stitch",
+    "Not counted: row 17a (partial): sc 16, turn. (16 sts)",
+    "22 more instruction lines were not counted."
+  ],
+  "findings": [
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "error",
+      "message": "Piece 'Cranial' is named in assembly but never started.",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "error",
+      "message": "Fasten off ended this yarn. A later round in the same piece was not continued.",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "error",
+      "message": "Cinch shut closed this piece. Stuffing, safety eyes, or a later round were not added after it.",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "warning",
+      "message": "Short-row turns create vertical row-end sites, but no row-end stitch count is stated.",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 57: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+      "location": "Line 57",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 1:** With Color A, magic ring 6 sc. (6 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 59: parser could not fully interpret this instruction; review manually: Round 2: [inc] around. (12 sts)",
+      "location": "Line 59",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 2:** [inc] around. (12 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 61: parser could not fully interpret this instruction; review manually: Round 3: [sc 1, inc] 6 times. (18 sts)",
+      "location": "Line 61",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 3:** [sc 1, inc] 6 times. (18 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 63: parser could not fully interpret this instruction; review manually: Round 4: [sc 2, inc] 6 times. (24 sts)",
+      "location": "Line 63",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 4:** [sc 2, inc] 6 times. (24 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 65: parser could not fully interpret this instruction; review manually: Round 5: [sc 3, inc] 6 times. (30 sts)",
+      "location": "Line 65",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 5:** [sc 3, inc] 6 times. (30 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 67: parser could not fully interpret this instruction; review manually: Round 6: [sc 4, inc] 6 times. (36 sts)",
+      "location": "Line 67",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 6:** [sc 4, inc] 6 times. (36 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 69: parser could not fully interpret this instruction; review manually: Round 7: [sc 5, inc] 6 times. (42 sts)",
+      "location": "Line 69",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 7:** [sc 5, inc] 6 times. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 71: parser could not fully interpret this instruction; review manually: Rounds 8-13: sc in each st around. (42 sts)",
+      "location": "Line 71",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 8-13:** sc in each st around. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 76: parser could not fully interpret this instruction; review manually: Round 14: hdc in each st around. (42 sts)",
+      "location": "Line 76",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 14:** hdc in each st around. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 83: parser could not fully interpret this instruction; review manually: Round 15: Switch to Color B. [sc 5, fpdc 1 around the post of the corresponding Round 14",
+      "location": "Line 83",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 15:** Switch to Color B. [sc 5, **fpdc** 1 around the post of the corresponding Round 14"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 90: parser could not fully interpret this instruction; review manually: Round 16: Switch to Color A, sc in each st around. (42 sts)",
+      "location": "Line 90",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 16:** Switch to Color A, sc in each st around. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 96: parser could not fully interpret this instruction; review manually: Row 17a (partial): sc 16, turn. (16 sts)",
+      "location": "Line 96",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 17a (partial):** sc 16, turn. (16 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 98: parser could not fully interpret this instruction; review manually: Row 17b (partial): Ch 1, dec, sc 12, dec, turn. (14 sts)",
+      "location": "Line 98",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 17b (partial):** Ch 1, dec, sc 12, dec, turn. (14 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 100: parser could not fully interpret this instruction; review manually: Row 17c (partial): Ch 1, dec, sc 10, dec, turn. (12 sts)",
+      "location": "Line 100",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 17c (partial):** Ch 1, dec, sc 10, dec, turn. (12 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 108: parser could not fully interpret this instruction; review manually: Round 19: [sc 4, dec] 4 times, [sc 3, dec] 4 times. (36 sts)",
+      "location": "Line 108",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 19:** [sc 4, dec] 4 times, [sc 3, dec] 4 times. (36 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 112: parser could not fully interpret this instruction; review manually: Round 20: [sc 4, dec] 6 times. (30 sts)",
+      "location": "Line 112",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 20:** [sc 4, dec] 6 times. (30 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 114: parser could not fully interpret this instruction; review manually: Round 21: [sc 3, dec] 6 times. (24 sts)",
+      "location": "Line 114",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 21:** [sc 3, dec] 6 times. (24 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 118: parser could not fully interpret this instruction; review manually: Round 22: [sc 2, dec] 6 times. (18 sts)",
+      "location": "Line 118",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 22:** [sc 2, dec] 6 times. (18 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 131: parser could not fully interpret this instruction; review manually: Rounds 2-20: sc in each st around. (12 sts)",
+      "location": "Line 131",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 2-20:** sc in each st around. (12 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 146: parser could not fully interpret this instruction; review manually: Rounds 22a-28a: sc in the 6 base sts, sc 2 across the ch-2 bridge. (8 sts)",
+      "location": "Line 146",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 22a-28a:** sc in the 6 base sts, sc 2 across the ch-2 bridge. (8 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 148: parser could not fully interpret this instruction; review manually: Round 29a: [dec] 4 times. (4 sts)",
+      "location": "Line 148",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 29a:** [dec] 4 times. (4 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 156: parser could not fully interpret this instruction; review manually: Rounds 22b-28b: sc in the 6 skipped sts, sc 2 across the underside of the ch-2 bridge. (8 sts)",
+      "location": "Line 156",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 22b-28b:** sc in the 6 skipped sts, sc 2 across the underside of the ch-2 bridge. (8 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 158: parser could not fully interpret this instruction; review manually: Round 29b: [sc 2, dec] 2 times. (6 sts)",
+      "location": "Line 158",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 29b:** [sc 2, dec] 2 times. (6 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 160: parser could not fully interpret this instruction; review manually: Round 30b: [dec] 3 times. (3 sts)",
+      "location": "Line 160",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 30b:** [dec] 3 times. (3 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 170: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+      "location": "Line 170",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 1:** With Color A, magic ring 6 sc. (6 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 172: parser could not fully interpret this instruction; review manually: Round 2: [sc 2, inc] 2 times. (8 sts)",
+      "location": "Line 172",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 2:** [sc 2, inc] 2 times. (8 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 174: parser could not fully interpret this instruction; review manually: Rounds 3-15: sc in each st around. (8 sts)",
+      "location": "Line 174",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 3-15:** sc in each st around. (8 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 187: parser could not fully interpret this instruction; review manually: Round 1: With Color A, magic ring 6 sc. (6 sts)",
+      "location": "Line 187",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 1:** With Color A, magic ring 6 sc. (6 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 189: parser could not fully interpret this instruction; review manually: Round 2: [inc] around. (12 sts)",
+      "location": "Line 189",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 2:** [inc] around. (12 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 191: parser could not fully interpret this instruction; review manually: Round 3: [sc 1, inc] 6 times. (18 sts)",
+      "location": "Line 191",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 3:** [sc 1, inc] 6 times. (18 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 193: parser could not fully interpret this instruction; review manually: Round 4: [sc 2, inc] 6 times. (24 sts)",
+      "location": "Line 193",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 4:** [sc 2, inc] 6 times. (24 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 195: parser could not fully interpret this instruction; review manually: Round 5: [sc 3, inc] 6 times. (30 sts)",
+      "location": "Line 195",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 5:** [sc 3, inc] 6 times. (30 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 197: parser could not fully interpret this instruction; review manually: Round 6: [sc 4, inc] 6 times. (36 sts)",
+      "location": "Line 197",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 6:** [sc 4, inc] 6 times. (36 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 199: parser could not fully interpret this instruction; review manually: Round 7: [sc 5, inc] 6 times. (42 sts)",
+      "location": "Line 199",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 7:** [sc 5, inc] 6 times. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 201: parser could not fully interpret this instruction; review manually: Round 8: [sc 6, inc] 6 times. (48 sts)",
+      "location": "Line 201",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 8:** [sc 6, inc] 6 times. (48 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 203: parser could not fully interpret this instruction; review manually: Rounds 9-14: sc in each st around. (48 sts)",
+      "location": "Line 203",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 9-14:** sc in each st around. (48 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.EMPTY_ROW_BODY",
+      "severity": "review",
+      "message": "Line 211: row/round header has no instruction body to verify.",
+      "location": "Line 211",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 15:**"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 233: parser could not fully interpret this instruction; review manually: Round 16: sc in each st around. (64 sts)",
+      "location": "Line 233",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 16:** sc in each st around. (64 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 235: parser could not fully interpret this instruction; review manually: Round 17: [sc 6, dec] 8 times. (56 sts)",
+      "location": "Line 235",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 17:** [sc 6, dec] 8 times. (56 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 237: parser could not fully interpret this instruction; review manually: Round 18: [sc 5, dec] 8 times. (48 sts)",
+      "location": "Line 237",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 18:** [sc 5, dec] 8 times. (48 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 239: parser could not fully interpret this instruction; review manually: Rounds 19-21: sc in each st around. (48 sts)",
+      "location": "Line 239",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Rounds 19-21:** sc in each st around. (48 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 241: parser could not fully interpret this instruction; review manually: Round 22: [sc 6, dec] 6 times. (42 sts)",
+      "location": "Line 241",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 22:** [sc 6, dec] 6 times. (42 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 243: parser could not fully interpret this instruction; review manually: Round 23: [sc 5, dec] 6 times. (36 sts)",
+      "location": "Line 243",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 23:** [sc 5, dec] 6 times. (36 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 247: parser could not fully interpret this instruction; review manually: Round 24: [sc 4, dec] 6 times. (30 sts)",
+      "location": "Line 247",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 24:** [sc 4, dec] 6 times. (30 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 249: parser could not fully interpret this instruction; review manually: Round 25: [sc 3, dec] 6 times. (24 sts)",
+      "location": "Line 249",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 25:** [sc 3, dec] 6 times. (24 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 251: parser could not fully interpret this instruction; review manually: Round 26: [sc 2, dec] 6 times. (18 sts)",
+      "location": "Line 251",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Round 26:** [sc 2, dec] 6 times. (18 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 262: parser could not fully interpret this instruction; review manually: Row 1: With Color C, ch 21, sc in 2nd ch from hook and each ch across, turn. (20 sts)",
+      "location": "Line 262",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 1:** With Color C, ch 21, sc in 2nd ch from hook and each ch across, turn. (20 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 264: parser could not fully interpret this instruction; review manually: Row 2: Ch 1, FLO sc 18, dec, turn. (19 sts)",
+      "location": "Line 264",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 2:** Ch 1, FLO sc 18, dec, turn. (19 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 266: parser could not fully interpret this instruction; review manually: Row 3: Ch 1, BLO dec, sc 15, dec, turn. (17 sts)",
+      "location": "Line 266",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 3:** Ch 1, BLO dec, sc 15, dec, turn. (17 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 268: parser could not fully interpret this instruction; review manually: Row 4: Ch 1, FLO sc 16, inc, turn. (18 sts)",
+      "location": "Line 268",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 4:** Ch 1, FLO sc 16, inc, turn. (18 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 270: parser could not fully interpret this instruction; review manually: Row 5: Ch 1, [sc 4, dec] 3 times, turn. (15 sts)",
+      "location": "Line 270",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 5:** Ch 1, [sc 4, dec] 3 times, turn. (15 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 272: parser could not fully interpret this instruction; review manually: Row 6: Ch 1, sc 13, dec, turn. (14 sts)",
+      "location": "Line 272",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 6:** Ch 1, sc 13, dec, turn. (14 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 274: parser could not fully interpret this instruction; review manually: Row 7: Ch 1, dec, sc 12, turn. (13 sts)",
+      "location": "Line 274",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 7:** Ch 1, dec, sc 12, turn. (13 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 276: parser could not fully interpret this instruction; review manually: Row 8: Ch 1, sc 11, dec, turn. (12 sts)",
+      "location": "Line 276",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 8:** Ch 1, sc 11, dec, turn. (12 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 278: parser could not fully interpret this instruction; review manually: Row 9: Ch 1, dec, sc 10, turn. (11 sts)",
+      "location": "Line 278",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 9:** Ch 1, dec, sc 10, turn. (11 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 280: parser could not fully interpret this instruction; review manually: Row 10: Ch 1, sc 9, dec, turn. (10 sts)",
+      "location": "Line 280",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 10:** Ch 1, sc 9, dec, turn. (10 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 282: parser could not fully interpret this instruction; review manually: Row 11: Ch 1, dec, sc 8, turn. (9 sts)",
+      "location": "Line 282",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 11:** Ch 1, dec, sc 8, turn. (9 sts)"
+    },
+    {
+      "rule_id": "CPC.PARSER.ROW_UNPARSED",
+      "severity": "review",
+      "message": "Line 284: parser could not fully interpret this instruction; review manually: Row 12: Ch 1, sc 7, dec. (8 sts) Do not turn - continue into the webbing.",
+      "location": "Line 284",
+      "expected": null,
+      "actual": null,
+      "source_line": "**Row 12:** Ch 1, sc 7, dec. (8 sts) **Do not turn** \u2014 continue into the webbing."
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: gauge: 24 sts x 26 rnds = 4 in (10 cm) in sc with a 3.0 mm hook",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - inc = 2 sc in same st",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - dec = invisible decrease",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - hdc = half double crochet",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - dc = double crochet",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - fpdc = front post double crochet",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: - sl st = slip stitch",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: row 17a (partial): sc 16, turn. (16 sts)",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    },
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "22 more instruction lines were not counted.",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null
+    }
+  ],
+  "ruleset_id": "CPC-RULESET-1",
+  "not_a_purchase": [
+    "A photo was not opened.",
+    "The piece was not made.",
+    "A gauge swatch was not measured.",
+    "This result is not a purchase check."
+  ],
+  "not_run": "Not run: a chart image, a photo stitch count, a hosted model, a vision training set, and a process cluster."
+}
