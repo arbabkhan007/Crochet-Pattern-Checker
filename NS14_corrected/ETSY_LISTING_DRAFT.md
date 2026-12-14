@@ -12,7 +12,7 @@ Digital crochet pattern PDF. Buyer receives a pattern file only. No finished tre
 
 ## Description — ready to adapt
 
-Make the **NS 14 Bobble Snowflake Tree Skirt** in three stopping sizes. The circular pattern uses twelve increase columns, a contrast bobble round every third round from R5, optional surface-crochet spokes, and a scalloped border designed to close evenly at each size stop.
+Make the **NS 14 Bobble Snowflake Tree Skirt** in three stopping sizes. The circular pattern uses twelve increase columns, a contrast bobble round every third round from R5, optional surface-crochet spokes, and a scalloped border designed to close evenly at each size stop. Its small centre opening is an unverified planning target for a narrow artificial-tree pole or tabletop support; measure and test your actual setup, and do not assume it fits a live trunk or stand.
 
 **This is a digital crochet pattern, not a finished item.** The written pattern includes US and UK terms side by side, stitch counts, progress boxes, gauge guidance, finishing steps, troubleshooting, safety/use cautions, and the pattern licence.
 
@@ -23,12 +23,12 @@ Make the **NS 14 Bobble Snowflake Tree Skirt** in three stopping sizes. The circ
 - Sizes: Mini/tabletop (stop at R14, 168 stitches); Standard (stop at R23, 276 stitches); Large (stop at R32, 384 stitches)
 - Includes 28, 46, or 64 scallops at the corresponding size stop
 - Optional 12 surface-crochet spokes
-- Side-by-side US/UK terms and a five-axiom written-pattern verification record
-- Deterministic checker run: zero errors; review warnings retained for untested gauge/fit and material-scanner limitations
+- Side-by-side US/UK terms and a written-pattern verification record: four checks pass; starting-ring geometry is marked review required
+- Deterministic checker run: zero errors; overall status NEEDS_REVIEW with untested gauge/fit warnings retained
 
 ### Important testing and measurement note
 
-The written pattern carries a five-axiom arithmetic/text certificate: count closure, stated-count parity, repeat and border divisibility, US/UK pairing, and the stated circle-geometry equation. The repository checker reports **zero errors** and retains four review warnings; this is not an unqualified engine PASS. The certificate is limited to written instructions and equations. It is **not** a crocheted or fit-tested sample. Finished dimensions, yarn quantities, active time, care performance, stand fit, durability, and safety have not been confirmed by a physical sample. Treat the size and yarn figures in the pattern as planning estimates, not guarantees. Make and measure a complete sample before relying on fit or purchase quantities.
+The written-pattern audit confirms count closure, stated-count parity, repeat and border divisibility, and US/UK row pairing. The geometric recurrence is mathematically consistent, but the centre-ring/R1 fit remains **review required** pending a physical swatch through R3. The repository checker reports **zero errors** and retains four warnings; its overall status is NEEDS_REVIEW, not PASS. This is **not** a crocheted or fit-tested sample. Finished dimensions, yarn quantities, active time, care performance, stand fit, durability, and safety have not been confirmed by a physical sample. Treat the size and yarn figures in the pattern as planning estimates, not guarantees. Make and measure a complete sample before relying on fit or purchase quantities.
 
 This is home décor, not a toy, and it is not flameproof. Keep it away from heat, flame, and ignition sources; keep electrical connections uncovered; do not use it to support or stabilize a tree stand. The pattern does not certify any finished item as compliant with a safety standard.
 
@@ -64,7 +64,7 @@ The following PNGs are direct page renders from the final PDF; they show the dig
 - `etsy-preview/02-round-instructions-preview.png`
 - `etsy-preview/03-size-options-preview.png`
 
-No sample photographs are included. Do not present a render or a page screenshot as a photograph of a finished skirt. The PDF is a 10-page A4 printer-saver edition (95,630 bytes) with generated-from-source page headers and page numbers. Check Etsy's current upload requirements and preview the images in the seller UI before publishing.
+No sample photographs are included. Do not present a render or a page screenshot as a photograph of a finished skirt. The PDF is a 10-page A4 printer-saver edition (97,679 bytes) with generated-from-source page headers and page numbers. Check Etsy's current upload requirements and preview the images in the seller UI before publishing.
 
 ## Pre-publication gate
 

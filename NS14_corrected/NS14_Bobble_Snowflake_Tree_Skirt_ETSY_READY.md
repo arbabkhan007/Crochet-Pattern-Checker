@@ -40,7 +40,7 @@ Every construction-table row begins with a printable `[ ]` box. Tick it only aft
 
 ### Read before making
 
-Read every component and finishing note before beginning. Mark completed rows, confirm the count at each row end, and stop immediately if your count differs. Complete the centre-ring join, the optional surface spokes and the border in that order, and weave every tail while the centre opening is still open and accessible.
+Read every component and finishing note before beginning. Mark completed rows, confirm the count at each row end, and stop immediately if your count differs. Work the centre ring and the selected growth rounds first; then add the optional surface spokes, followed by the border. Weave tails before blocking or installation, while the stitches around the centre opening are easy to reach; the opening itself remains permanently open.
 
 Safety: this PDF does not claim that a finished item meets any toy or consumer-product standard. Follow the full Safety section and obtain every assessment required for the finished item's intended market and use.
 
@@ -52,7 +52,7 @@ Safety: this PDF does not claim that a finished item meets any toy or consumer-p
 
 This file is a low-ink printable pattern. Page numbers depend on the final PDF layout; use section headings rather than fixed page references.
 
-Contents: Safety · Materials · Gauge & size · Abbreviations (US + UK) · Construction & techniques · Instructions · Finishing & assembly · Troubleshooting · Colourways · Helpful tips · Care & storage · Terms of Use.
+Contents: Safety · Materials · Gauge & size · Abbreviations (US + UK) · Construction & techniques · Instructions · Finishing & assembly · Troubleshooting · Colourways · Helpful tips · Care & storage · Written-pattern verification certificate · Terms of Use · Finish checklist & notes.
 
 Read the complete component before beginning it. Move the marker at the start of every crochet round unless the instructions say otherwise. The written directions and counts control construction.
 
@@ -62,9 +62,9 @@ Read the complete component before beginning it. Move the marker at the start of
 
 ## Design description
 
-A closed-centre, twelve-spoke double-crochet circle with a contrast bobble round every third round from R5. Choose the mini, standard or large stopping point, add twelve optional surface-crochet spokes, then finish with an exact scalloped border.
+A closed-centre, twelve-spoke double-crochet circle with a contrast bobble round every third round from R5. Choose the mini, standard or large stopping point, add twelve optional surface-crochet spokes, then finish with an exact scalloped border. The intended opening is small and is only a planning target for a narrow artificial-tree pole or tabletop-tree support; compatibility with any particular pole, trunk or stand is not established. Measure the actual arrangement and check the sample before use.
 
-Finished-size targets — not sample measurements: mini / tabletop after R14, about 18–21 in / 46–53 cm; standard after R23, about 29–33 in / 74–84 cm; large after R32, about 38–43 in / 97–109 cm. The source target for the relaxed centre opening is approximately 1.5–2 in / 4–5 cm. Yarn, hook, blocking and border depth change every dimension; measure a complete sample before publishing a size or fit claim.
+Finished-size targets — not sample measurements and conditional on achieving the target stitch gauge: mini / tabletop after R14, about 18–21 in / 46–53 cm; standard after R23, about 29–33 in / 74–84 cm; large after R32, about 38–43 in / 97–109 cm. The source target for the relaxed centre opening is approximately 1.5–2 in / 4–5 cm, not a tested fit. Yarn, hook, blocking and border depth change every dimension; measure a complete sample before publishing a size or fit claim.
 
 ---
 
@@ -82,7 +82,7 @@ No finished NS 14 skirt has been independently crocheted, fit-tested, wash-teste
 
 - Worsted or aran (#4) yarn. Original colourway: forest green main colour (MC) and oat cream contrast colour (CC), in comparable yarns that meet the same gauge.
 - Planning quantities below are estimates derived from the written stitch counts, not weighed results. Planning estimate only; it is not sample-weighed or a purchase guarantee. A rough model using about 200 yd / 100 g of worsted and 3–4 in of yarn per US dc (a 5-dc bobble uses five dc of yarn but counts as one stitch; the model includes spokes and border) gives: **mini 70–95 g · standard 165–225 g · large 305–410 g**. Because every bobble round is worked entirely in CC and CC also covers the spokes and border, plan a near-even split: **CC about 44–52 % of the total, MC the remainder**, with the CC share highest in the mini. Make and weigh a gauge piece and a complete sample before buying for production or publishing a quantity, and buy both colours from one dye lot.
-- 5–5.5 mm crochet hook (US H/8–I/9), or the size needed to meet the target stitch gauge while keeping the circle flat.
+- A 5–5.5 mm crochet hook (US H/8–I/9) is an untested starting range, not a guaranteed match for worsted/aran yarn. Choose the hook by a circular swatch: the target is 12 US dc / UK tr per 4 in / 10 cm, and the fabric must lie acceptably flat. A 6 mm or other hook may be needed to reach that gauge; hook size alone cannot guarantee it.
 - Optional hook 0.5–1 mm smaller for loose surface slip stitches; do not use it if it contracts the fabric.
 - Tapestry needle, scissors, tape measure, digital scale, one start-of-round marker and, for the optional spoke route, twelve locking markers or removable guide threads.
 - Rust-resistant pins and a fibre-appropriate blocking surface large enough for the selected size.
@@ -93,13 +93,17 @@ No finished NS 14 skirt has been independently crocheted, fit-tested, wash-teste
 
 Make the centre ring and work through R6 as a circular gauge piece; let it rest before measuring. Target gauge in US double crochet / UK treble crochet is **12 stitches = 4 in / 10 cm** across the stitch direction.
 
-The theoretical radial figure follows from the stitch gauge: each round adds 12 stitches, so circumference grows about 4 in / 10 cm per round and a mathematically flat circle would gain 4 ÷ 2π = **0.64 in / 1.6 cm in radius per round — about 3.8 in / 9.7 cm across six rounds radially**. This is a geometric planning target, not a measured property of your fabric. Yarn, stitch height and tension affect the real circle; blocking may help minor distortion but is not guaranteed to remove cupping or ruffling. Match stitch gauge first, then make and assess the circular swatch. A rectangular swatch alone does not verify how this twelve-increase circle will lie.
+The theoretical radial increment follows from the stitch gauge: each growth round adds 12 stitches, so the stitch-path circumference grows about 4 in / 10 cm and an ideal flat circle gains 4 ÷ 2π = **0.64 in / 1.6 cm in radius per round**. That recurrence checks only the per-round increment; it does not establish the starting-ring fit or the finished fabric's flatness. At the target gauge, R1's 12 stitch tops represent about 4 in / 10 cm around, while a 1.5–2 in / 4–5 cm opening has an inner circumference of about 4.7–6.2 in / 12.6–15.7 cm. Those are different paths (the chain/ring has thickness), so this comparison signals a fit question rather than proving a 1–2 in gap. **Before making the full skirt, swatch the centre ring and R1–R3, check for exposed chain, strain, puckering and flatness, and measure the actual opening.** The ch-24 option enlarges the ring without changing R1, so use it only if that exact swatch still seats R1 smoothly; it may worsen excess slack. If neither ring length gives a smooth, secure R1 fit, stop: changing R1 stitch count requires redesigning and re-auditing the increase columns, size stops and border. Do not improvise extra R1 stitches.
+
+This is a geometric planning model, not a measured property of your fabric. Yarn, stitch height and tension affect the real circle; blocking may help minor distortion but is not guaranteed to remove cupping or ruffling. Match stitch gauge first, then make and assess the circular swatch. A rectangular swatch alone does not verify how this twelve-increase circle will lie.
 
 At the target stitch gauge, the unbordered circumference and derived diameter are approximately:
 
 - **R14:** 168 stitches ÷ 3 stitches per inch = 56 in circumference; 56 ÷ π = 17.8 in / 45 cm diameter.
 - **R23:** 276 ÷ 3 = 92 in circumference; 92 ÷ π = 29.3 in / 74 cm diameter.
 - **R32:** 384 ÷ 3 = 128 in circumference; 128 ÷ π = 40.7 in / 103 cm diameter.
+
+Gauge is a size-defining target, not a minor tolerance. For example, at 14 stitches per 4 in / 10 cm, the same unbordered calculation gives the standard R23 about **25.1 in / 64 cm** in diameter, rather than the 29–33 in target; mini and large would be about 15.3 in / 39 cm and 34.9 in / 89 cm. These are calculations, not sample measurements. Use the size table only if your swatch meets the target gauge and the circle lies acceptably flat.
 
 The scallops add an unverified amount at the edge, and blocking can move the result within or beyond the source target ranges. Note the mini's unbordered derived diameter (17.8 in / 45 cm) sits just under the bottom of its own 18–21 in / 46–53 cm target, so that target depends on border depth plus blocking; record a blocked sample before repeating the range. Measure the relaxed centre opening, unbordered body and finished blocked skirt. Do not force-block severe cupping or ruffling into a claimed size.
 
@@ -129,7 +133,7 @@ Every construction round appears twice side by side: the US instruction is on th
 
 Closed joined rounds are worked without turning. The starting ch 2 never counts as a stitch. Work the first dc or BO into the SAME stitch as the join, mark it, and slip stitch to that marked stitch at round end. Do not work into the ch 2 or joining slip stitch.
 
-1. **Fit the closed centre first:** make the relaxed ch-20 ring and pass it over the actual central pole or trunk area before R1. The written ch-24 option makes a larger ring without changing R1, but its finished opening is still yarn- and tension-dependent. If neither relaxed ring fits without stretching or interfering with the stand, this closed-centre construction is not suitable; do not cut the finished skirt to create a slit.
+1. **Swatch the closed centre first:** make the ch-20 ring, work R1–R3, and inspect the join and fabric before committing to the full skirt. The ch-24 option makes a larger foundation ring without changing R1; it is not an automatic fix for gaps or looseness. Check the finished opening against the actual narrow pole/support and ensure R1 lies around the ring without exposed chain, strain or puckering. If the interface is not smooth and secure, stop; this pattern has no validated alternative centre construction. Do not cut the finished skirt to create a slit.
 
 2. **Twelve-repeat circle:** Round N consumes N − 1 old stitches and produces N new stitches in each of 12 repeats. The round therefore ends with exactly 12 × N stitches. R9 requires seven plain dc per repeat and R10 requires eight; shortening either repeat leaves stitches unworked.
 
@@ -153,7 +157,7 @@ Ch 2 starts every round and is never counted. Work the first dc — or first BO 
 
 | ✓ | Rnd | US terms | UK terms | Sts | Note |
 |---|---|---|---|---|---|
-| [ ] | Ring | Ch 20, check the relaxed ring against the stand, then sl st to first ch without twisting | Ch 20, check the relaxed ring against the stand, then sl st to first ch without twisting | – | ch 24 is the only written larger-opening option; recheck before R1 |
+| [ ] | Ring | Ch 20, check the relaxed ring against the stand, then sl st to first ch without twisting | Ch 20, check the relaxed ring against the stand, then sl st to first ch without twisting | – | Make through R3 as a fit swatch first; ch 24 enlarges ring but does not alter R1 |
 
 #### Rounds 1–8
 
@@ -177,7 +181,7 @@ Ch 2 starts every round and is never counted. Work the first dc — or first BO 
 | [ ] | R11 | Ch 2, [BO in next st, dc in next 8 sts, 2 dc in next st] x 12, sl st to first BO | Ch 2, [BO in next st, tr in next 8 sts, 2 tr in next st] x 12, sl st to first BO | (132) | bobble round · CC |
 | [ ] | R12 | Ch 2, [dc in next 10 sts, 2 dc in next st] x 12, sl st to first dc | Ch 2, [tr in next 10 sts, 2 tr in next st] x 12, sl st to first tr | (144) | 10 plain + 1 increase anchor consumes 11 and makes 12 |
 | [ ] | R13 | Ch 2, [dc in next 11 sts, 2 dc in next st] x 12, sl st to first dc | Ch 2, [tr in next 11 sts, 2 tr in next st] x 12, sl st to first tr | (156) | – |
-| [ ] | R14 | Ch 2, [BO in next st, dc in next 11 sts, 2 dc in next st] x 12, sl st to first BO | Ch 2, [BO in next st, tr in next 11 sts, 2 tr in next st] x 12, sl st to first BO | (168) | MINI SIZE — stop growth; optional spokes, then border |
+| [ ] | R14 | Ch 2, [BO in next st, dc in next 11 sts, 2 dc in next st] x 12, sl st to first BO | Ch 2, [BO in next st, tr in next 11 sts, 2 tr in next st] x 12, sl st to first BO | (168) | MINI SIZE — stop growth; CC bobble round; optional spokes, then border |
 | [ ] | R15 | Ch 2, [dc in next 13 sts, 2 dc in next st] x 12, sl st to first dc | Ch 2, [tr in next 13 sts, 2 tr in next st] x 12, sl st to first tr | (180) | – |
 | [ ] | R16 | Ch 2, [dc in next 14 sts, 2 dc in next st] x 12, sl st to first dc | Ch 2, [tr in next 14 sts, 2 tr in next st] x 12, sl st to first tr | (192) | – |
 
@@ -216,9 +220,9 @@ Leave the 12 outer increase-column markers in place. On the right side, pin or l
 | ✓ | Step | US terms | UK terms | Sts | Note |
 |---|---|---|---|---|---|
 | [ ] | Spoke | Join CC through the fabric immediately outside the centre ring; work relaxed surface sl sts outward along one pinned guide to its marked increase column; FO at the outer edge | Join CC through the fabric immediately outside the centre ring; work relaxed surface sl sts outward along one pinned guide to its marked increase column; FO at the outer edge | – | 1 separate spoke; no reverse-side float |
-| [ ] | Repeat | Repeat the complete join-to-FO spoke route separately at each remaining marked column | Repeat the complete join-to-FO spoke route separately at each remaining marked column | – | 12 spokes total; count 12 centre starts and 12 outer ends |
+| [ ] | Rep | Repeat the complete join-to-FO spoke route separately at each remaining marked column | Repeat the complete join-to-FO spoke route separately at each remaining marked column | – | 12 spokes total; count 12 centre starts and 12 outer ends |
 
-Surface stitches decorate the fabric and do not replace or add to the growth-round counts. Their exact number varies with size and placement. After every spoke, lay the skirt flat; if the spoke shortens the radius or puckers the body, remove it and remake it more loosely or with the main hook.
+Surface stitches decorate the fabric and do not replace or add to the growth-round counts. Their exact number varies with size and placement. The 12 spokes follow the increase columns; because 28, 46 and 64 scallops are not multiples of 12, the spokes are not designed to meet identical points on the scallops. This is a cosmetic layout, not a count or closure issue. After every spoke, lay the skirt flat; if a spoke shortens the radius or puckers the body, remove it and remake it more loosely or with the main hook.
 
 ### Scalloped border
 
@@ -226,9 +230,9 @@ Work the border into the final growth round only after the size and optional spo
 
 | ✓ | Rnd | US terms | UK terms | Sts | Note |
 |---|---|---|---|---|---|
-| [ ] | Border | Join CC in any st; ch 1, [single crochet in next st, skip 2 sts, 5 dc in next st, skip 2 sts] around, sl st to first single crochet, FO | Join CC in any st; ch 1, [dc in next st, skip 2 sts, 5 tr in next st, skip 2 sts] around, sl st to first dc, FO | same worked-st total as the final growth round | each repeat consumes 6 edge sts and makes 1 scallop |
+| [ ] | Edge | Join CC in any st; ch 1, [US single crochet in next st, skip 2 sts, 5 US dc in next st, skip 2 sts] around, sl st to first US single crochet, FO | Join CC in any st; ch 1, [dc in next st, skip 2 sts, 5 tr in next st, skip 2 sts] around, sl st to first dc, FO | same worked-st total as the final growth round | each repeat consumes 6 edge sts and makes 1 scallop |
 
-Each border repeat consumes six final-round anchors and produces six worked stitches: one sc plus a five-dc shell. R14 gives 168 ÷ 6 = 28 scallops; R23 gives 276 ÷ 6 = 46; R32 gives 384 ÷ 6 = 64. The stitch you join into is taken by the final skip of the last repeat, so the closing slip stitch lands in the first sc one stitch past the join; this is correct and it is what makes the repeat close exactly. Do not add a seventh anchor or work the first sc into the join stitch. If the repeat does not close exactly, undo the border and correct the final-round count rather than changing the last scallop.
+Each border repeat consumes six final-round anchors and produces six worked stitches: one US single crochet (UK double crochet) plus a five-stitch shell (US dc / UK tr). R14 gives 168 ÷ 6 = 28 scallops; R23 gives 276 ÷ 6 = 46; R32 gives 384 ÷ 6 = 64. The stitch you join into is taken by the final skip of the last repeat, so the closing slip stitch lands in the first single crochet one stitch past the join; this is correct and it is what makes the repeat close exactly. Do not add a seventh anchor or work the first stitch into the join stitch. If the repeat does not close exactly, undo the border and correct the final-round count rather than changing the last scallop.
 
 ---
 
@@ -247,7 +251,7 @@ Each border repeat consumes six final-round anchors and produces six worked stit
 
 - **The relaxed centre ring does not fit:** stop before R1. Try the written ch-24 option and recheck it. Do not stretch the ring over hardware, cut the finished skirt or assume blocking will create a safe fit.
 - **The body ruffles:** first recount the complete round and confirm there are exactly 12 increases. If the count is correct, let the gauge piece rest and check both gauge directions; test another hook or yarn before continuing. Do not randomly omit increases because that breaks the written size and border route.
-- **The body cups:** check for a short repeat or skipped increase, especially R9 and R10. If the count is correct, expect the mild cupping tendency described in Gauge & size and reassess hook, yarn and the stitch gauge rather than adding unrecorded stitches.
+- **The body cups or the centre ring gaps:** stop and check the ring/R1 fit swatch through R3; the 12-stitch circle recurrence does not verify that starting interface. Confirm stitch counts, then reassess hook, yarn and circular gauge. Do not add unrecorded stitches: changing R1 changes the increase structure and requires a full re-audit.
 - **A surface spoke puckers the skirt:** remove that spoke and remake it with looser slip stitches. Each spoke needs its own centre join and outer-edge fasten-off; there should be no long float on the wrong side.
 - **The border does not close:** verify the final total is 168, 276 or 384 and consume exactly six anchors per scallop. Do not improvise a partial shell.
 - **Bobbles stay flat:** keep the five incomplete dc relaxed, close all six loops together and push the bobble to the right side before the next stitch.
@@ -301,19 +305,19 @@ Until that complete-sample test passes, do not make a machine-wash or tumble-dry
 
 ---
 
-## Written-pattern verification certificate — axiom checks verified
+## Written-pattern verification record — 4 axioms pass; geometry needs review
 
-**5 written-text axioms verified by deterministic arithmetic and text review.** This certificate applies to the written instructions only; it is not a claim of physical testing, measured gauge, finished dimensions, fit, yarn usage, safety certification, or marketplace approval.
+This is a limited written-text audit, not a product certification. It does not establish fabric behaviour, measured dimensions, fit, yarn use, safety, or marketplace approval.
 
 | Axiom | Written check | Result |
 |---|---|---|
-| 1 · Count closure | Each growth round consumes exactly the prior round's stated total; no written stitch is left unworked or counted twice. | **PASS — 32/32 rounds** |
-| 2 · Stated-count parity | The operations in each round produce its printed end count. | **PASS — 32/32 rounds** |
-| 3 · Repeat and closure divisibility | Twelve growth repeats are used per round; each stop count divides by the six-anchor border repeat. | **PASS — R14 168/6=28; R23 276/6=46; R32 384/6=64** |
-| 4 · US/UK dialect parity | Side-by-side instruction columns express corresponding operations and counts; the single-crochet border term is spelled out to avoid abbreviation ambiguity. | **PASS — 32 growth rows and border reviewed** |
-| 5 · Geometric consistency | At 12 stitches per 4 in, +12 stitches add 4 in circumference; an ideal flat circle therefore gains 4/(2π)=0.637 in (1.62 cm) radius per growth round. | **PASS — equation and stated theoretical target agree; actual fabric response not tested** |
+| 1 · Count closure | Each growth round consumes the prior round's stated total. | **PASS — 32/32 rounds** |
+| 2 · Stated-count parity | Written operations produce the printed end count. | **PASS — 32/32 rounds** |
+| 3 · Repeat and closure divisibility | Twelve growth repeats per round; each stop divides by the six-anchor border repeat. | **PASS — R14 168/6=28; R23 276/6=46; R32 384/6=64** |
+| 4 · US/UK dialect parity | Paired growth-round instructions translate US dc→UK tr; the border follows the defined US single crochet→UK dc abbreviation pair. | **PASS — 32 growth rows and border reviewed** |
+| 5 · Geometric consistency | The +12-stitch recurrence gives a 4 in circumference increase and an ideal radial increment of 0.637 in (1.62 cm). The starting ring / R1 interface is not resolved by that recurrence. | **REVIEW REQUIRED — swatch centre ring through R3; check gaps, tension, and flatness before full project** |
 
-Independent candidate-table arithmetic found zero count or dialect-pair discrepancies. The repository checker reports **0 errors** on this edition. It also returns **NEEDS_REVIEW** with warnings because sample gauge and stand fit are not documented and its materials scanner misreads ordinary prose as yarn entries. These warnings are retained; no physical verification is implied.
+At 12 stitches per 4 in, R1 represents about 4 in / 10 cm around the stitch tops. The stated 1.5–2 in opening implies 4.7–6.2 in / 12.6–15.7 cm around its inner edge. These are different paths because the chain and stitches have thickness, so this is a warning for a physical swatch, not proof of a specific gap. The ch-24 foundation does not change R1 and can increase slack. The five-step verification is therefore not marked fully passed. The repository checker reports **0 errors** and `NEEDS_REVIEW` with four warnings; no warning or unresolved fit question is hidden.
 
 ## Terms of Use
 

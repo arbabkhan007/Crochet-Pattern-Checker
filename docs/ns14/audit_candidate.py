@@ -71,11 +71,12 @@ def audit(path: Path) -> dict:
         if count != target or count % 6:
             issues.append(f"R{n} stop/border divisibility mismatch: {count}")
 
-    border = next((line for line in text.splitlines() if "| [ ] | Border |" in line), "")
+    border = next((line for line in text.splitlines() if "| [ ] | Edge |" in line), "")
     # Border repeat: one single crochet + five dc shells; skips consume four
     # other anchors, for six consumed and six produced stitches per repeat.
-    if not ("single crochet in next st" in border and "5 dc in next st" in border and
-            "skip 2 sts" in border and "5 tr in next st" in border):
+    if not ("US single crochet in next st" in border and "5 US dc in next st" in border and
+            "skip 2 sts" in border and "5 tr in next st" in border and
+            "sl st to first dc" in border):
         issues.append("border US/UK repeat wording incomplete")
     border_closures = {n: rows[n][2] // 6 for n in stops}
     if border_closures != {14: 28, 23: 46, 32: 64}:
@@ -89,22 +90,35 @@ def audit(path: Path) -> dict:
     if "0.64 in / 1.6 cm in radius per round" not in text:
         issues.append("stated theoretical radial target missing")
 
+    opening_inner_circumference_cm = {diameter: math.pi * diameter for diameter in (4, 5)}
+    r1_stitch_path_cm = 10.0  # 12 stitches at the stated 12 sts / 10 cm gauge
+    centre_interface = {
+        "status": "REVIEW_REQUIRED",
+        "r1_theoretical_stitch_path_cm": r1_stitch_path_cm,
+        "opening_inner_circumference_cm": {str(k): round(v, 2) for k, v in opening_inner_circumference_cm.items()},
+        "difference_cm_not_a_fit_prediction": {str(k): round(v - r1_stitch_path_cm, 2) for k, v in opening_inner_circumference_cm.items()},
+        "note": "Different paths; ring thickness and real stitch geometry are not modeled. Swatch ring through R3.",
+    }
     return {
         "path": str(path),
         "rounds": len(rows),
         "axioms": {
-            "count_closure": not issues and all(rows[n][2] == 12 * n for n in rows),
-            "stated_count_parity": all(rows[n][2] == 12 * n for n in rows),
+            "count_closure": not any("consumes" in x or "per-repeat consumption" in x for x in issues),
+            "stated_count_parity": not any("produces" in x or "stated count" in x for x in issues),
             "repeat_and_border_divisibility": not any("repeat" in x or "border" in x for x in issues),
             "us_uk_translation": not any("UK column" in x for x in issues),
-            "geometric_equation": not any("geometric" in x or "radial" in x for x in issues),
+            "geometric_consistency": "REVIEW_REQUIRED: recurrence equation passes; centre-ring/R1 interface needs physical swatch",
         },
+        "centre_ring_interface": centre_interface,
+        "mathematical_checks_pass": not issues,
+        "overall_status": "REVIEW_REQUIRED" if not issues else "ERROR",
+
         "round_counts": {n: rows[n][2] for n in rows},
         "stop_counts": {str(n): rows[n][2] for n in stops},
         "border_scallops": {str(n): border_closures[n] for n in stops},
         "radial_gain_inches_per_round": round(radial_gain, 6),
         "issues": issues,
-        "pass": not issues,
+        "machine_arithmetic_pass": not issues,
     }
 
 
@@ -114,9 +128,13 @@ def main() -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     result = audit(args.pattern)
-    print(json.dumps(result, indent=2) if args.json else
-          ("PASS: all five written-text checks" if result["pass"] else "FAIL: " + "; ".join(result["issues"])))
-    return 0 if result["pass"] else 1
+    if args.json:
+        print(json.dumps(result, indent=2))
+    elif result["issues"]:
+        print("ERROR: " + "; ".join(result["issues"]))
+    else:
+        print("REVIEW_REQUIRED: four arithmetic/translation checks pass; centre-ring interface needs a physical swatch")
+    return 1 if result["issues"] else 0
 
 
 if __name__ == "__main__":
