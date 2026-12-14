@@ -15,13 +15,14 @@
 7. **Rights language edited cautiously.** Removed the “photography” ownership claim and added a request to confirm rights in included visual assets. The license still requires rights-holder review (see remaining items).
 8. **List text is more extractable.** Bullets are represented in embedded text rather than ReportLab's private bullet encoding.
 9. **Cover image is captioned.** It is identified as an AI-generated visual concept, not a photograph of a physically made sample.
+10. **Colorways have labeled swatches.** The Ginger, Caramel, Highland black, Cream, and Roan red names appear inside colored boxes; a note says the screen chips are suggestions, not exact yarn-shade matches.
 
 ## Re-check results
 
 - Independent count audit: **0 arithmetic problems; 0 unparsed rows**.
 - Five-part written check: count audit plus domain isolation, edge lineage, open-boundary, and gauge-band checks returned **0 findings**.
 - Crochet-check CLI: **PASS, 0 errors, 0 warnings** on the cleaned Markdown.
-- Focused renderer regression tests: **2 passed** (`tests/test_md_to_pdf_renderer.py`), including assertions for all 10 tables / 94 rows and repeated table headings.
+- Focused renderer regression tests: **4 passed** (`tests/test_md_to_pdf_renderer.py`), including assertions for all 10 tables / 94 rows and repeated table headings.
 - Extracted PDF text scan: **0 UK/British terms, 0 raw table separator rows, 0 list-bullet control characters**.
 
 These are static/text/render checks, not physical tests. The engine's other listed external/vision/hosted services are not run by this check. No physical sample, consumer-safety assessment, measured dimensions, fit, care performance, yarn consumption, marketplace acceptance, or legal enforceability is established.
@@ -37,8 +38,8 @@ These are static/text/render checks, not physical tests. The engine's other list
 | 5 | Body continuation, belly patch, standard legs beginning | Long tables flow rather than being shrunk to fit. |
 | 6 | Standard-leg continuation, short-front legs, ears table | Repeated table headings; leg rows remain legible. |
 | 7 | Ear directions, horns, tail, fringe, scarf | Full ear paragraph begins on this page rather than splitting mid-sentence. |
-| 8 | Complete assembly sequence, troubleshooting, colorways, size table | Assembly heading and all nine ordered steps are kept together; size note remains with table. |
-| 9 | Designer notes, care, terms, safety reminder | Dense legal/care page, but text remains inside margins and legible in the rendered review. |
+| 8 | Complete assembly sequence, troubleshooting, designer notes | Assembly heading and all nine ordered steps are kept together; designer notes follow the troubleshooting list. |
+| 9 | Care, named colorway swatches, size table, terms, safety reminder | The complete size table and final safety reminder remain together on a dense but legible final page. |
 
 ## Remaining pre-sale review items
 

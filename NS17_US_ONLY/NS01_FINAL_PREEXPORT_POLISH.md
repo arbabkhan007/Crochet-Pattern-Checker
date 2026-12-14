@@ -6,6 +6,16 @@ Reviewed the current 9-page US-terms Hamish PDF and its cleaned Markdown source.
 
 The following edits are applied in the cleaned manuscript and regenerated PDF.
 
+### Page 9 — Named colorway swatches
+
+**Current text before polish:**
+> Ginger · Caramel · Highland black · Cream · Roan red
+
+**Replacement:**
+> Five labeled color chips: Ginger, Caramel, Highland black, Cream, and Roan red.
+
+The PDF displays these as colored boxes with the names inside. The caption states that the swatches are visual suggestions, not exact yarn-shade matches.
+
 ### Page 2 — Time and finished-size claims
 
 **Current text before polish:**
@@ -68,7 +78,7 @@ The scarf’s flat-worked rows remain `Row 1` and `Row 2`. Round-based pieces re
 
 This distinguishes the visible face from its smaller sewn rim and replaces informal all-caps wording.
 
-### Page 8 — Size table notation
+### Page 9 — Size table notation
 
 **Current values before polish:**
 > `~12 cm`, `~15 cm`, `~21 cm`
@@ -129,4 +139,4 @@ The regenerated 9-page PDF is:
 
 `NS17_US_ONLY/NS01_Hamish_the_Highland_Cow_US_Terms.pdf`
 
-The copy is prepared for layout/export, but not certified ready for commercial sale. Static checks on this exact manuscript: independent count audit **0 problems / 0 unparsed rows**; crochet-check CLI **PASS, 0 errors / 0 warnings**; focused renderer tests **2 passed**; extracted PDF scan **0 UK terms, 0 raw table separator rows, 0 bullet control characters**. Static checks do not substitute for making and assessing a physical sample. Dimensions, gauge, yarn amounts, fit, care performance, safety compliance, image rights, license terms, and marketplace approval remain subject to evidence or appropriate review. The current license also directs buyers to ask the rights holder for the batch limit; the rights holder should confirm the limit before publication.
+The copy is prepared for layout/export, but not certified ready for commercial sale. Static checks on this exact manuscript: independent count audit **0 problems / 0 unparsed rows**; crochet-check CLI **PASS, 0 errors / 0 warnings**; focused renderer tests **4 passed**; extracted PDF scan **0 UK terms, 0 raw table separator rows, 0 bullet control characters**. Static checks do not substitute for making and assessing a physical sample. Dimensions, gauge, yarn amounts, fit, care performance, safety compliance, image rights, license terms, and marketplace approval remain subject to evidence or appropriate review. The current license also directs buyers to ask the rights holder for the batch limit; the rights holder should confirm the limit before publication.

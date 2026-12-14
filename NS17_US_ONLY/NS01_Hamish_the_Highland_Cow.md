@@ -396,9 +396,26 @@ Assembly - work in this order:
 
 - **Head tips forward.** Check that the 18-stitch neck is sewn around all 18 stitches of head Rnd 14, with the Rnds 15–16 nub tucked inside rather than used as the seam. Pack the neck and make the second ladder-stitch pass tight.
 
+## Designer notes
+
+- Why the legs join so low: back legs (16 rnd, 67 mm, sewn to Rnds 3–6) and front legs (sewn to Rnds 8–9) splay at the checked angles so all four hooves land level. This low join is the most common failure on sitting Highland cows.
+
+- Bottom-heavy by design: stuff the lower body firmly and keep the shape squat. Hamish is meant to settle onto his base and stare.
+
+## Care
+
+Follow the labels for every yarn and component used. Before publishing a care claim or supplying finished Hamishes, clean and dry a complete sample by the proposed method, then remeasure it and inspect for dye transfer, fiber change, stuffing migration, loosened fringe, shifted eyes and opened seams. Until that sample test passes, recommend gentle surface cleaning with a damp cloth and drying flat away from heat. Check all eyes, knots and attachments again after cleaning.
+
+
 ## Colorways
 
-Ginger  ·  Caramel  ·  Highland black  ·  Cream  ·  Roan red
+| Colorway swatches |
+|---|
+| Ginger |
+| Caramel |
+| Highland black |
+| Cream |
+| Roan red |
 
 ## Three sizes, one pattern
 
@@ -413,16 +430,6 @@ Ginger  ·  Caramel  ·  Highland black  ·  Cream  ·  Roan red
 | Cuddle Hamish | Bulky chenille / #5 - 5.0 mm | 16–18 mm | about 21 cm |
 
 Non-Classic size and yarn estimates are unverified; finished size varies with yarn and gauge.
-
-## Designer notes
-
-- Why the legs join so low: back legs (16 rnd, 67 mm, sewn to Rnds 3–6) and front legs (sewn to Rnds 8–9) splay at the checked angles so all four hooves land level. This low join is the most common failure on sitting Highland cows.
-
-- Bottom-heavy by design: stuff the lower body firmly and keep the shape squat. Hamish is meant to settle onto his base and stare.
-
-## Care
-
-Follow the labels for every yarn and component used. Before publishing a care claim or supplying finished Hamishes, clean and dry a complete sample by the proposed method, then remeasure it and inspect for dye transfer, fiber change, stuffing migration, loosened fringe, shifted eyes and opened seams. Until that sample test passes, recommend gentle surface cleaning with a damp cloth and drying flat away from heat. Check all eyes, knots and attachments again after cleaning.
 
 ## Terms of Use
 

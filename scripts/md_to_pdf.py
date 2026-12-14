@@ -46,6 +46,13 @@ GOLD = colors.HexColor("#D69B35")
 BERRY = colors.HexColor("#9C4168")
 ROW_PALE = colors.HexColor("#FFF9EF")
 ROW_MINT = colors.HexColor("#F1F8F4")
+COLORWAY_PALETTE = [
+    ("Ginger", "#A95434", colors.white),
+    ("Caramel", "#D29A59", colors.HexColor("#20170F")),
+    ("Highland black", "#302D2B", colors.white),
+    ("Cream", "#F1E4C8", colors.HexColor("#29231A")),
+    ("Roan red", "#9E4D4C", colors.white),
+]
 
 
 def register_fonts() -> tuple[str, str, str]:
@@ -138,6 +145,26 @@ def split_row(line: str) -> list[str]:
 
 def is_sep(line: str) -> bool:
     return bool(re.fullmatch(r"\|[\s:\-|]+\|", line.strip()))
+
+
+def build_colorway_swatches(width: float) -> Table:
+    """Render named, illustrative color chips for the manuscript Colorways section."""
+    n = len(COLORWAY_PALETTE)
+    cells = [[Paragraph(f"<b>{escape(name)}</b>", ParagraphStyle(
+        f"colorway_{i}", parent=S["cellb"], fontSize=7.2, leading=9,
+        textColor=text_color, alignment=1))
+        for i, (name, _hex, text_color) in enumerate(COLORWAY_PALETTE)]]
+    table = Table(cells, colWidths=[width / n] * n, rowHeights=[34], hAlign="LEFT")
+    style = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+             ("LEFTPADDING", (0, 0), (-1, -1), 3),
+             ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+             ("TOPPADDING", (0, 0), (-1, -1), 4),
+             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+             ("GRID", (0, 0), (-1, -1), 0.7, colors.white)]
+    for i, (_name, hex_color, _text_color) in enumerate(COLORWAY_PALETTE):
+        style.append(("BACKGROUND", (i, 0), (i, 0), colors.HexColor(hex_color)))
+    table.setStyle(TableStyle(style))
+    return table
 
 
 def build_table(rows: list[list[str]], width: float) -> Table:
@@ -240,7 +267,18 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
                     if not is_sep(lines[i]):
                         rows.append(split_row(lines[i]))
                     i += 1
-                flow += [Spacer(1, 3), build_table(rows, width), Spacer(1, 8)]
+                if rows[0] == ["Colorway swatches"]:
+                    flow += [Spacer(1, 3), build_colorway_swatches(width), Spacer(1, 4)]
+                    flow.append(Paragraph(
+                        "Color chips are visual suggestions, not exact yarn-shade matches.",
+                        ParagraphStyle("colorway_caption", parent=S["note"],
+                                       fontSize=7.5, leading=9, textColor=MUTED)))
+                else:
+                    table = build_table(rows, width)
+                    if rows[0] and rows[0][0].strip().casefold() == "version":
+                        flow.append(KeepTogether([Spacer(1, 3), table, Spacer(1, 8)]))
+                    else:
+                        flow += [Spacer(1, 3), table, Spacer(1, 8)]
                 continue
 
         # blockquote (callout)
@@ -285,7 +323,8 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
             elif lvl == 2:
                 if txt.strip().casefold() == "finishing & assembly":
                     flow.append(PageBreak())
-                flow += [CondPageBreak(34 * mm), Paragraph(inline(txt), S["h2"])]
+                min_keep = 55 * mm if txt.strip().casefold() == "three sizes, one pattern" else 34 * mm
+                flow += [CondPageBreak(min_keep), Paragraph(inline(txt), S["h2"])]
             else:
                 flow += [CondPageBreak(26 * mm), Paragraph(inline(txt), S["h3"])]
             i += 1
