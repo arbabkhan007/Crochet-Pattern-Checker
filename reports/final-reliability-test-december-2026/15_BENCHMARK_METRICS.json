@@ -1,0 +1,61 @@
+{
+  "assessment_date": "2026-12-10",
+  "checkout_head": "6ac04dbf882b8ecf27f0516f76212797c60cb7aa",
+  "scoring_status": "not_scored_no_approved_adjudicated_labels",
+  "formula": {
+    "precision": "TP/(TP+FP)",
+    "recall": "TP/(TP+FN)",
+    "f1": "2*precision*recall/(precision+recall)",
+    "undefined_denominator": null
+  },
+  "benchmarks": [
+    {
+      "key": "ABYSSAL-LEVIATHAN",
+      "source": "reviews/abyssal-leviathan/abyssal-leviathan-ORIGINAL.md",
+      "source_sha256": "45129609f91c7b71d312c6cf9d0cc1390b5655aa6284bf1d01103b68bd166831",
+      "corrected_source_sha256": "99f9c4fa11d64a5f7e99f9dfb02d9965747c672ce3342ad1411c47e1d15caeea",
+      "production_checker_run": true,
+      "original_exit_code": 1,
+      "original_score": 50,
+      "original_error_count": 2,
+      "original_warning_count": 1,
+      "corrected_exit_code": 1,
+      "corrected_score": 25,
+      "corrected_error_count": 3,
+      "corrected_warning_count": 1,
+      "approved_labels": false,
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+    },
+    {
+      "key": "CP-ULTIMATE-002",
+      "name": "Chrono-Titan",
+      "input_available": false,
+      "approved_labels": false,
+      "run_status": "NOT_RUN",
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+    },
+    {
+      "key": "CP-ULTIMATE-003",
+      "name": "The Perfect Deception",
+      "input_available": false,
+      "approved_labels": false,
+      "run_status": "NOT_RUN",
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+    }
+  ]
+}
