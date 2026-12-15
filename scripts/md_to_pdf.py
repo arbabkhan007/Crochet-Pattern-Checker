@@ -443,73 +443,205 @@ def render(
 
         head_ink = colors.black if print_saver else ACCENT
         foot_ink = colors.HexColor("#555555") if print_saver else MUTED
-        if header:
-            hy = page[1] - tm + 5.5 * mm
-            canvas.setFont(BOLD, 7.4)
-            canvas.setFillColor(head_ink)
-            canvas.drawString(lm, hy, header)
-            canvas.line(lm, hy - 2.6 * mm, page[0] - rm, hy - 2.6 * mm)
+        is_cover = cover_page and canvas.getPageNumber() == 1
+        if is_cover:
+            band = colors.HexColor("#20382F") if not print_saver else colors.black
+            canvas.setFillColor(band)
+            canvas.rect(0, page[1] - 14 * mm, page[0], 14 * mm, stroke=0, fill=1)
+            canvas.rect(0, 0, page[0], 11 * mm, stroke=0, fill=1)
+            canvas.setFont(BOLD, 7.2)
+            canvas.setFillColor(colors.white)
+            canvas.drawString(lm, page[1] - 8.7 * mm, header or "NOVALITY STORE")
+            canvas.setFont(BODY, 6.8)
+            canvas.drawRightString(page[0] - rm, page[1] - 8.7 * mm,
+                                   "US TERMS  ·  PRINT-SAVER" if print_saver else "US TERMS  ·  COLOR EDITION")
+            canvas.setFont(BODY, 6.1)
+            canvas.drawString(lm, 4.2 * mm, footer)
+            canvas.drawRightString(page[0] - rm, 4.2 * mm, f"Page {canvas.getPageNumber()}")
+        else:
+            if header:
+                hy = page[1] - tm + 5.5 * mm
+                canvas.setFont(BOLD, 7.4)
+                canvas.setFillColor(head_ink)
+                canvas.drawString(lm, hy, header)
+                canvas.line(lm, hy - 2.6 * mm, page[0] - rm, hy - 2.6 * mm)
 
-        canvas.setFont(BODY, 7.0)
-        canvas.setFillColor(foot_ink)
-        canvas.drawString(lm, bm - 8.5 * mm, footer)
-        canvas.drawRightString(page[0] - rm, bm - 8.5 * mm, f"Page {canvas.getPageNumber()}")
-        canvas.line(lm, bm - 5.5 * mm, page[0] - rm, bm - 5.5 * mm)
+            canvas.setFont(BODY, 7.0)
+            canvas.setFillColor(foot_ink)
+            canvas.drawString(lm, bm - 8.5 * mm, footer)
+            canvas.drawRightString(page[0] - rm, bm - 8.5 * mm, f"Page {canvas.getPageNumber()}")
+            canvas.line(lm, bm - 5.5 * mm, page[0] - rm, bm - 5.5 * mm)
         canvas.restoreState()
 
     doc.addPageTemplates([PageTemplate(id="main", frames=[frame], onPage=furniture)])
     story = []
     if cover_page:
+        accent_ink = colors.black if print_saver else ACCENT
         brand_ink = colors.black if print_saver else GOLD
         sub_ink = colors.black if print_saver else BERRY
-        accent_ink = colors.black if print_saver else ACCENT
-        story.extend([
-            Spacer(1, 9 * mm),
-            Paragraph("NOVALITY STORE  ·  CROCHET PATTERN", ParagraphStyle(
-                "cover_brand", parent=S["h3"], fontSize=9, leading=12,
-                textColor=brand_ink, alignment=1, spaceAfter=5 * mm)),
-            Paragraph(inline(document_title), ParagraphStyle(
-                "cover_title", parent=S["title"], fontSize=27, leading=32,
-                alignment=1, spaceAfter=3 * mm)),
-            Paragraph(f"DESIGN CODE {escape(design_code)}  ·  US CROCHET TERMINOLOGY", ParagraphStyle(
-                "cover_subtitle", parent=S["h3"], fontSize=9, leading=12,
-                textColor=sub_ink, alignment=1, spaceAfter=7 * mm)),
-        ])
+        metadata_match = re.search(r"(?m)^>\s*(.+)$", md)
+        cover_meta = metadata_match.group(1).strip() if metadata_match else "US terms edition"
+        cover_meta = re.sub(r"\*\*(.*?)\*\*", r"\1", cover_meta)
+        cover_meta = re.sub(r"\s*[—-]\s*Design Code.*$", "", cover_meta, flags=re.I)
+        summary_match = re.search(r"(?m)^(?!#|>|\s*$)(.+)$", md)
+        cover_summary = summary_match.group(1).strip() if summary_match else "A carefully written crochet pattern in US terminology."
+        cover_summary = re.sub(r"\*\*(.*?)\*\*", r"\1", cover_summary)
+        cover_summary = re.sub(r"\s+", " ", cover_summary)
+        size_match = re.search(r"(?m)^\*\*ESTIMATED FINISHED SIZE\*\*\s+(.+)$", md)
+        size_text = re.sub(r"\*\*(.*?)\*\*", r"\1", size_match.group(1).strip()) if size_match else ""
+        if len(cover_summary) > 250:
+            cover_summary = cover_summary[:247].rsplit(" ", 1)[0] + "…"
+        story.append(Spacer(1, 7 * mm))
+        story.append(Paragraph("NOVALITY STORE  ·  CROCHET PATTERN", ParagraphStyle(
+            "cover_brand", parent=S["h3"], fontSize=8.5, leading=11,
+            textColor=brand_ink, alignment=1, spaceAfter=7 * mm)))
+
         if cover_image is not None and not print_saver:
             if not cover_image.is_file():
                 raise FileNotFoundError(f"Cover image not found: {cover_image}")
             img = RLImage(str(cover_image))
-            max_w, max_h = 125 * mm, 184 * mm
+            max_w, max_h = 88 * mm, 137 * mm
             scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
             img.drawWidth = img.imageWidth * scale
             img.drawHeight = img.imageHeight * scale
-            card = Table([[img]], colWidths=[145 * mm], rowHeights=[188 * mm], hAlign="CENTER")
-            card.setStyle(TableStyle([
+            image_card = Table([[img]], colWidths=[94 * mm], rowHeights=[143 * mm], hAlign="CENTER")
+            image_card.setStyle(TableStyle([
                 ("ALIGN", (0, 0), (-1, -1), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1EAD8")),
-                ("BOX", (0, 0), (-1, -1), 1.4, GOLD),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F5F0E6")),
+                ("BOX", (0, 0), (-1, -1), 1.1, GOLD),
+                ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]))
+            label = Paragraph(f"DESIGN CODE  {escape(design_code)}", ParagraphStyle(
+                "cover_code", parent=S["h3"], fontSize=8, leading=11,
+                textColor=sub_ink, spaceAfter=5 * mm))
+            cover_title_size = 24 if len(document_title) < 24 else 19 if len(document_title) < 38 else 16.5
+            title = Paragraph(inline(document_title), ParagraphStyle(
+                "cover_title", parent=S["title"], fontSize=cover_title_size,
+                leading=cover_title_size * 1.15, alignment=0, spaceAfter=4 * mm))
+            summary = Paragraph(inline(cover_summary), ParagraphStyle(
+                "cover_summary", parent=S["p"], fontSize=9.2, leading=13,
+                textColor=MUTED, spaceAfter=5 * mm))
+            meta = Paragraph(inline(cover_meta), ParagraphStyle(
+                "cover_meta", parent=S["h3"], fontSize=8.2, leading=11,
+                textColor=accent_ink, spaceAfter=5 * mm))
+            size_info = Paragraph(f"<b>ESTIMATED FINISHED SIZE</b><br/>{inline(size_text)}", ParagraphStyle(
+                "cover_size", parent=S["p"], fontSize=7.8, leading=10.5,
+                textColor=MUTED, spaceAfter=4 * mm)) if size_text else Spacer(1, 1)
+            edition = Paragraph("US TERMS  ·  WRITTEN PATTERN", ParagraphStyle(
+                "cover_edition", parent=S["h3"], fontSize=7.5, leading=10,
+                textColor=accent_ink, spaceBefore=2 * mm))
+            left_stack = [label, title, HRFlowable(width="72%", thickness=1.1,
+                          color=GOLD, spaceBefore=1, spaceAfter=5 * mm), summary, size_info, meta, edition]
+            cover_grid = Table([[left_stack, image_card]], colWidths=[77 * mm, 98 * mm], hAlign="CENTER")
+            cover_grid.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]))
+            story.append(cover_grid)
+            if design_code == "NS-01":
+                story.extend([
+                    Spacer(1, 5 * mm),
+                    Paragraph("SUGGESTED COLOURWAY", ParagraphStyle(
+                        "cover_palette_label", parent=S["h3"], fontSize=7.5, leading=9,
+                        textColor=accent_ink, alignment=1, spaceAfter=2 * mm)),
+                    build_colorway_swatches(fw),
+                    Paragraph("Color chips are visual suggestions, not exact yarn-shade matches.",
+                        ParagraphStyle("cover_palette_note", parent=S["note"], fontSize=6.8,
+                                       leading=8, alignment=1, textColor=MUTED, spaceBefore=1 * mm)),
+                ])
+            story.append(Spacer(1, 3 * mm))
+            review_text = Table([[Paragraph(
+                "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates; no physical sample is represented.",
+                ParagraphStyle("cover_review_note", parent=S["note"], fontSize=7.3, leading=9.5,
+                               textColor=INK, alignment=1))]], colWidths=[fw - 18 * mm], hAlign="CENTER")
+            review_text.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else NOTE_BG),
+                ("BOX", (0, 0), (-1, -1), 0.6, accent_ink),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
                 ("TOPPADDING", (0, 0), (-1, -1), 4),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ]))
-            story.extend([card, Spacer(1, 3 * mm)])
+            story.append(review_text)
+            story.append(Spacer(1, 2 * mm))
             story.append(Paragraph(
-                "AI-generated visual concept; it is not a photograph of a physically made sample.",
+                "AI-generated cover illustration; not a photograph of a physically made sample.",
                 ParagraphStyle("cover_note", parent=S["note"], alignment=1,
-                               textColor=MUTED, fontSize=7.5, leading=9)))
+                               textColor=MUTED, fontSize=7.3, leading=9)))
         else:
-            banner = Table([[Paragraph("US TERMS EDITION", ParagraphStyle(
-                "cover_text_banner", parent=S["h3"], alignment=1,
-                textColor=accent_ink, fontSize=12, leading=16))]], colWidths=[145 * mm],
-                rowHeights=[54 * mm], hAlign="CENTER")
-            banner.setStyle(TableStyle([
+            story.append(Paragraph(f"DESIGN CODE  {escape(design_code)}", ParagraphStyle(
+                "cover_code_plain", parent=S["h3"], fontSize=8.5, leading=11,
+                textColor=sub_ink, alignment=1, spaceAfter=5 * mm)))
+            story.append(Paragraph(inline(document_title), ParagraphStyle(
+                "cover_title_plain", parent=S["title"], fontSize=30, leading=35,
+                alignment=1, spaceAfter=3 * mm)))
+            story.append(Paragraph("US TERMS  ·  PRINT-SAVER EDITION" if print_saver else "US TERMS EDITION",
+                ParagraphStyle("cover_subtitle", parent=S["h3"], fontSize=9, leading=12,
+                               textColor=sub_ink, alignment=1, spaceAfter=8 * mm)))
+            summary_box = Table([[Paragraph(inline(cover_summary), ParagraphStyle(
+                "cover_summary_plain", parent=S["p"], fontSize=10, leading=15,
+                alignment=TA_LEFT, textColor=INK))]], colWidths=[150 * mm], hAlign="CENTER")
+            summary_box.setStyle(TableStyle([
                 ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else NOTE_BG),
-                ("BOX", (0, 0), (-1, -1), 1.2, accent_ink),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.8, accent_ink),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 10),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
             ]))
-            story.extend([banner, Spacer(1, 5 * mm)])
+            story.extend([Spacer(1, 8 * mm), summary_box, Spacer(1, 7 * mm)])
+            if size_text:
+                size_box = Table([[Paragraph(
+                    f"<b>ESTIMATED FINISHED SIZE</b><br/>{inline(size_text)}",
+                    ParagraphStyle("cover_size_plain", parent=S["p"], fontSize=9, leading=13,
+                                   alignment=1, textColor=INK))]], colWidths=[150 * mm], hAlign="CENTER")
+                size_box.setStyle(TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else BAND),
+                    ("BOX", (0, 0), (-1, -1), 0.8, accent_ink),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ]))
+                story.extend([size_box, Spacer(1, 7 * mm)])
+            details = Table([[Paragraph(inline(cover_meta), ParagraphStyle(
+                "cover_meta_plain", parent=S["h3"], fontSize=9, leading=13,
+                alignment=1, textColor=accent_ink))]], colWidths=[150 * mm], hAlign="CENTER")
+            details.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else BAND),
+                ("BOX", (0, 0), (-1, -1), 0.8, accent_ink),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ]))
+            story.extend([details])
+            if print_saver:
+                story.extend([
+                    Spacer(1, 4 * mm),
+                    Paragraph("Large cover art is omitted to reduce ink use; written pattern content is unchanged.",
+                        ParagraphStyle("print_cover_note", parent=S["note"], fontSize=8,
+                                       leading=11, alignment=1, textColor=MUTED)),
+                    Spacer(1, 5 * mm),
+                ])
+                print_review = Table([[Paragraph(
+                    "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates; no physical sample is represented.",
+                    ParagraphStyle("print_review_note", parent=S["note"], fontSize=8.2,
+                                   leading=12, textColor=INK, alignment=1))]],
+                    colWidths=[150 * mm], hAlign="CENTER")
+                print_review.setStyle(TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+                    ("BOX", (0, 0), (-1, -1), 0.8, accent_ink),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+                    ("TOPPADDING", (0, 0), (-1, -1), 7),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+                ]))
+                story.append(print_review)
+            story.append(Spacer(1, 12 * mm))
         if verification_text:
             badge = Table([[Paragraph(f"<b>{inline(verification_text)}</b>", ParagraphStyle(
                 "verify_badge", parent=S["cellb"], fontSize=8, leading=11,
@@ -520,7 +652,7 @@ def render(
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
             ]))
-            story.extend([Spacer(1, 2 * mm), badge])
+            story.append(badge)
         story.append(PageBreak())
         md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
     story.extend(parse(md, fw))
