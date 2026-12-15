@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from reportlab.platypus import Table
+from reportlab.platypus import Paragraph, Table
 
-from scripts.md_to_pdf import build_colorway_swatches, parse
+from scripts.md_to_pdf import S, build_colorway_swatches, inline, parse
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +56,12 @@ def test_colorway_markup_is_converted_to_one_labeled_swatch_row() -> None:
         and getattr(table._cellvalues[0][0], "text", "") == "<b>Ginger</b>"
     ]
     assert len(swatch_tables) == 1
+
+
+def test_inline_emphasis_can_wrap_a_code_span_without_unbalanced_tags() -> None:
+    text = inline("*Built from `docs/ns01…ns17/`_corrected.md*.")
+    paragraph = Paragraph(text, S["p"])
+    assert paragraph is not None
 
 
 def test_long_table_repeats_header_on_continuation_pages() -> None:

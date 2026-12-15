@@ -1,0 +1,213 @@
+{
+  "source": "/tmp/arena-coding-uploads/NovalityStore_Grand_Collection_corrected.md",
+  "patterns": [
+    {
+      "code": "NS-01",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 9,
+      "instruction_rows": 91,
+      "us_only_leftovers": [],
+      "source_path": "NS01_Hamish_the_Highland_Cow.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-02",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 11,
+      "instruction_rows": 73,
+      "us_only_leftovers": [],
+      "source_path": "NS02_Kawaii_Halloween_Mini_Set.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-03",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 4,
+      "instruction_rows": 52,
+      "us_only_leftovers": [],
+      "source_path": "NS03_Axel_the_Axolotl.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-04",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 4,
+      "instruction_rows": 39,
+      "us_only_leftovers": [],
+      "source_path": "NS04_Coco_the_Capybara.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-05",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 3,
+      "instruction_rows": 30,
+      "us_only_leftovers": [],
+      "source_path": "NS05_Little_Duck_Plushie.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-06",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 2,
+      "instruction_rows": 20,
+      "us_only_leftovers": [],
+      "source_path": "NS06_Momo_the_Loaf_Cat.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-07",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 7,
+      "instruction_rows": 33,
+      "us_only_leftovers": [],
+      "source_path": "NS07_Pocket_Positivity_Trio.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-08",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 7,
+      "instruction_rows": 59,
+      "us_only_leftovers": [],
+      "source_path": "NS08_Ember_the_Baby_Dragon.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-09",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 3,
+      "instruction_rows": 11,
+      "us_only_leftovers": [],
+      "source_path": "NS09_Shelby_the_Sea_Turtle_Bag_Charm.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-10",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 3,
+      "instruction_rows": 24,
+      "us_only_leftovers": [],
+      "source_path": "NS10_Willow_the_Bunny_Lovey.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-11",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 4,
+      "instruction_rows": 18,
+      "us_only_leftovers": [],
+      "source_path": "NS11_No_Sew_Christmas_Gnome.md",
+      "column_tables_projected": 4
+    },
+    {
+      "code": "NS-12",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 1,
+      "instruction_rows": 26,
+      "us_only_leftovers": [],
+      "source_path": "NS12_Bobble_Christmas_Tree.md",
+      "column_tables_projected": 1
+    },
+    {
+      "code": "NS-13",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 3,
+      "instruction_rows": 13,
+      "us_only_leftovers": [],
+      "source_path": "NS13_Christmas_Ornament_Bundle.md",
+      "column_tables_projected": 3
+    },
+    {
+      "code": "NS-14",
+      "engine_errors": [],
+      "engine_warnings": [
+        "Finished size is a target range, not a measurement from a completed sample.",
+        "Gauge asks the maker to match stitch and round gauge, but no tested sample result is written.",
+        "The opening is an approximate target. It was not checked against a finished stand."
+      ],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 6,
+      "instruction_rows": 34,
+      "us_only_leftovers": [],
+      "source_path": "NS14_Bobble_Snowflake_Tree_Skirt.md",
+      "column_tables_projected": 7
+    },
+    {
+      "code": "NS-15",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 5,
+      "instruction_rows": 18,
+      "us_only_leftovers": [],
+      "source_path": "NS15_Interchangeable_Christmas_Wreath.md",
+      "column_tables_projected": 5
+    },
+    {
+      "code": "NS-16",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 4,
+      "instruction_rows": 31,
+      "us_only_leftovers": [],
+      "source_path": "NS16_Mini_Stocking_Advent_Garland.md",
+      "column_tables_projected": 0
+    },
+    {
+      "code": "NS-17",
+      "engine_errors": [],
+      "engine_warnings": [],
+      "independent_count_problems": [],
+      "independent_unparsed_rows": [],
+      "round_tables": 14,
+      "instruction_rows": 154,
+      "us_only_leftovers": [],
+      "source_path": "NS17_Year_of_the_Fire_Goat_2027_Plushie_Set.md",
+      "column_tables_projected": 0
+    }
+  ]
+}
