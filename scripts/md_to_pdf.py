@@ -101,16 +101,30 @@ BODY, BOLD, MONO = register_fonts()
 
 
 def inline(text: str) -> str:
-    """Convert inline markdown to ReportLab markup."""
+    """Convert inline Markdown while keeping nested code/emphasis tags balanced."""
     out = escape(text)
-    out = re.sub(r"`([^`]+)`", rf'<font face="{MONO}" size="8.5">\1</font>', out)
+    code_spans: list[str] = []
+
+    def hold_code(match: re.Match[str]) -> str:
+        token = f"CPCINLINECODE{len(code_spans)}TOKEN"
+        code_spans.append(match.group(1))
+        return token
+
+    out = re.sub(r"`([^`]+)`", hold_code, out)
     out = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<i>\1</i>", out)
+    for index, code in enumerate(code_spans):
+        token = f"CPCINLINECODE{index}TOKEN"
+        out = out.replace(token, f'<font face="{MONO}" size="8.5">{code}</font>')
     out = out.replace("\u2610", f'<font face="{BODY}" size="10.5">&#9744;</font>')
     return out
 
 
-def styles() -> dict[str, ParagraphStyle]:
+def styles(print_saver: bool = False) -> dict[str, ParagraphStyle]:
+    accent = colors.black if print_saver else ACCENT
+    secondary = colors.black if print_saver else BERRY
+    muted = colors.HexColor("#555555") if print_saver else MUTED
+
     def mk(**kw):
         kw.setdefault("fontName", BODY)
         kw.setdefault("textColor", INK)
@@ -118,14 +132,14 @@ def styles() -> dict[str, ParagraphStyle]:
 
     return {
         "title": mk(name="t", fontName=BOLD, fontSize=23, leading=27,
-                    spaceAfter=2, textColor=ACCENT),
-        "sub": mk(name="s", fontSize=9.5, leading=13, textColor=MUTED, spaceAfter=10),
+                    spaceAfter=2, textColor=accent),
+        "sub": mk(name="s", fontSize=9.5, leading=13, textColor=muted, spaceAfter=10),
         "h1": mk(name="h1", fontName=BOLD, fontSize=15.5, leading=19, spaceBefore=16,
-                 spaceAfter=6, textColor=ACCENT),
+                 spaceAfter=6, textColor=accent),
         "h2": mk(name="h2", fontName=BOLD, fontSize=12, leading=15, spaceBefore=11, spaceAfter=5,
-                 textColor=BERRY),
+                 textColor=secondary),
         "h3": mk(name="h3", fontName=BOLD, fontSize=10.3, leading=13, spaceBefore=9, spaceAfter=4,
-                 textColor=ACCENT),
+                 textColor=accent),
         "p": mk(name="p", fontSize=9.2, leading=13.2, spaceAfter=5, alignment=TA_LEFT),
         "li": mk(name="li", fontSize=9.2, leading=13.2, spaceAfter=2.5, leftIndent=11,
                  bulletIndent=2),
@@ -136,6 +150,7 @@ def styles() -> dict[str, ParagraphStyle]:
     }
 
 
+PRINT_SAVER = False
 S = styles()
 
 
@@ -152,7 +167,7 @@ def build_colorway_swatches(width: float) -> Table:
     n = len(COLORWAY_PALETTE)
     cells = [[Paragraph(f"<b>{escape(name)}</b>", ParagraphStyle(
         f"colorway_{i}", parent=S["cellb"], fontSize=7.2, leading=9,
-        textColor=text_color, alignment=1))
+        textColor=colors.black if PRINT_SAVER else text_color, alignment=1))
         for i, (name, _hex, text_color) in enumerate(COLORWAY_PALETTE)]]
     table = Table(cells, colWidths=[width / n] * n, rowHeights=[34], hAlign="LEFT")
     style = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -160,9 +175,10 @@ def build_colorway_swatches(width: float) -> Table:
              ("RIGHTPADDING", (0, 0), (-1, -1), 3),
              ("TOPPADDING", (0, 0), (-1, -1), 4),
              ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-             ("GRID", (0, 0), (-1, -1), 0.7, colors.white)]
+             ("GRID", (0, 0), (-1, -1), 0.7, colors.HexColor("#555555"))]
     for i, (_name, hex_color, _text_color) in enumerate(COLORWAY_PALETTE):
-        style.append(("BACKGROUND", (i, 0), (i, 0), colors.HexColor(hex_color)))
+        style.append(("BACKGROUND", (i, 0), (i, 0),
+                      colors.white if PRINT_SAVER else colors.HexColor(hex_color)))
     table.setStyle(TableStyle(style))
     return table
 
@@ -187,18 +203,22 @@ def build_table(rows: list[list[str]], width: float) -> Table:
         widths = [w * k for w in widths]
 
     t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    header_fill = colors.HexColor("#EEEEEE") if PRINT_SAVER else BAND
+    header_rule = colors.HexColor("#555555") if PRINT_SAVER else GOLD
+    grid = colors.HexColor("#888888") if PRINT_SAVER else colors.HexColor("#D8CBAE")
+    row_fills = [colors.white, colors.HexColor("#F8F8F8")] if PRINT_SAVER else [ROW_PALE, ROW_MINT]
     t.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), BAND),
-                ("LINEBELOW", (0, 0), (-1, 0), 1.0, GOLD),
-                ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#D8CBAE")),
+                ("BACKGROUND", (0, 0), (-1, 0), header_fill),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.0, header_rule),
+                ("GRID", (0, 0), (-1, -1), 0.35, grid),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("TOPPADDING", (0, 0), (-1, -1), 3.2),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
                 ("LEFTPADDING", (0, 0), (-1, -1), 4),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [ROW_PALE, ROW_MINT]),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), row_fills),
             ]
         )
     )
@@ -232,7 +252,7 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
             box.setStyle(
                 TableStyle(
                     [
-                        ("BACKGROUND", (0, 0), (-1, -1), NOTE_BG),
+                        ("BACKGROUND", (0, 0), (-1, -1), colors.white if PRINT_SAVER else NOTE_BG),
                         ("BOX", (0, 0), (-1, -1), 0.4, RULE),
                         ("LEFTPADDING", (0, 0), (-1, -1), 7),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 7),
@@ -292,8 +312,8 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
             box.setStyle(
                 TableStyle(
                     [
-                        ("BACKGROUND", (0, 0), (-1, -1), NOTE_BG),
-                        ("LINEBEFORE", (0, 0), (0, -1), 2.4, ACCENT),
+                        ("BACKGROUND", (0, 0), (-1, -1), colors.white if PRINT_SAVER else NOTE_BG),
+                        ("LINEBEFORE", (0, 0), (0, -1), 2.4, colors.black if PRINT_SAVER else ACCENT),
                         ("LEFTPADDING", (0, 0), (-1, -1), 9),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                         ("TOPPADDING", (0, 0), (-1, -1), 7),
@@ -383,8 +403,17 @@ def render(
     footer: str = "",
     cover_image: Path | None = None,
     verification_text: str = "",
+    print_saver: bool = False,
+    cover_page: bool = True,
+    design_code: str = "",
 ) -> None:
+    global S, PRINT_SAVER
+    PRINT_SAVER = print_saver
+    S = styles(print_saver)
     md = md_path.read_text(encoding="utf-8")
+    if not design_code:
+        code_match = re.search(r"NS[- ]?(\d{2})", f"{header} {md_path.stem}", re.I)
+        design_code = f"NS-{code_match.group(1)}" if code_match else ""
     page = A4
     lm = rm = 16 * mm
     tm = 21 * mm if header else 15 * mm
@@ -412,15 +441,17 @@ def render(
         canvas.setStrokeColor(RULE)
         canvas.setLineWidth(0.4)
 
+        head_ink = colors.black if print_saver else ACCENT
+        foot_ink = colors.HexColor("#555555") if print_saver else MUTED
         if header:
             hy = page[1] - tm + 5.5 * mm
             canvas.setFont(BOLD, 7.4)
-            canvas.setFillColor(ACCENT)
+            canvas.setFillColor(head_ink)
             canvas.drawString(lm, hy, header)
             canvas.line(lm, hy - 2.6 * mm, page[0] - rm, hy - 2.6 * mm)
 
         canvas.setFont(BODY, 7.0)
-        canvas.setFillColor(MUTED)
+        canvas.setFillColor(foot_ink)
         canvas.drawString(lm, bm - 8.5 * mm, footer)
         canvas.drawRightString(page[0] - rm, bm - 8.5 * mm, f"Page {canvas.getPageNumber()}")
         canvas.line(lm, bm - 5.5 * mm, page[0] - rm, bm - 5.5 * mm)
@@ -428,50 +459,64 @@ def render(
 
     doc.addPageTemplates([PageTemplate(id="main", frames=[frame], onPage=furniture)])
     story = []
-    if cover_image is not None:
-        if not cover_image.is_file():
-            raise FileNotFoundError(f"Cover image not found: {cover_image}")
-        title_text = document_title
+    if cover_page:
+        brand_ink = colors.black if print_saver else GOLD
+        sub_ink = colors.black if print_saver else BERRY
+        accent_ink = colors.black if print_saver else ACCENT
         story.extend([
-            Spacer(1, 7 * mm),
+            Spacer(1, 9 * mm),
             Paragraph("NOVALITY STORE  ·  CROCHET PATTERN", ParagraphStyle(
                 "cover_brand", parent=S["h3"], fontSize=9, leading=12,
-                textColor=GOLD, alignment=1, spaceAfter=4 * mm)),
-            Paragraph(inline(title_text), ParagraphStyle(
+                textColor=brand_ink, alignment=1, spaceAfter=5 * mm)),
+            Paragraph(inline(document_title), ParagraphStyle(
                 "cover_title", parent=S["title"], fontSize=27, leading=32,
-                alignment=1, spaceAfter=2 * mm)),
-            Paragraph("DESIGN CODE NS-01  ·  US CROCHET TERMINOLOGY", ParagraphStyle(
+                alignment=1, spaceAfter=3 * mm)),
+            Paragraph(f"DESIGN CODE {escape(design_code)}  ·  US CROCHET TERMINOLOGY", ParagraphStyle(
                 "cover_subtitle", parent=S["h3"], fontSize=9, leading=12,
-                textColor=BERRY, alignment=1, spaceAfter=5 * mm)),
+                textColor=sub_ink, alignment=1, spaceAfter=7 * mm)),
         ])
-        img = RLImage(str(cover_image))
-        max_w, max_h = 125 * mm, 184 * mm
-        scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
-        img.drawWidth = img.imageWidth * scale
-        img.drawHeight = img.imageHeight * scale
-        card = Table([[img]], colWidths=[145 * mm], rowHeights=[188 * mm], hAlign="CENTER")
-        card.setStyle(TableStyle([
-            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1EAD8")),
-            ("BOX", (0, 0), (-1, -1), 1.4, GOLD),
-            ("LEFTPADDING", (0, 0), (-1, -1), 4),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ("TOPPADDING", (0, 0), (-1, -1), 4),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ]))
-        story.extend([card, Spacer(1, 3 * mm)])
-        story.append(Paragraph(
-            "AI-generated visual concept; it is not a photograph of a physically made sample.",
-            ParagraphStyle("cover_note", parent=S["note"], alignment=1,
-                           textColor=MUTED, fontSize=7.5, leading=9)))
+        if cover_image is not None and not print_saver:
+            if not cover_image.is_file():
+                raise FileNotFoundError(f"Cover image not found: {cover_image}")
+            img = RLImage(str(cover_image))
+            max_w, max_h = 125 * mm, 184 * mm
+            scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
+            img.drawWidth = img.imageWidth * scale
+            img.drawHeight = img.imageHeight * scale
+            card = Table([[img]], colWidths=[145 * mm], rowHeights=[188 * mm], hAlign="CENTER")
+            card.setStyle(TableStyle([
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1EAD8")),
+                ("BOX", (0, 0), (-1, -1), 1.4, GOLD),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]))
+            story.extend([card, Spacer(1, 3 * mm)])
+            story.append(Paragraph(
+                "AI-generated visual concept; it is not a photograph of a physically made sample.",
+                ParagraphStyle("cover_note", parent=S["note"], alignment=1,
+                               textColor=MUTED, fontSize=7.5, leading=9)))
+        else:
+            banner = Table([[Paragraph("US TERMS EDITION", ParagraphStyle(
+                "cover_text_banner", parent=S["h3"], alignment=1,
+                textColor=accent_ink, fontSize=12, leading=16))]], colWidths=[145 * mm],
+                rowHeights=[54 * mm], hAlign="CENTER")
+            banner.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else NOTE_BG),
+                ("BOX", (0, 0), (-1, -1), 1.2, accent_ink),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]))
+            story.extend([banner, Spacer(1, 5 * mm)])
         if verification_text:
             badge = Table([[Paragraph(f"<b>{inline(verification_text)}</b>", ParagraphStyle(
                 "verify_badge", parent=S["cellb"], fontSize=8, leading=11,
-                textColor=ACCENT, alignment=1))]], colWidths=[150 * mm], hAlign="CENTER")
+                textColor=accent_ink, alignment=1))]], colWidths=[150 * mm], hAlign="CENTER")
             badge.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), BAND),
-                ("BOX", (0, 0), (-1, -1), 0.8, ACCENT),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white if print_saver else BAND),
+                ("BOX", (0, 0), (-1, -1), 0.8, accent_ink),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
             ]))
@@ -482,11 +527,8 @@ def render(
     doc.build(story)
 
 
-DEFAULT_HEADER = "Novality Store  |  Design Code NS-14  |  Corrected Edition"
-DEFAULT_FOOTER = (
-    "\u00a9 2026 Novality Store. All rights reserved. "
-    "5-Axiom Mathematically Verified Pattern."
-)
+DEFAULT_HEADER = "Novality Store  |  US Terms Edition"
+DEFAULT_FOOTER = "Written-pattern static checks only; no physical sample testing is claimed."
 
 
 if __name__ == "__main__":
@@ -500,6 +542,8 @@ if __name__ == "__main__":
     ap.add_argument("--no-header", action="store_true", help="omit the running header")
     ap.add_argument("--cover-image", type=Path, help="optional cover image file")
     ap.add_argument("--verification-text", default="", help="evidence-based verification badge")
+    ap.add_argument("--print-saver", action="store_true", help="render monochrome, low-ink edition without cover artwork")
+    ap.add_argument("--no-cover", action="store_true", help="omit the dedicated cover page")
     a = ap.parse_args()
 
     dst = Path(a.dest)
@@ -507,6 +551,7 @@ if __name__ == "__main__":
     render(
         Path(a.source), dst, "" if a.no_header else a.header, a.footer,
         cover_image=a.cover_image, verification_text=a.verification_text,
+        print_saver=a.print_saver, cover_page=not a.no_cover,
     )
     print(f"wrote {dst}  ({dst.stat().st_size:,} bytes)")
 
