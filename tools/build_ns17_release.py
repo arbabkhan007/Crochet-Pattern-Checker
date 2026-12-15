@@ -156,7 +156,10 @@ def build_all() -> dict:
         header = f"Novality Store | Design Code {code} | US Terms"
         color_path = PDF_COLOR / f"{source.stem}_COLOR.pdf"
         print_path = PDF_PRINT / f"{source.stem}_PRINT_SAVER.pdf"
-        cover_art = OUT / "NS01_Hamish_cover_art.png" if code == "NS-01" else None
+        cover_candidate = OUT / f"{source.stem}_cover_art.png"
+        if code == "NS-01":
+            cover_candidate = OUT / "NS01_Hamish_cover_art.png"
+        cover_art = cover_candidate if cover_candidate.is_file() else None
         render(source, color_path, header, footer, cover_image=cover_art,
                verification_text=badge, print_saver=False, cover_page=True, design_code=code)
         render(source, print_path, header, footer, cover_image=None,
@@ -195,6 +198,7 @@ def build_all() -> dict:
         f"- Static check pass: {report['result_summary']['static_check_pass']}",
         f"- Review required: {report['result_summary']['review_required']}",
         "- Physical sample testing, fit, dimensions, yarn usage, care behavior, safety compliance, licensing, and Etsy approval were not established.",
+        "- Cover illustrations are AI-generated visual concepts; they are not verified photographs or exact depictions of finished samples.",
         "", "## Pattern-by-pattern", "",
         "| Code | Result | Count issues / unparsed | Stage errors / warnings | General CLI | PDF pair |",
         "|---|---|---:|---:|---|---|",

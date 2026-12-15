@@ -59,6 +59,7 @@ def test_all_17_patterns_have_color_and_print_saver_pdfs_with_readable_titles() 
         assert not re.search(r"\b(?:UK|British)\b", color_text, re.I)
         assert not re.search(r"\b(?:UK|British)\b", print_text, re.I)
         assert "|---|" not in color_text and "|---|" not in print_text
+        assert _page_images(color.pages[0]) > 0
         assert all(_page_images(page) == 0 for page in printer.pages)
 
         color_ops = list(_pdf_rgb_ops(color))
@@ -74,4 +75,4 @@ def test_ns01_colorway_names_and_non_sample_disclaimer_are_present() -> None:
     for name in ("Ginger", "Caramel", "Highland black", "Cream", "Roan red"):
         assert name in text
     assert "not exact yarn-shade matches" in text
-    assert "AI-generated visual concept" in text
+    assert "Confirm rights and ownership" in text

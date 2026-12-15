@@ -11,6 +11,7 @@ A `STATIC_CHECK_PASS` is limited to the written/static checks listed below. `REV
 - Static check pass: 0
 - Review required: 17
 - Physical sample testing, fit, dimensions, yarn usage, care behavior, safety compliance, licensing, and Etsy approval were not established.
+- Cover illustrations are AI-generated visual concepts; they are not verified photographs or exact depictions of finished samples.
 
 ## Pattern-by-pattern
 
