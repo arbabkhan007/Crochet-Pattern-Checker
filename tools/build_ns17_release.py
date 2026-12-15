@@ -158,7 +158,7 @@ def build_all() -> dict:
         print_path = PDF_PRINT / f"{source.stem}_PRINT_SAVER.pdf"
         cover_candidate = OUT / f"{source.stem}_cover_art.png"
         if code == "NS-01":
-            cover_candidate = OUT / "NS01_Hamish_cover_art.png"
+            cover_candidate = OUT / "NS01_Hamish_previous_art.png"
         cover_art = cover_candidate if cover_candidate.is_file() else None
         render(source, color_path, header, footer, cover_image=cover_art,
                verification_text=badge, print_saver=False, cover_page=True, design_code=code)

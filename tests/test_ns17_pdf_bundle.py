@@ -76,3 +76,8 @@ def test_ns01_colorway_names_and_non_sample_disclaimer_are_present() -> None:
         assert name in text
     assert "not exact yarn-shade matches" in text
     assert "Confirm rights and ownership" in text
+    assert "AI-generated cover illustration" in (reader.pages[0].extract_text() or "")
+    print_reader = PdfReader(OUT / "pdf" / "print-saver" / "NS01_Hamish_the_Highland_Cow_PRINT_SAVER.pdf")
+    print_cover = print_reader.pages[0].extract_text() or ""
+    assert "Large cover art is omitted" in print_cover
+    assert "READ BEFORE STARTING" in print_cover
