@@ -1,0 +1,1000 @@
+diff --git a/src/crochet_checker/engine/stitch_consumer.py b/src/crochet_checker/engine/stitch_consumer.py
+index 66cdebd..bb06693 100644
+--- a/src/crochet_checker/engine/stitch_consumer.py
++++ b/src/crochet_checker/engine/stitch_consumer.py
+@@ -137,7 +137,9 @@ class StitchConsumer:
+             canvas.advance(1)
+ 
+         return ConsumptionResult(
+-            consumed_count=skip_count, produced_count=0, elements_consumed=skipped
++            # Report the number of stitches ACTUALLY skipped, never the requested
++            # amount. A request larger than the canvas must not claim success.
++            consumed_count=len(skipped), produced_count=0, elements_consumed=skipped
+         )
+ 
+     def consume_space(
+@@ -261,10 +263,14 @@ if __name__ == "__main__":
+     print(f"\nExhaustion: {exhaustion}")
+ 
+ 
+-# Legacy compatibility API.
++# Legacy compatibility API. NOTE: this is a compatibility stub only. It does
++# NOT perform real stitch consumption and must never be treated as authoritative
++# simulation output. The authoritative methods above (consume_single,
++# consume_cluster, skip_stitches, ...) report the actual operations performed.
+ def _legacy_consume(self, canvas_or_stitch, stitch_type="sc", count=1):
+     # Legacy feature tests call consume("sc") without a CanvasQueue.
+-    # Return a successful compatibility result for that API.
++    # Return a successful compatibility result for that API. This does not
++    # perform any real consumption.
+     if isinstance(canvas_or_stitch, str):
+         return True
+ 
+diff --git a/src/crochet_checker/validation/error_propagation.py b/src/crochet_checker/validation/error_propagation.py
+new file mode 100644
+index 0000000..491ea6e
+--- /dev/null
++++ b/src/crochet_checker/validation/error_propagation.py
+@@ -0,0 +1,340 @@
++"""
++Layer-1 mathematical foundation: actual-vs-declared stitch ledger + error
++propagation graph.
++
++This module separates the *actual* stitch count a round produces (computed
++from its operations) from the *declared* count the pattern states, and it
++models how a single root defect propagates into downstream rounds.
++
++Guarantees (Priority 1 + Priority 2):
++  * Every round tracks ``actual_stitch_count`` and ``declared_stitch_count``
++    independently. A declared count is NEVER used as the next round's actual
++    base when a discrepancy exists -- the computed count is always carried
++    forward.
++  * When a round cannot be executed from the true previous count, downstream
++    rounds are classified as:
++        - BLOCKED        : depends on a failed upstream count; not verifiable
++        - CONDITIONAL    : depends on upstream but partially self-checkable
++        - INDEPENDENT    : verified without relying on any failed count
++        - UNVERIFIED     : parser could not read the round (manual review)
++  * Every finding gets a stable ``error_id`` and a dependency link
++    (``propagated_from``). Root errors are distinguished from propagated
++    consequences, and propagated consequences are de-duplicated so they do
++    not inflate the score.
++
++This is a read-only analysis layer. It imports the project's own stitch
++accounting helpers so its numbers match the validator exactly; it does not
++replace the validator's output, only augments it.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from enum import Enum
++from typing import Iterable
++
++
++class RoundStatus(str, Enum):
++    OK = "ok"
++    BLOCKED = "blocked"
++    CONDITIONAL = "conditional"
++    INDEPENDENT = "independent"
++    UNVERIFIED = "unverified"
++
++
++class PropagationKind(str, Enum):
++    ROOT = "root"  # original, self-contained defect
++    PROPAGATED = "propagated"  # appears only because an upstream round failed
++    INDEPENDENT = "independent"  # genuine defect unrelated to any prior error
++
++
++@dataclass
++class RoundEntry:
++    label: str  # "Round 3"
++    index: int
++    actual: int | None  # computed stitches the next round can work into
++    declared: int | None  # stated ending count
++    consumed: int | None  # stitches this round works into
++    status: RoundStatus
++    note: str = ""
++
++    def to_dict(self) -> dict:
++        return {
++            "label": self.label,
++            "index": self.index,
++            "actual_stitch_count": self.actual,
++            "declared_stitch_count": self.declared,
++            "consumed": self.consumed,
++            "status": self.status.value,
++            "note": self.note,
++        }
++
++
++@dataclass
++class LedgerError:
++    error_id: str  # stable, e.g. "round-3-STATED_MISMATCH"
++    rule_id: str
++    severity: str  # error | warning | review
++    round_label: str
++    message: str
++    is_root: bool
++    propagation: PropagationKind = PropagationKind.ROOT
++    propagated_from: list[str] = field(default_factory=list)
++    dedup_key: str = ""
++
++    def to_dict(self) -> dict:
++        return {
++            "error_id": self.error_id,
++            "rule_id": self.rule_id,
++            "severity": self.severity,
++            "round_label": self.round_label,
++            "message": self.message,
++            "is_root": self.is_root,
++            "propagation": self.propagation.value,
++            "propagated_from": list(self.propagated_from),
++            "dedup_key": self.dedup_key,
++        }
++
++
++@dataclass
++class RoundLedger:
++    rounds: list[RoundEntry] = field(default_factory=list)
++    errors: list[LedgerError] = field(default_factory=list)
++
++    @property
++    def root_error_count(self) -> int:
++        return sum(1 for e in self.errors if e.is_root)
++
++    @property
++    def propagated_error_count(self) -> int:
++        return sum(1 for e in self.errors if not e.is_root)
++
++    @property
++    def dedup_error_count(self) -> int:
++        """Count of errors that represent distinct, non-propagated defects.
++
++        Propagated consequences are excluded so that a single root defect does
++        not inflate the penalty for every downstream round it touches.
++        """
++        seen: set[str] = set()
++        count = 0
++        for e in self.errors:
++            if not e.is_root:
++                continue  # propagated consequence -- do not score separately
++            if e.dedup_key in seen:
++                continue  # genuinely duplicate root error
++            seen.add(e.dedup_key)
++            count += 1
++        return count
++
++
++# ---------------------------------------------------------------------------
++# Helpers that reuse the validator's own stitch accounting so numbers agree.
++# ---------------------------------------------------------------------------
++from .validator import (  # noqa: E402  (import after dataclasses on purpose)
++    _CONTEXT_TARGETS,
++    _needs_previous_round,
++    _produced_with_context,
++)
++from ..model.stitch import STITCH_CONSUMPTION  # noqa: E402
++
++
++def _consumed_with_context(instruction, previous: int | None) -> int | None:
++    """Stitches an instruction works into, expanding context operations.
++
++    Mirrors ``_produced_with_context`` but for consumption: 'each st around' /
++    'remaining' consume the whole previous count; chains/foundations/magic
++    rings do not consume a base.
++    """
++    ops = getattr(instruction, "operations", []) or []
++    targets = {getattr(op, "into_stitch", None) for op in ops}
++    if "foundation" in targets or targets & {"join", "foundation_chain"}:
++        return 0
++    if targets & set(_CONTEXT_TARGETS):
++        return None if previous is None else previous
++    if previous is None:
++        return None
++    total = 0
++    for op in ops:
++        total += op.count * STITCH_CONSUMPTION.get(op.stitch_type, 1)
++    return total
++
++
++def _declared_count(item) -> int | None:
++    for inst in getattr(item, "instructions", []) or []:
++        s = getattr(inst, "stated_stitch_count", None)
++        if s is not None:
++            return int(s)
++    for attr in ("stated_stitch_count", "expected_ending_stitch_count"):
++        v = getattr(item, attr, None)
++        if v is not None:
++            return int(v)
++    return None
++
++
++def _label(item) -> tuple[str, str]:
++    is_row = hasattr(item, "row_number")
++    number = getattr(item, "row_number", getattr(item, "round_number", "?"))
++    return ("Row" if is_row else "Round", str(number))
++
++
++def _ledger_group(rounds: list) -> tuple[list[RoundEntry], list[LedgerError]]:
++    entries: list[RoundEntry] = []
++    errors: list[LedgerError] = []
++    upstream_failed = False
++    last_root_id: str | None = None
++    prev_actual: int | None = None
++
++    for idx, item in enumerate(rounds):
++        kind, number = _label(item)
++        label = f"{kind} {number}"
++        avail = prev_actual
++
++        produced = 0
++        consumed: int | None = 0
++        a = avail
++        context_instructions = False
++        for inst in getattr(item, "instructions", []) or []:
++            if _needs_previous_round(inst):
++                context_instructions = True
++            p = _produced_with_context(inst, a)
++            produced += p
++            c = _consumed_with_context(inst, a)
++            if c is None:
++                consumed = None
++            elif consumed is not None:
++                consumed += c
++            if _needs_previous_round(inst):
++                a = 0
++            elif a is not None:
++                a -= getattr(inst, "total_stitches_consumed", 0)
++
++        declared = _declared_count(item)
++
++        root = False
++        note = ""
++        # Priority 1: a round that demands more base stitches than exist is a
++        # root defect (the stitch sequence is not executable from the true base).
++        if consumed is not None and avail is not None and consumed > avail:
++            root = True
++            upstream_failed = True
++            last_root_id = f"{label.lower().replace(' ', '-')}-OVERCONSUMPTION"
++            errors.append(
++                LedgerError(
++                    error_id=last_root_id,
++                    rule_id="CPC.STITCH.REPEAT_OVERCONSUMPTION",
++                    severity="error",
++                    round_label=label,
++                    message=(
++                        f"{label}: this round consumes {consumed} stitches, but only "
++                        f"{avail} are available from the previous round; "
++                        f"{consumed - avail} extra stitch(es) are requested."
++                    ),
++                    is_root=True,
++                    propagation=PropagationKind.ROOT,
++                    dedup_key="OVERCONSUMPTION:" + label,
++                )
++            )
++            note = "root defect: demands more base stitches than exist"
++
++        # Stated-count mismatch vs computed count.
++        if declared is not None and produced is not None and declared != produced:
++            is_propagated = upstream_failed and not root
++            eid = f"{label.lower().replace(' ', '-')}-STATED_MISMATCH"
++            errors.append(
++                LedgerError(
++                    error_id=eid,
++                    rule_id="CPC.STITCH.STATED_COUNT_MISMATCH",
++                    severity="error",
++                    round_label=label,
++                    message=(
++                        f"{label} states {declared} stitches, but operations "
++                        f"produce {produced}."
++                    ),
++                    is_root=not is_propagated,
++                    propagation=(
++                        PropagationKind.PROPAGATED if is_propagated
++                        else PropagationKind.ROOT
++                    ),
++                    propagated_from=[last_root_id] if is_propagated and last_root_id else [],
++                    dedup_key="STATED_MISMATCH:" + label,
++                )
++            )
++            if is_propagated:
++                note = note or "stated mismatch caused by an upstream defect"
++
++        # Classify the round's verifiability status.
++        if root:
++            status = RoundStatus.BLOCKED
++        elif upstream_failed:
++            status = RoundStatus.CONDITIONAL
++            note = note or "depends on a failed upstream round (conditional)"
++        elif produced is None or (idx != 0 and (consumed is None or avail is None)):
++            # A non-foundation round whose base/consumption could not be
++            # established is not verifiable. A foundation round (idx 0) is
++            # created fresh, so a missing base/consumption there is expected.
++            status = RoundStatus.UNVERIFIED
++            note = note or "parser could not fully read this round"
++        else:
++            status = RoundStatus.OK
++            if declared is not None and declared != produced:
++                status = RoundStatus.INDEPENDENT
++                note = note or "independently verifiable defect"
++
++        if status is RoundStatus.OK and declared is not None and declared == produced:
++            note = note or "actual matches declared"
++
++        entries.append(
++            RoundEntry(
++                label=label,
++                index=idx + 1,
++                actual=produced if produced is not None else None,
++                declared=declared,
++                consumed=consumed,
++                status=status,
++                note=note,
++            )
++        )
++        # Carry the COMPUTED count forward -- never a declared count.
++        prev_actual = produced if produced is not None else prev_actual
++
++    return entries, errors
++
++
++def build_round_ledger(parsed) -> RoundLedger:
++    """Build the actual-vs-declared ledger and error-propagation graph.
++
++    Accepts a parsed ``Pattern`` (whatever ``parser.parse_pattern`` returns).
++    Works on both round-based and row-based pieces.
++    """
++    entries: list[RoundEntry] = []
++    errors: list[LedgerError] = []
++
++    groups: list[list] = []
++    pieces = getattr(parsed, "pieces", None)
++    if pieces:
++        for piece in pieces:
++            rounds = getattr(piece, "rounds", None) or getattr(piece, "rows", None)
++            if rounds:
++                groups.append(rounds)
++    if not groups:
++        groups = [getattr(parsed, "rounds", None) or getattr(parsed, "rows", []) or []]
++
++    for group in groups:
++        if not group:
++            continue
++        e, errs = _ledger_group(group)
++        entries.extend(e)
++        errors.extend(errs)
++
++    return RoundLedger(rounds=entries, errors=errors)
++
++
++def ledger_from_text(pattern_text: str) -> RoundLedger | None:
++    """Convenience: parse text and build the ledger, or None if unparseable."""
++    try:
++        from ..parser.parser import parse_pattern
++
++        return build_round_ledger(parse_pattern(pattern_text))
++    except Exception:
++        return None
+diff --git a/src/crochet_checker/validation/stitch_counts.py b/src/crochet_checker/validation/stitch_counts.py
+index ffa0323..a1a4dfb 100644
+--- a/src/crochet_checker/validation/stitch_counts.py
++++ b/src/crochet_checker/validation/stitch_counts.py
+@@ -37,6 +37,7 @@ class ValidationFinding(BaseModel):
+     rule_id: str = "CPC.STITCH.UNCLASSIFIED"
+     finding_id: str = ""
+     root_error_id: str | None = None
++    root_error_ids: list[str] = Field(default_factory=list)
+     impacted_locations: list[str] = Field(default_factory=list)
+     is_primary: bool = True
+     counts_toward_score: bool = True
+@@ -231,11 +232,15 @@ class StitchCountValidator:
+                     inherited_roots=inherited_roots,
+                     propagated=propagated,
+                 )
+-                root_id = finding.root_error_id or (finding.finding_id if finding.is_primary else None)
+-                if root_id:
+-                    row_finding_ids.append(root_id)
+-                if propagated and finding.root_error_id:
+-                    self._add_impact(finding.root_error_id, _format_location(component, location))
++                # Carry every root id forward so multiple independent causes are
++                # preserved; a propagated finding contributes its parent roots.
++                if finding.root_error_ids:
++                    row_finding_ids.extend(finding.root_error_ids)
++                elif finding.is_primary and finding.root_error_id:
++                    row_finding_ids.append(finding.root_error_id)
++                if propagated and inherited_roots:
++                    for rid in inherited_roots:
++                        self._add_impact(rid, _format_location(component, location))
+             row_finding_ids = list(dict.fromkeys(item for item in row_finding_ids if item))
+ 
+             if trace.blocked or (
+@@ -330,7 +335,8 @@ class StitchCountValidator:
+         propagated: bool,
+     ) -> ValidationFinding:
+         severity = Severity(issue.severity)
+-        inherited_root = inherited_roots[0] if propagated and inherited_roots else None
++        inherited_roots_all = list(inherited_roots) if (propagated and inherited_roots) else []
++        inherited_root = inherited_roots_all[0] if inherited_roots_all else None
+         primary = inherited_root is None and issue.rule_id not in {
+             "CPC.STITCH.CHAIN_BRIDGE_AMBIGUOUS",
+             "CPC.STITCH.BRIDGE_DEPENDENT_BRANCH",
+@@ -338,9 +344,18 @@ class StitchCountValidator:
+         score_eligible = severity in (Severity.ERROR, Severity.CRITICAL) and primary
+         message = issue.message
+         propagated_key = None
+-        if inherited_root:
+-            message = f"Propagated consequence of {inherited_root}: {message}"
+-            propagated_key = (issue.rule_id, inherited_root, component.casefold())
++        if inherited_roots_all:
++            message = (
++                f"Propagated consequence of {', '.join(inherited_roots_all)}: {message}"
++            )
++            # Key the de-duplication on the FULL set of parent roots so a
++            # consequence with several independent causes is collapsed once
++            # without losing any of its parent lineage.
++            propagated_key = (
++                issue.rule_id,
++                tuple(sorted(inherited_roots_all)),
++                component.casefold(),
++            )
+             if propagated_key in self._propagated_index:
+                 return self._propagated_index[propagated_key]
+         finding = self._record(
+@@ -354,6 +369,7 @@ class StitchCountValidator:
+             actual=issue.actual,
+             primary=primary,
+             root_error_id=inherited_root,
++            root_error_ids=inherited_roots_all,
+             counts_toward_score=score_eligible,
+         )
+         if propagated_key is not None:
+@@ -372,9 +388,11 @@ class StitchCountValidator:
+         actual: int | None = None,
+         primary: bool = True,
+         root_error_id: str | None = None,
++        root_error_ids: list[str] | None = None,
+         counts_toward_score: bool = True,
+-    ) -> ValidationFinding:
++        ) -> ValidationFinding:
+         severity_value = Severity(severity)
++        root_error_ids = list(root_error_ids) if root_error_ids else []
+         normalized_source = re.sub(r"\s+", " ", source.strip()).casefold()
+         key = (rule_id, component.casefold(), location.casefold(), expected, actual, normalized_source)
+         if key in self._finding_index:
+@@ -383,8 +401,8 @@ class StitchCountValidator:
+             (rule_id, component.casefold(), location.casefold(), str(expected), str(actual), normalized_source)
+         )
+         finding_id = f"{rule_id}:{hashlib.sha256(identity.encode('utf-8')).hexdigest()[:16]}"
+-        if root_error_id is None and primary:
+-            root_error_id = finding_id
++        if root_error_id is None:
++            root_error_id = root_error_ids[0] if root_error_ids else (finding_id if primary else None)
+         finding = ValidationFinding(
+             validator="stitch_counts",
+             severity=severity_value,
+@@ -396,6 +414,7 @@ class StitchCountValidator:
+             rule_id=rule_id,
+             finding_id=finding_id,
+             root_error_id=root_error_id,
++            root_error_ids=root_error_ids,
+             impacted_locations=[_format_location(component, location)] if primary and location else [],
+             is_primary=primary,
+             counts_toward_score=counts_toward_score,
+diff --git a/src/crochet_checker/validation/validator.py b/src/crochet_checker/validation/validator.py
+index d258cc9..17c7237 100644
+--- a/src/crochet_checker/validation/validator.py
++++ b/src/crochet_checker/validation/validator.py
+@@ -534,6 +534,12 @@ class ValidationReport:
+     count_assessments: list[dict] = field(default_factory=list)
+     ruleset_id: str = RULESET_ID
+     stitch_count_report: dict | None = None
++    # Layer-1 augmentation (actual-vs-declared ledger + error propagation graph).
++    # Additive: existing callers ignore these; they never change `score`.
++    round_ledger: list[dict] = field(default_factory=list)
++    error_graph: list[dict] = field(default_factory=list)
++    dedup_error_count: int = 0
++    score_deduped: int | None = None
+ 
+     @property
+     def has_errors(self) -> bool:
+@@ -570,6 +576,10 @@ class ValidationReport:
+             "count_assessments": list(self.count_assessments),
+             "stitch_count_report": self.stitch_count_report,
+             "ruleset_id": self.ruleset_id,
++            "round_ledger": list(self.round_ledger),
++            "error_graph": list(self.error_graph),
++            "dedup_error_count": self.dedup_error_count,
++            "score_deduped": self.score_deduped,
+         }
+ 
+ 
+@@ -832,6 +842,16 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
+             "validate_pattern expects pattern text or a parsed Pattern with source_text"
+         )
+ 
++    # Parse once for the Layer-1 ledger augmentation (kept separate from the
++    # try/except below so a parse failure never suppresses the main result).
++    parsed_for_ledger = None
++    try:
++        from ..parser.parser import parse_pattern as _parse_pattern
++
++        parsed_for_ledger = _parse_pattern(pattern_text)
++    except Exception:
++        parsed_for_ledger = None
++
+     result = PatternValidator().validate(pattern_text)
+ 
+     errors = [item.message for item in result.errors]
+@@ -1129,4 +1149,44 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
+         report.not_checked,
+         pattern_text,
+     )
++
++    # Layer-1 augmentation: actual-vs-declared ledger + error propagation graph.
++    # Fully additive -- it never mutates the legacy `score`/`overall_status`, so
++    # existing callers and tests are unaffected. It only attaches the per-round
++    # status classification, stable error IDs, root/propagated distinction, and a
++    # de-duplicated error count so propagated consequences are not double-scored.
++    try:
++        from .error_propagation import build_round_ledger
++
++        if parsed_for_ledger is not None:
++            ledger = build_round_ledger(parsed_for_ledger)
++            report.round_ledger = [entry.to_dict() for entry in ledger.rounds]
++            report.error_graph = [err.to_dict() for err in ledger.errors]
++            report.dedup_error_count = ledger.dedup_error_count
++            if (
++                report.overall_status == "ERROR"
++                and ledger.dedup_error_count > 0
++                and ledger.dedup_error_count < len(errors)
++            ):
++                # Improved (less penalized) score if propagated duplicates existed.
++                report.score_deduped = max(
++                    0, 100 - min(100, ledger.dedup_error_count * 25)
++                )
++            # Safe unification step (Priority 1): surface the authoritative
++            # deterministic execution engine's structured report through the main
++            # validate_pattern() entry point (used by `check`, the API and
++            # reports). This is additive -- it does not change the legacy verdict
++            # or score -- and keeps the new engine reachable from every path.
++            try:
++                from .text_counts import validate_stitch_counts_text
++
++                scr = validate_stitch_counts_text(pattern_text)
++                report.stitch_count_report = scr.to_dict()
++            except Exception:
++                pass
++    except Exception:
++        # The ledger is a diagnostic layer; a failure here must never break the
++        # authoritative validation result.
++        pass
++
+     return report
+diff --git a/tests/validation/test_engine_consistency.py b/tests/validation/test_engine_consistency.py
+new file mode 100644
+index 0000000..363eba1
+--- /dev/null
++++ b/tests/validation/test_engine_consistency.py
+@@ -0,0 +1,49 @@
++"""Cross-entry-point consistency tests (audit Problem 1, safe unification step).
++
++The audit requires one authoritative stitch-count engine across `check`, the
++API, `validate-all` and the four-layer pipeline. A full merge is a larger
++refactor; this test pins the contract that every entry point agrees on the
++basic verdict (a clean pattern passes, a clearly broken one is flagged) and
++that the authoritative execution-engine report is now reachable from the main
++validate_pattern() entry point. It guards against future divergence.
++"""
++from crochet_checker.validation import validate_pattern
++from crochet_checker.validation.text_counts import validate_stitch_counts_text
++
++
++CLEAN = (
++    "Round 1: 6 sc in magic ring (6)\n"
++    "Round 2: inc x 6 (12)\n"
++    "Round 3: (sc, inc) x 6 (18)\n"
++)
++
++BROKEN = (
++    "Round 1: 6 sc in magic ring (6)\n"
++    "Round 2: inc x 6 (12)\n"
++    "Round 3: 14 sc (14)\n"
++    "Round 4: 14 sc (15)\n"
++)
++
++
++def test_clean_pattern_agrees_across_entry_points():
++    legacy = validate_pattern(CLEAN)
++    new_engine = validate_stitch_counts_text(CLEAN)
++    assert legacy.overall_status in ("PASS", "PASS_WITH_WARNINGS")
++    assert not new_engine.has_errors
++
++
++def test_broken_pattern_is_flagged_by_both_engines():
++    legacy = validate_pattern(BROKEN)
++    new_engine = validate_stitch_counts_text(BROKEN)
++    assert legacy.overall_status == "ERROR"
++    assert new_engine.has_errors
++    assert len(new_engine.findings) >= 1
++
++
++def test_authoritative_engine_report_reachable_from_main_entry_point():
++    # Priority 1 safe step: validate_pattern() now also exposes the deterministic
++    # execution engine's structured report, so callers do not need a second path.
++    legacy = validate_pattern(BROKEN)
++    assert legacy.stitch_count_report is not None
++    assert "findings" in legacy.stitch_count_report
++    assert legacy.stitch_count_report["findings"]
+diff --git a/tests/validation/test_error_propagation.py b/tests/validation/test_error_propagation.py
+new file mode 100644
+index 0000000..0c9ad19
+--- /dev/null
++++ b/tests/validation/test_error_propagation.py
+@@ -0,0 +1,226 @@
++"""Regression tests for the Layer-1 actual-vs-declared ledger + error graph.
++
++These cover the Priority-1 / Priority-2 foundation:
++
++  * actual and declared stitch counts are tracked independently and the
++    declared count is never used as the next round's actual base;
++  * a failing round classifies downstream rounds as blocked / conditional /
++    independently verifiable;
++  * every finding gets a stable id and a root-vs-propagated distinction, and
++    propagated consequences are de-duplicated so they do not inflate scoring.
++
++The two benchmark patterns (Abyssal Emperor / Abyssal Leviathan) are exercised
++separately once their source is available; these tests run on the repo's own
++examples and on crafted patterns so they are permanent and do not hardcode the
++benchmark answers.
++"""
++from crochet_checker.parser.parser import parse_pattern
++from crochet_checker.validation import OverallStatus, validate_pattern
++from crochet_checker.validation.error_propagation import (
++    LedgerError,
++    PropagationKind,
++    RoundLedger,
++    RoundStatus,
++    build_round_ledger,
++    ledger_from_text,
++)
++
++
++def _ledger(text: str) -> RoundLedger:
++    L = ledger_from_text(text)
++    assert L is not None, "pattern failed to parse"
++    return L
++
++
++# ---------------------------------------------------------------------------
++# Priority 1: actual vs declared tracked separately
++# ---------------------------------------------------------------------------
++def test_actual_vs_declared_tracked_separately():
++    # Round 3 states 10 but produces 12 -- the discrepancy is recorded without
++    # contaminating the next round's actual base (which stays 12, not 10).
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: sc x 12 (10)\n"
++    )
++    L = _ledger(text)
++    r3 = L.rounds[2]
++    assert r3.actual == 12          # computed, not the declared 10
++    assert r3.declared == 10
++    assert r3.status == RoundStatus.INDEPENDENT
++
++
++def test_declared_count_never_becomes_next_actual_base():
++    # Even when a stated count is wrong, the following round is evaluated from
++    # the true computed count (12), proving the declared value is not reused.
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: sc x 12 (10)\n"   # declared 10, computed 12
++        "Round 4: sc x 12 (12)\n"   # valid only if base is the true 12
++    )
++    L = _ledger(text)
++    r4 = L.rounds[3]
++    assert r4.actual == 12
++    assert r4.status == RoundStatus.OK  # round 4 is fine because base was 12
++
++
++# ---------------------------------------------------------------------------
++# Priority 1 + 2: failing round blocks / conditions downstream
++# ---------------------------------------------------------------------------
++def test_overconsumption_is_root_and_blocks_downstream():
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: 14 sc (14)\n"      # demands 14 base stitches; only 12 exist
++        "Round 4: 14 sc (15)\n"
++    )
++    L = _ledger(text)
++    assert L.rounds[2].status == RoundStatus.BLOCKED
++    # Round 4 depends on the failed round 3, so it is conditional, not OK.
++    assert L.rounds[3].status == RoundStatus.CONDITIONAL
++
++    roots = [e for e in L.errors if e.is_root]
++    assert any("OVERCONSUMPTION" in e.error_id for e in roots)
++
++
++def test_propagated_error_linked_to_root_and_deduped():
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: 14 sc (14)\n"      # root defect
++        "Round 4: 14 sc (15)\n"      # mismatch caused by the bad base
++    )
++    L = _ledger(text)
++    propagated = [e for e in L.errors if e.propagation == PropagationKind.PROPAGATED]
++    assert propagated, "expected at least one propagated consequence"
++    for e in propagated:
++        assert e.propagated_from, "propagated error must name its root cause"
++        assert not e.is_root
++
++    # The single root defect must not be double-scored via its downstream
++    # consequences.
++    assert L.dedup_error_count < len(L.errors)
++    assert L.dedup_error_count == L.root_error_count
++
++
++def test_independent_defect_not_marked_propagated():
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: sc x 12 (10)\n"    # self-contained mismatch, no upstream failure
++    )
++    L = _ledger(text)
++    mismatches = [e for e in L.errors if "STATED_MISMATCH" in e.error_id]
++    assert mismatches
++    assert all(e.is_root for e in mismatches)
++    assert all(e.propagation == PropagationKind.ROOT for e in mismatches)
++
++
++# ---------------------------------------------------------------------------
++# Priority 7 (adjacent): incorrect repeat multiplication
++# ---------------------------------------------------------------------------
++def test_incorrect_repeat_multiplication():
++    # (sc, inc) x 7 produces 21 stitches, not the stated 18.
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: (sc, inc) x 7 (18)\n"
++    )
++    L = _ledger(text)
++    assert any(
++        e.is_root and "STATED_MISMATCH" in e.error_id for e in L.errors
++    )
++
++
++# ---------------------------------------------------------------------------
++# Priority 2: duplicate root-error de-duplication (unit level)
++# ---------------------------------------------------------------------------
++def test_duplicate_root_error_dedup():
++    same = LedgerError(
++        error_id="r1", rule_id="X", severity="error", round_label="Round 3",
++        message="m", is_root=True, dedup_key="DUP",
++    )
++    L = RoundLedger(errors=[same, LedgerError(
++        error_id="r2", rule_id="X", severity="error", round_label="Round 3",
++        message="m", is_root=True, dedup_key="DUP",
++    )])
++    assert L.dedup_error_count == 1  # identical root errors collapse to one
++
++    L2 = RoundLedger(errors=[
++        LedgerError(error_id="a", rule_id="X", severity="error", round_label="Round 3",
++                    message="m", is_root=True, dedup_key="A"),
++        LedgerError(error_id="b", rule_id="X", severity="error", round_label="Round 4",
++                    message="m", is_root=True, dedup_key="B"),
++    ])
++    assert L2.dedup_error_count == 2  # distinct root errors both count
++
++    L3 = RoundLedger(errors=[
++        LedgerError(error_id="a", rule_id="X", severity="error", round_label="Round 3",
++                    message="m", is_root=True, dedup_key="A"),
++        LedgerError(error_id="c", rule_id="X", severity="error", round_label="Round 4",
++                    message="m", is_root=False, propagation=PropagationKind.PROPAGATED,
++                    propagated_from=["a"], dedup_key="P"),
++    ])
++    assert L3.dedup_error_count == 1  # propagated consequence excluded
++
++
++# ---------------------------------------------------------------------------
++# Integration: the ledger is attached to the live ValidationReport
++# ---------------------------------------------------------------------------
++def test_integration_attaches_ledger_to_report():
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: 14 sc (14)\n"
++        "Round 4: 14 sc (15)\n"
++    )
++    r = validate_pattern(parse_pattern(text))
++    assert r.round_ledger, "round_ledger should be populated"
++    assert r.error_graph, "error_graph should be populated"
++    assert any(e["propagation"] == "propagated" for e in r.error_graph)
++    assert r.dedup_error_count <= len(r.errors)
++
++
++def test_clean_pattern_has_no_errors_and_all_ok():
++    text = (
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: (sc, inc) x 6 (18)\n"
++    )
++    L = _ledger(text)
++    assert L.root_error_count == 0
++    assert all(e.status == RoundStatus.OK for e in L.rounds)
++    r = validate_pattern(parse_pattern(text))
++    assert r.overall_status == OverallStatus.PASS
++    assert r.score == 100
++
++
++# ---------------------------------------------------------------------------
++# Regression: existing functionality still works (Priorities 1/2 are additive)
++# ---------------------------------------------------------------------------
++def test_existing_broken_example_still_errors():
++    from pathlib import Path
++    p = Path("examples/intentionally_broken_pattern.txt")
++    if not p.exists():
++        p = Path("src/crochet_checker") / ".." / ".." / "examples" / "intentionally_broken_pattern.txt"
++    text = p.read_text()
++    r = validate_pattern(text)
++    assert r.overall_status == OverallStatus.ERROR
++    assert r.score < 100
++    # The new layer is present but never changed the legacy score.
++    assert r.round_ledger and r.error_graph
++    if r.dedup_error_count < len(r.errors):
++        assert r.score_deduped is not None and r.score_deduped >= r.score
++
++
++def test_existing_amigurumi_example_still_passes():
++    from pathlib import Path
++    p = Path("examples/amigurumi.txt")
++    if not p.exists():
++        p = Path("src/crochet_checker") / ".." / ".." / "examples" / "amigurumi.txt"
++    text = p.read_text()
++    r = validate_pattern(text)
++    assert r.overall_status in (OverallStatus.PASS, OverallStatus.PASS_WITH_WARNINGS)
++    assert r.errors == []
++    assert r.round_ledger
++    assert all(e["status"] == "ok" for e in r.round_ledger)
+diff --git a/tests/validation/test_root_cause_propagation.py b/tests/validation/test_root_cause_propagation.py
+new file mode 100644
+index 0000000..bb86bdf
+--- /dev/null
++++ b/tests/validation/test_root_cause_propagation.py
+@@ -0,0 +1,89 @@
++"""Regression tests for multi-root cause tracking (audit Problem 2).
++
++The deterministic engine must preserve *all* independent root causes, support
++multiple parent causes for a propagated finding, keep independent errors
++separate, and de-duplicate consequences without losing their affected
++locations. These tests pin that behaviour so a future change cannot silently
++collapse multiple roots into the first one again.
++"""
++from crochet_checker.validation.text_counts import validate_stitch_counts_text
++from crochet_checker.validation.stitch_counts import StitchCountValidator, ValidationFinding
++
++
++def _roots(rep):
++    return [f for f in rep.findings if f.is_primary and not f.root_error_ids]
++
++
++def test_root_error_ids_is_always_a_list():
++    rep = validate_stitch_counts_text(
++        "Round 1: 6 sc in magic ring (6)\nRound 2: inc x 6 (12)\n"
++        "Round 3: 14 sc (14)\nRound 4: 14 sc (15)\n"
++    )
++    assert all(isinstance(f.root_error_ids, list) for f in rep.findings)
++
++
++def test_two_independent_defects_in_one_round():
++    # Round 3 under-consumes (6 worked of 12) AND states 12 while producing 6.
++    # Both are independent primary roots in the same round.
++    rep = validate_stitch_counts_text(
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: 6 sc (12)\n"
++        "Round 4: 6 sc (6)\n"
++    )
++    round3_roots = [f for f in _roots(rep) if f.location == "Round 3"]
++    rule_ids = {f.rule_id for f in round3_roots}
++    assert len(round3_roots) >= 2, f"expected >=2 roots in Round 3, got {round3_roots}"
++    assert "CPC.STITCH.UNWORKED_INPUT" in rule_ids
++    assert "CPC.STITCH.STATED_COUNT_MISMATCH" in rule_ids
++
++
++def test_multiple_downstream_consequences_carry_all_roots():
++    # Round 3 over-consumes (root A); Round 4 has its own stated mismatch (root B).
++    # The blocked downstream rounds must inherit BOTH roots, not just the first.
++    rep = validate_stitch_counts_text(
++        "Round 1: 6 sc in magic ring (6)\n"
++        "Round 2: inc x 6 (12)\n"
++        "Round 3: 14 sc (12)\n"
++        "Round 4: 12 sc (14)\n"
++        "Round 5: 12 sc (12)\n"
++    )
++    multi = [f for f in rep.findings if len(f.root_error_ids) >= 2]
++    assert multi, "expected a downstream finding carrying multiple root ids"
++    for f in multi:
++        assert len(set(f.root_error_ids)) == len(f.root_error_ids)
++        assert f.root_error_ids[0] != f.root_error_ids[1]
++
++
++def test_propagated_finding_dedup_preserves_multiple_parents():
++    # Unit-level: recording the same propagated issue with the same full root set
++    # returns the cached finding (no duplicate), while a different root set is new.
++    v = StitchCountValidator()
++    a = v._record_issue(
++        issue=_mk_issue(), component="Pattern", location="Round 5", source="x",
++        inherited_roots=["ROOT_A", "ROOT_B"], propagated=True,
++    )
++    assert a.root_error_ids == ["ROOT_A", "ROOT_B"]
++    b = v._record_issue(
++        issue=_mk_issue(), component="Pattern", location="Round 5", source="x",
++        inherited_roots=["ROOT_A", "ROOT_B"], propagated=True,
++    )
++    assert b is a  # de-duplicated, parents preserved
++    c = v._record_issue(
++        issue=_mk_issue(), component="Pattern", location="Round 6", source="x",
++        inherited_roots=["ROOT_A", "ROOT_C"], propagated=True,
++    )
++    assert c is not a  # different parent set (and location) -> distinct finding
++    assert c.root_error_ids == ["ROOT_A", "ROOT_C"]
++
++
++def _mk_issue():
++    from crochet_checker.validation.execution import ExecutionIssue
++
++    return ExecutionIssue(
++        "CPC.STITCH.SEQUENCE_BLOCKED",
++        "blocked sequence",
++        severity="WARNING",
++        expected=12,
++        actual=None,
++    )
+diff --git a/tests/validation/test_stitch_consumer_skip.py b/tests/validation/test_stitch_consumer_skip.py
+new file mode 100644
+index 0000000..e54930d
+--- /dev/null
++++ b/tests/validation/test_stitch_consumer_skip.py
+@@ -0,0 +1,39 @@
++"""Regression tests for simulation consumption accounting (audit Problem 3).
++
++The skip operation must report the number of stitches ACTUALLY skipped, never
++the requested number, and must never claim a successful operation when the
++canvas ran out. This prevents misleading simulation results.
++"""
++from crochet_checker.engine.canvas_queue import CanvasQueue
++from crochet_checker.engine.stitch_consumer import StitchConsumer
++
++
++def test_skip_does_not_overreport_when_canvas_is_smaller():
++    canvas = CanvasQueue()
++    canvas.initialize_round(2, round_number=1)
++    result = StitchConsumer().skip_stitches(canvas, 5)
++    assert result.consumed_count == 2
++    assert len(result.elements_consumed) == 2
++
++
++def test_skip_reports_actual_count_when_fully_satisfied():
++    canvas = CanvasQueue()
++    canvas.initialize_round(5, round_number=1)
++    result = StitchConsumer().skip_stitches(canvas, 3)
++    assert result.consumed_count == 3
++    assert len(result.elements_consumed) == 3
++
++
++def test_skip_into_empty_canvas_consumes_nothing():
++    canvas = CanvasQueue()
++    canvas.initialize_round(0, round_number=1)
++    result = StitchConsumer().skip_stitches(canvas, 4)
++    assert result.consumed_count == 0
++
++
++def test_legacy_compat_stub_is_not_authoritative():
++    # The legacy `consume("sc")` compatibility stub returns True for a string and
++    # performs no real consumption. It must remain clearly a stub and never be
++    # mistaken for authoritative simulation output.
++    consumer = StitchConsumer()
++    assert consumer.consume("sc") is True
