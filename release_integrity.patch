@@ -1,0 +1,430 @@
+diff --git a/tests/validation/test_release_integrity.py b/tests/validation/test_release_integrity.py
+new file mode 100644
+index 0000000..6b03420
+--- /dev/null
++++ b/tests/validation/test_release_integrity.py
+@@ -0,0 +1,167 @@
++"""Tests for tools/release_integrity.py.
++
++These tests verify the *verifier itself* (classification logic, manifest
++parsing, and that it runs against the real repository manifest). They do NOT
++assert that the release binaries are present — the repo intentionally omits
++those binaries, so the verifier correctly reports them missing. The opt-in
++strict gate (test_release_gate_strict) is the only test that enforces presence,
++and it is skipped unless CROCHET_REQUIRE_RELEASE_ASSETS=1 is set.
++"""
++from __future__ import annotations
++
++import hashlib
++import os
++import sys
++from pathlib import Path
++
++import pytest
++
++# tools/ is importable from the repo root under pytest (see existing
++# tests/pdf/test_ns01_pdf_pipeline.py).
++from tools.release_integrity import (
++    STATE_MISMATCH,
++    STATE_MISSING,
++    STATE_OK,
++    parse_manifest,
++    verify_release_integrity,
++)
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++
++
++def _sha256(text: str) -> str:
++    return hashlib.sha256(text.encode("utf-8")).hexdigest()
++
++
++# --------------------------------------------------------------------------- #
++# Manifest parsing
++# --------------------------------------------------------------------------- #
++def test_parse_manifest_standard_format():
++    manifest = Path("manifest_tmp")
++    manifest.write_text(
++        f"{_sha256('a')}  file_a.pdf\n"
++        f"{_sha256('b')}  file_b.pdf\n",
++        encoding="utf-8",
++    )
++    try:
++        entries = parse_manifest(manifest)
++    finally:
++        manifest.unlink()
++    assert entries == [
++        (_sha256("a"), "file_a.pdf"),
++        (_sha256("b"), "file_b.pdf"),
++    ]
++
++
++def test_parse_manifest_binary_marker_and_blanks():
++    manifest = Path("manifest_tmp")
++    manifest.write_text(
++        "\n"  # blank line ignored
++        f"{_sha256('x')} *marked.bin\n"
++        f"{_sha256('y')}  plain.pdf\n"
++        "\n",
++        encoding="utf-8",
++    )
++    try:
++        entries = parse_manifest(manifest)
++    finally:
++        manifest.unlink()
++    assert entries == [
++        (_sha256("x"), "marked.bin"),
++        (_sha256("y"), "plain.pdf"),
++    ]
++
++
++def test_parse_manifest_rejects_malformed():
++    manifest = Path("manifest_tmp")
++    manifest.write_text("not-a-hash  file.pdf\n", encoding="utf-8")
++    try:
++        with pytest.raises(ValueError):
++            parse_manifest(manifest)
++    finally:
++        manifest.unlink()
++
++
++# --------------------------------------------------------------------------- #
++# Verifier classification on an isolated temp tree
++# --------------------------------------------------------------------------- #
++def test_verifier_classifies_ok_missing_mismatch(tmp_path: Path):
++    release = tmp_path / "release"
++    release.mkdir()
++
++    ok_content = "i am the ok file"
++    mismatch_content = "i am a mismatch"
++    ok_hash = _sha256(ok_content)
++    mismatch_expected = _sha256("something else entirely")
++
++    (release / "ok.pdf").write_text(ok_content, encoding="utf-8")
++    (release / "mismatch.pdf").write_text(mismatch_content, encoding="utf-8")
++    # "missing.pdf" is declared but not written.
++
++    manifest_text = (
++        f"{ok_hash}  ok.pdf\n"
++        f"{mismatch_expected}  mismatch.pdf\n"
++        f"{_sha256('nope')}  missing.pdf\n"
++    )
++    (release / "MANIFEST.sha256").write_text(manifest_text, encoding="utf-8")
++
++    report = verify_release_integrity(release)
++    assert report.manifest_present is True
++    assert report.total == 3
++    by_name = {a.name: a for a in report.artifacts}
++    assert by_name["ok.pdf"].state == STATE_OK
++    assert by_name["mismatch.pdf"].state == STATE_MISMATCH
++    assert by_name["missing.pdf"].state == STATE_MISSING
++    assert report.ok_count == 1
++    assert report.mismatch_count == 1
++    assert report.missing_count == 1
++    assert report.all_present_and_verified is False
++
++
++def test_verifier_handles_absent_manifest(tmp_path: Path):
++    report = verify_release_integrity(tmp_path)
++    assert report.manifest_present is False
++    assert report.total == 0
++    assert report.all_present_and_verified is False
++
++
++# --------------------------------------------------------------------------- #
++# Integration against the real repository manifest
++# --------------------------------------------------------------------------- #
++def test_real_repo_manifest_declares_expected_artifacts():
++    manifest_path = REPO_ROOT / "release" / "MANIFEST.sha256"
++    if not manifest_path.is_file():
++        pytest.skip("release manifest not present in this checkout")
++    entries = parse_manifest(manifest_path)
++    # NS 01-NS 17 two-file PDF sets (34) + 3 collection archives = 37 declared.
++    assert len(entries) == 37
++    names = {name for _, name in entries}
++    assert "NS01_Hamish_the_Highland_Cow_Crochet_Pattern.pdf" in names
++    assert "NS17_Year_of_the_Fire_Goat_2027_Plushie_Set_PRINTER_SAVER.pdf" in names
++    assert (
++        "Novality_Crochet_Studio_NS16-NS17_PDF_AND_MARKDOWN_COLLECTION.zip" in names
++    )
++
++
++def test_real_repo_verifier_runs_and_is_consistent():
++    report = verify_release_integrity(REPO_ROOT / "release")
++    assert report.manifest_present is True
++    assert report.total == 37
++    # The classification must be exhaustive and mutually exclusive.
++    assert report.ok_count + report.missing_count + report.mismatch_count == report.total
++    # Documented current state: the binaries are intentionally excluded, so the
++    # verifier reports the gap rather than fabricating assets.
++    assert report.ok_count == 0
++
++
++# --------------------------------------------------------------------------- #
++# Opt-in release gate (only fails when assets are expected to be present)
++# --------------------------------------------------------------------------- #
++def test_release_gate_strict():
++    if os.environ.get("CROCHET_REQUIRE_RELEASE_ASSETS") != "1":
++        pytest.skip("set CROCHET_REQUIRE_RELEASE_ASSETS=1 to enforce release assets")
++    report = verify_release_integrity(REPO_ROOT / "release")
++    assert report.all_present_and_verified, (
++        f"release gate failed: {report.missing_count} missing, "
++        f"{report.mismatch_count} hash-mismatched"
++    )
+diff --git a/tools/release_integrity.py b/tools/release_integrity.py
+new file mode 100644
+index 0000000..1f66723
+--- /dev/null
++++ b/tools/release_integrity.py
+@@ -0,0 +1,251 @@
++#!/usr/bin/env python3
++"""Verify release-asset integrity against ``release/MANIFEST.sha256``.
++
++The repository ships a checksum manifest (``release/MANIFEST.sha256``, standard
++``sha256sum`` format) that enumerates every customer-facing binary artifact the
++release is expected to contain: the NS 01–NS 17 two-file PDF sets plus the three
++collection archives. This module verifies that each declared artifact is present
++in the release directory and that its SHA-256 matches the pinned value.
++
++Design notes / honesty constraints
++-----------------------------------
++* It does **not** download, generate, or fabricate any asset. It only reports
++  what is actually on disk vs. what the manifest declares.
++* The binary artifacts are intentionally excluded from the repository (see
++  ``tools/fetch_build_inputs.py`` and ``release/README.md``); therefore, run
++  against the current tree, this verifier *correctly* reports every declared
++  artifact as missing. That is the honest state of the release, not a bug in
++  the verifier.
++* The CLI ``--strict`` flag turns the report into a release gate: it exits
++  non-zero when any artifact is missing or mismatched. Enable it in the release
++  pipeline once the binaries have been supplied, so the gap can never be
++  silently shipped again.
++"""
++from __future__ import annotations
++
++import argparse
++import dataclasses
++import hashlib
++import json
++import sys
++from pathlib import Path
++
++DEFAULT_RELEASE_DIR = Path(__file__).resolve().parent.parent / "release"
++MANIFEST_NAME = "MANIFEST.sha256"
++
++# Allowed states for a single declared artifact.
++STATE_OK = "ok"
++STATE_MISSING = "missing"
++STATE_MISMATCH = "hash_mismatch"
++
++
++@dataclasses.dataclass
++class ArtifactStatus:
++    """Per-artifact verification outcome."""
++
++    name: str
++    expected_sha256: str
++    state: str
++    actual_sha256: str | None = None
++    size_bytes: int | None = None
++
++
++@dataclasses.dataclass
++class ReleaseIntegrityReport:
++    """Aggregate result of verifying a release directory against its manifest."""
++
++    release_dir: Path
++    manifest_path: Path
++    manifest_present: bool
++    artifacts: list[ArtifactStatus]
++
++    @property
++    def total(self) -> int:
++        return len(self.artifacts)
++
++    @property
++    def ok_count(self) -> int:
++        return sum(1 for a in self.artifacts if a.state == STATE_OK)
++
++    @property
++    def missing_count(self) -> int:
++        return sum(1 for a in self.artifacts if a.state == STATE_MISSING)
++
++    @property
++    def mismatch_count(self) -> int:
++        return sum(1 for a in self.artifacts if a.state == STATE_MISMATCH)
++
++    @property
++    def all_present_and_verified(self) -> bool:
++        return self.manifest_present and self.missing_count == 0 and self.mismatch_count == 0
++
++    def to_dict(self) -> dict:
++        return {
++            "release_dir": str(self.release_dir),
++            "manifest_path": str(self.manifest_path),
++            "manifest_present": self.manifest_present,
++            "total": self.total,
++            "ok": self.ok_count,
++            "missing": self.missing_count,
++            "hash_mismatch": self.mismatch_count,
++            "all_present_and_verified": self.all_present_and_verified,
++            "artifacts": [
++                {
++                    "name": a.name,
++                    "state": a.state,
++                    "expected_sha256": a.expected_sha256,
++                    "actual_sha256": a.actual_sha256,
++                    "size_bytes": a.size_bytes,
++                }
++                for a in self.artifacts
++            ],
++        }
++
++
++def parse_manifest(manifest_path: Path) -> list[tuple[str, str]]:
++    """Parse a ``sha256sum``-format manifest into ``(sha256, name)`` pairs.
++
++    Tolerates the GNU text format (``<hash>  <name>``) and the binary marker
++    format (``<hash> *<name>``), and skips blank lines. Raises ``ValueError`` on
++    any line that is not a well-formed ``<64-hex> <name>`` entry.
++    """
++    entries: list[tuple[str, str]] = []
++    text = manifest_path.read_text(encoding="utf-8")
++    for raw_line in text.splitlines():
++        line = raw_line.rstrip("\n")
++        if not line.strip():
++            continue
++        parts = line.split(None, 1)
++        if len(parts) != 2:
++            raise ValueError(f"malformed manifest line: {raw_line!r}")
++        digest, name = parts
++        if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
++            raise ValueError(f"non-hex sha256 in manifest line: {raw_line!r}")
++        if name.startswith("*"):
++            name = name[1:]
++        entries.append((digest.lower(), name))
++    return entries
++
++
++def _sha256_and_size(path: Path) -> tuple[str, int]:
++    digest = hashlib.sha256()
++    size = 0
++    with path.open("rb") as stream:
++        for block in iter(lambda: stream.read(1024 * 1024), b""):
++            digest.update(block)
++            size += len(block)
++    return digest.hexdigest(), size
++
++
++def verify_release_integrity(release_dir: Path = DEFAULT_RELEASE_DIR) -> ReleaseIntegrityReport:
++    """Verify ``release_dir`` against its ``MANIFEST.sha256``.
++
++    Returns a report even when the manifest itself is absent; in that case
++    ``manifest_present`` is ``False`` and ``artifacts`` is empty.
++    """
++    release_dir = Path(release_dir)
++    manifest_path = release_dir / MANIFEST_NAME
++    if not manifest_path.is_file():
++        return ReleaseIntegrityReport(
++            release_dir=release_dir,
++            manifest_path=manifest_path,
++            manifest_present=False,
++            artifacts=[],
++        )
++    entries = parse_manifest(manifest_path)
++    artifacts: list[ArtifactStatus] = []
++    for expected_sha, name in entries:
++        target = release_dir / name
++        if not target.is_file() or target.is_symlink():
++            artifacts.append(
++                ArtifactStatus(name=name, expected_sha256=expected_sha, state=STATE_MISSING)
++            )
++            continue
++        actual_sha, size = _sha256_and_size(target)
++        if actual_sha == expected_sha:
++            artifacts.append(
++                ArtifactStatus(
++                    name=name,
++                    expected_sha256=expected_sha,
++                    state=STATE_OK,
++                    actual_sha256=actual_sha,
++                    size_bytes=size,
++                )
++            )
++        else:
++            artifacts.append(
++                ArtifactStatus(
++                    name=name,
++                    expected_sha256=expected_sha,
++                    state=STATE_MISMATCH,
++                    actual_sha256=actual_sha,
++                    size_bytes=size,
++                )
++            )
++    return ReleaseIntegrityReport(
++        release_dir=release_dir,
++        manifest_path=manifest_path,
++        manifest_present=True,
++        artifacts=artifacts,
++    )
++
++
++def _format_report(report: ReleaseIntegrityReport) -> str:
++    if not report.manifest_present:
++        return f"MANIFEST MISSING: {report.manifest_path}"
++    lines = [
++        f"Release integrity: {report.release_dir}",
++        f"  manifest:       {report.manifest_path}",
++        f"  total declared: {report.total}",
++        f"  ok:             {report.ok_count}",
++        f"  missing:        {report.missing_count}",
++        f"  hash mismatch:  {report.mismatch_count}",
++    ]
++    if report.missing_count or report.mismatch_count:
++        lines.append("")
++        if report.missing_count:
++            lines.append("  MISSING:")
++            lines.extend(f"    - {a.name}" for a in report.artifacts if a.state == STATE_MISSING)
++        if report.mismatch_count:
++            lines.append("  HASH MISMATCH:")
++            lines.extend(
++                f"    - {a.name} (got {a.actual_sha256})"
++                for a in report.artifacts
++                if a.state == STATE_MISMATCH
++            )
++    verdict = "PASS" if report.all_present_and_verified else "GAP"
++    lines.append(f"  verdict:        {verdict}")
++    return "\n".join(lines)
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description="Verify release assets against release/MANIFEST.sha256."
++    )
++    parser.add_argument(
++        "--release-dir",
++        type=Path,
++        default=DEFAULT_RELEASE_DIR,
++        help="Path to the release directory (default: ./release).",
++    )
++    parser.add_argument(
++        "--strict",
++        action="store_true",
++        help="Exit non-zero if any artifact is missing or mismatched (release gate).",
++    )
++    parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
++    args = parser.parse_args(argv)
++
++    report = verify_release_integrity(args.release_dir)
++    if args.json:
++        print(json.dumps(report.to_dict(), indent=2))
++    else:
++        print(_format_report(report))
++
++    if args.strict and not report.all_present_and_verified:
++        return 1
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
