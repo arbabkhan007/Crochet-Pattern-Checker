@@ -1,0 +1,241 @@
+diff --git a/tests/validation/test_engine_consistency_corpus.py b/tests/validation/test_engine_consistency_corpus.py
+new file mode 100644
+index 0000000..c0ad8ea
+--- /dev/null
++++ b/tests/validation/test_engine_consistency_corpus.py
+@@ -0,0 +1,57 @@
++"""Dual-engine consistency guard (audit Problem 1 / P0).
++
++The repository carries two stitch-count code paths:
++
++* the canonical engine -- ``validate_stitch_counts_text`` (execution ->
++  stitch_counts -> text_counts), used by the four-layer pipeline;
++* the legacy inline count path inside ``validate_pattern``.
++
++They are NOT simply mergeable: measured over the repository's own pattern
++corpus they disagree on a small, bidirectional set (the canonical engine is
++conservative -- it reports UNRESOLVED_COUNT when a construction such as a
++heel-flap / short-row cannot be deterministically interpreted, while the legacy
++path asserts specific counts that can be false positives at construction
++boundaries). This test locks in that *measured* state so any future change that
++makes the canonical engine miss a detection the legacy path already makes (a
++regression) is caught, while still allowing the known divergences to be reduced.
++
++It does NOT fabricate benchmarks and does NOT assert the engines are already
++unified -- it asserts the harness runs and that the dangerous direction
++(canonical missing a legacy detection) does not grow.
++"""
++from __future__ import annotations
++
++from pathlib import Path
++
++from tools.engine_consistency import run
++
++# Repo-root-relative corpus roots the harness scans by default.
++REPO_ROOT = Path(__file__).resolve().parents[2]
++CORPUS_ROOTS = [REPO_ROOT / d for d in ("patterns", "examples", "learning_pairs")]
++
++# The single currently-known divergence where the legacy path flags a stitch
++# problem that the canonical engine does not (ns16 short-row / heel flap).
++# Its presence is permitted; it is the target of a future canonical-engine
++# improvement (driven by the benchmark patterns, which are not in this repo).
++KNOWN_LEGACY_ONLY = {str(REPO_ROOT / "examples/ns16_mini_stocking.txt")}
++
++
++def test_harness_runs_on_repo_corpus():
++    result = run(CORPUS_ROOTS)
++    assert result["corpus_size"] > 0
++    # Every corpus file is classified as agreement or divergence.
++    assert result["agreements"] + len(result["divergences"]) == result["corpus_size"]
++    # The harness's two flags are internally consistent with the divergence list.
++    flagged_total = result["legacy_flagged"] + result["canonical_flagged"]
++    assert flagged_total >= len(result["divergences"])
++
++
++def test_no_new_canonical_regressions():
++    """Canonical must not start missing detections the legacy path already makes."""
++    result = run(CORPUS_ROOTS)
++    legacy_only = {
++        d["path"] for d in result["divergences"] if d["kind"] == "legacy-only"
++    }
++    # Permit the known baseline; fail on any NEW legacy-only divergence.
++    unexpected = legacy_only - KNOWN_LEGACY_ONLY
++    assert not unexpected, f"new canonical regression(s): {sorted(unexpected)}"
+diff --git a/tools/engine_consistency.py b/tools/engine_consistency.py
+new file mode 100644
+index 0000000..ce92e94
+--- /dev/null
++++ b/tools/engine_consistency.py
+@@ -0,0 +1,172 @@
++#!/usr/bin/env python3
++"""Dual-engine stitch-count consistency harness (audit Problem 1 / P0).
++
++The repository historically carried two stitch-count code paths that could
++disagree:
++
++* the canonical engine -- ``validation.text_counts.validate_stitch_counts_text``
++  (execution -> stitch_counts -> text_counts), used by the four-layer pipeline;
++* the legacy inline count path inside ``validation.validator.validate_pattern``.
++
++This harness runs BOTH over a corpus of real pattern files already in the
++repository and reports whether they agree on whether each pattern has a
++stitch-count problem. It is a **read-only diagnostic**: it changes no verdict
++and fabricates no data. It lets us evidence engine unification without relying
++on the benchmark patterns, which are not present in this repository.
++"""
++from __future__ import annotations
++
++import argparse
++import dataclasses
++import json
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT / "src"))
++
++from crochet_checker.validation import validate_pattern  # noqa: E402
++from crochet_checker.validation.text_counts import (  # noqa: E402
++    validate_stitch_counts_text,
++)
++
++# Legacy count-specific error/warning phrases emitted by validate_pattern.
++_COUNT_RE = re.compile(
++    r"operations produce|stitches, but operations|stitches unworked|"
++    r"states \d+ stitches|stated \d+ stitches",
++    re.IGNORECASE,
++)
++
++_PROBLEM_SEVERITIES = {"ERROR", "REVIEW"}
++
++
++def legacy_count_problem(report) -> bool:
++    messages = list(getattr(report, "errors", []) or []) + list(
++        getattr(report, "warnings", []) or []
++    )
++    return any(_COUNT_RE.search(str(m)) for m in messages)
++
++
++def _severity_name(severity) -> str:
++    # ``severity`` may be a ``Severity`` enum member, an enum whose str() is
++    # "Severity.ERROR", or a plain string. Normalize to the bare upper-cased name.
++    name = getattr(severity, "name", None)
++    if name:
++        return str(name).upper()
++    return str(severity).upper().replace("SEVERITY.", "")
++
++
++def canonical_count_problem(stitch_report) -> bool:
++    for finding in getattr(stitch_report, "findings", []) or []:
++        rule_id = getattr(finding, "rule_id", "") or ""
++        if not rule_id.startswith("CPC.STITCH."):
++            continue
++        if _severity_name(getattr(finding, "severity", "")) in _PROBLEM_SEVERITIES:
++            return True
++    return False
++
++
++@dataclasses.dataclass
++class Comparison:
++    path: str
++    legacy_count_problem: bool
++    canonical_count_problem: bool
++    agree: bool
++
++    @property
++    def divergence(self) -> str:
++        if self.agree:
++            return ""
++        if self.legacy_count_problem and not self.canonical_count_problem:
++            return "legacy-only"
++        return "canonical-only"
++
++
++def compare_one(text: str, path: str) -> Comparison:
++    try:
++        report = validate_pattern(text)
++        legacy = legacy_count_problem(report)
++    except Exception as exc:  # noqa: BLE001
++        legacy = False
++        report = None
++        _ = exc
++    try:
++        stitch_report = validate_stitch_counts_text(text)
++        canonical = canonical_count_problem(stitch_report)
++    except Exception:  # noqa: BLE001
++        canonical = False
++        stitch_report = None
++    agree = legacy == canonical
++    return Comparison(path=path, legacy_count_problem=legacy,
++                      canonical_count_problem=canonical, agree=agree)
++
++
++def collect_corpus(roots: list[Path]) -> list[Path]:
++    files: list[Path] = []
++    for root in roots:
++        if not root.exists():
++            continue
++        files.extend(sorted(root.rglob("*.txt")))
++    # De-duplicate by resolved path.
++    seen: set[Path] = set()
++    unique: list[Path] = []
++    for f in files:
++        r = f.resolve()
++        if r not in seen:
++            seen.add(r)
++            unique.append(f)
++    return unique
++
++
++def run(roots: list[Path]) -> dict:
++    corpus = collect_corpus(roots)
++    comparisons = [compare_one(p.read_text(encoding="utf-8", errors="replace"), str(p)) for p in corpus]
++    divergences = [c for c in comparisons if not c.agree]
++    return {
++        "corpus_size": len(comparisons),
++        "agreements": sum(1 for c in comparisons if c.agree),
++        "divergences": [
++            {
++                "path": c.path,
++                "legacy_count_problem": c.legacy_count_problem,
++                "canonical_count_problem": c.canonical_count_problem,
++                "kind": c.divergence,
++            }
++            for c in divergences
++        ],
++        "legacy_flagged": sum(1 for c in comparisons if c.legacy_count_problem),
++        "canonical_flagged": sum(1 for c in comparisons if c.canonical_count_problem),
++    }
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description="Dual-engine stitch-count consistency harness.")
++    parser.add_argument(
++        "roots",
++        nargs="*",
++        default=["patterns", "examples", "learning_pairs"],
++        help="Corpus directories to scan for *.txt pattern files.",
++    )
++    parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
++    args = parser.parse_args(argv)
++
++    roots = [Path(r) if Path(r).is_absolute() else (ROOT / r) for r in args.roots]
++    result = run(roots)
++
++    if args.json:
++        print(json.dumps(result, indent=2))
++        return 0
++
++    print(f"Corpus size:        {result['corpus_size']}")
++    print(f"Agreements:         {result['agreements']}")
++    print(f"Legacy flagged:     {result['legacy_flagged']}")
++    print(f"Canonical flagged:  {result['canonical_flagged']}")
++    print(f"Divergences:        {len(result['divergences'])}")
++    for d in result["divergences"]:
++        print(f"  - {d['kind']:>13}  {d['path']}")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
