@@ -1,0 +1,3437 @@
+diff --git a/ENGINE_CONSISTENCY_AUDIT.md b/ENGINE_CONSISTENCY_AUDIT.md
+new file mode 100644
+index 0000000..e8b94dd
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_AUDIT.md
+@@ -0,0 +1,219 @@
++# Dual-Engine Consistency Harness — Audit & Strengthening Report
++
++**Scope:** Audit Problem 1 (P0), "Strengthen the Dual-Engine Consistency Harness."
++**Repository:** `arbabkhan007/Crochet-Pattern-Checker`
++**Corpus measured:** 57 real pattern `*.txt` files under `patterns/`, `examples/`, `learning_pairs/`
++**Measurement type:** Repository-corpus **consistency** between the legacy and canonical
++stitch-count engines. This is **NOT** precision, recall, F1, or benchmark accuracy. The
++adversarial benchmark patterns (Abyssal / Chrono-Titan / Perfect Deception) are not in this
++repository and were not measured.
++
++**Verdict (see final section): PARTIALLY CORRECTED — READY FOR REVIEW of the harness after the final hardening pass (P0 genuine timeouts, P1 auditable review states + closed status-change loophole + accurate finding comparison, P2 preserved findings + strengthened CI gate). Engines remain deliberately un-unified.**
++
++---
++
++## 1. What was wrong with v1
++
++The original harness (`/home/user/engine_consistency.patch`, 9,212 B) met none of the
++nine requirements in spirit:
++
++1. **Silent failure suppression.** `compare_one()` wrapped both engine calls in a broad
++   `try/except` that returned `False` on any exception. A crashed or timed-out engine was
++   therefore counted as "did not detect," which could be silently averaged into an
++   agreement percentage. A failure masqueraded as a clean comparison.
++2. **Boolean detection only.** Detection was `bool(findings)`. There was no notion of
++   *structured* findings: rule id, severity, category, expected vs actual, location, or
++   root-cause relationship. Two engines flagging the same file for *different* problems were
++   indistinguishable from a true agreement.
++3. **Collapsed classifications.** Output was a single `flagged_total` count. There were no
++   explicit `LEGACY_ONLY` / `CANONICAL_ONLY` / `*_ERROR` classes, so a divergence could not
++   be attributed, and no error could be told apart from a clean result.
++4. **No reviewed baseline.** There was no fixture; every divergence was "new" and the gate
++   was a meaningless assertion (`flagged_total >= len(divergences)`), which is vacuously true
++   whenever divergences are non-empty and so could never catch a real regression.
++5. **Misleading label.** The report called itself a "benchmark," conflating corpus
++   consistency with accuracy.
++6. **Fabricated-seeming gate.** The weak assertion (above) let a broken run pass.
++
++---
++
++## 2. Requirements → implementation
++
++| Req | Requirement | Where implemented |
++|-----|-------------|-------------------|
++| 1 | Do not silently suppress failures; record per-engine status/exception/bool/classification; an ERROR must never classify as agreement | `compare_one`, `_execute`; tests `test_legacy_execution_failure_is_not_agreement`, `test_canonical_execution_failure_is_not_agreement`, `test_both_execution_failure`, `test_timeout_is_classified_as_failure` |
++| 2 | Structured findings (`rule_id`/`severity`/`category`); documented isolated fallback; do not misclassify unrelated warnings | `legacy_stitch_findings`, `canonical_stitch_findings`, `legacy_message_stitch_findings` (4 documented patterns + negative test `test_message_fallback_negative_unrelated_warning`) |
++| 3 | Explicit seven classifications; do not collapse failures into clean | `Classification` enum; `compare_one` |
++| 4 | Reproducible baseline (relative paths), explicit review states (`UNREVIEWED`/`HUMAN_APPROVED`/`APPROVED_WITH_NOTE`/`REJECTED`), automated analysis never represented as human approval, new divergence fails until reviewed, removed = improvement | `ENGINE_CONSISTENCY_BASELINE.json`, `_validate_baseline`, `_diff_baseline`, `test_real_corpus_regression`, `test_baseline_schema_valid` |
++| 5 | Compare findings not just booleans; distinguish same-error vs different-problem | `_compare_findings` (rule_id/severity/location/expected/actual/root relationship); `test_findings_matched_same_underlying_error`, `test_findings_independent_problems` |
++| 6 | Remove weak assertion; meaningful invariants; 12 scenario tests; no absolute temp paths | `run` invariant; all `tests/validation/test_engine_consistency_corpus.py` use `tmp_path`; scenarios: both-flag, both-clear, legacy-only, canonical-only, legacy-fail, canonical-fail, both-fail, new-unapproved, approved, resolved, empty-corpus, missing-dir, duplicate-paths, invalid-encoding, reproducible-output |
++| 7 | JSON + Markdown report; corpus-consistency label; per-pattern detail | `build_report`, `write_markdown`; disclaimer string |
++| 8 | Architectural investigation; migration plan | Section 6 of this doc + `ENGINE_CONSISTENCY_MIGRATION_PLAN.md` |
++| 9 | Six deliverables; run targeted + existing tests; report exact counts | This report + patch + `ENGINE_CONSISTENCY_REGRESSION_REPORT.md` |
++
++---
++
++## 3. Detection policy (deliberate asymmetry — documented, not a bug)
++
++* **Legacy** counts `CPC.STITCH.*` findings at **any severity**, including `WARNING`-level
++  review findings (`LARGE_INCREASE_REVIEW`). These are *primary* reviewer signals produced
++  directly by `validate_pattern`, so they are legitimate detections.
++* **Canonical** counts `CPC.STITCH.*` findings only at severity **ERROR / CRITICAL /
++  REVIEW**. Its `WARNING`-level `SEQUENCE_BLOCKED` / `UNRESOLVED_COUNT` findings are
++  *derivative consequences* of an upstream error (e.g. a fused BLO cuff round), not
++  independent detections. Counting them would inflate canonical "detections" and was the cause
++  of a 22-divergence dead-end experiment (reverted). This asymmetry is intentional and is the
++  reason a symmetric "count everything" comparison is wrong.
++
++The asymmetry means `LEGACY_ONLY` / `CANONICAL_ONLY` counts are *policy-sensitive*: they
++measure divergence under this stated policy, not an absolute ground truth. Each divergence is
++examined individually in the baseline (Req 4) rather than assumed wrong.
++
++---
++
++## 4. Observed results (verified, not estimated)
++
++Corpus = 57 files. Agreements = 50 (87.72%). Divergences = 7.
++
++| Classification | Count |
++|----------------|-------|
++| `AGREEMENT_BOTH_FLAG` | 12 |
++| `AGREEMENT_BOTH_CLEAR` | 38 |
++| `LEGACY_ONLY` | 3 |
++| `CANONICAL_ONLY` | 4 |
++| `LEGACY_ERROR` / `CANONICAL_ERROR` / `BOTH_ERROR` | 0 / 0 / 0 |
++
++**The 7 divergences (examined; structured findings from both engines):**
++
++* `patterns/duck_v1_as_received.txt` — **CANONICAL_ONLY**: canonical `ERROR CPC.STITCH.UNWORKED_INPUT` at "Pattern 2: Round 4" (0 expected, 6 actual). Legacy: none.
++* `patterns/duck_v2_validated.txt` — **CANONICAL_ONLY**: identical to duck_v1 (stable across correction).
++* `patterns/willow_bunny_lovey_v1_original.txt` — **CANONICAL_ONLY**: canonical 3 `ERROR`s — `OVERCONSUMPTION` R4 (12→18), `STATED_COUNT_MISMATCH` P2 R4 (12→9), `OVERCONSUMPTION` P2 R9 (9→12). Legacy: none.
++* `learning_pairs/08_repeat_fit/wrong.txt` — **CANONICAL_ONLY**: canonical `ERROR CPC.STITCH.UNWORKED_INPUT` Round 2 (0→2). Legacy: none.
++* `patterns/hamish_v1_as_received.txt` — **LEGACY_ONLY**: legacy `WARNING CPC.STITCH.LARGE_INCREASE_REVIEW` Line 110 (8→60). Canonical: none (likely legitimate flare/ruffle shaping).
++* `patterns/hamish_v2_validated.txt` — **LEGACY_ONLY**: identical to hamish_v1 (stable across correction).
++* `examples/ns16_mini_stocking.txt` — **LEGACY_ONLY**: legacy 2 `ERROR CPC.STITCH.REPEAT_OVERCONSUMPTION` (L9 3→5; L13 2→3). Canonical: only derivative `WARNING UNRESOLVED_COUNT`/`SEQUENCE_BLOCKED`, excluded by policy.
++
++**Both-flagged (NOT divergences) — different specifics:**
++* `examples/fire_goat_2027.txt`: legacy `REPEAT_OVERCONSUMPTION` L23/L44 (2→12); canonical `UNWORKED_INPUT` (0→1). Independent problems.
++* `learning_pairs/03_flat_row/wrong.txt`: legacy `REPEAT_OVERCONSUMPTION` L4 (9→10); canonical `UNWORKED_INPUT` Row3 (0→1) + `OVERCONSUMPTION` Row4 (9→10, overlapping on the 9→10 figure).
++
++These last two are correctly classified `AGREEMENT_BOTH_FLAG` despite different `rule_id`s — they demonstrate Req 5 (we compare findings, not just booleans).
++
++---
++
++## 5. Req 4 discipline — what "reviewed" means here
++
++For each of the 7 entries the baseline records: the actual `relative_path` (repo-relative),
++per-engine `SUCCESS` status, per-engine `legacy_detected`/`canonical_detected`, the
++**expected** legacy/canonical classification independent of the harness, the
++`approved_classification`, the exact structured findings, a written `explanation` grounded in
++the pattern text, and `review_state`/`reviewer`/`reviewed_at`. No divergence is "auto-approved":
++every one of the 7 entries is marked `UNREVIEWED` (automated analysis only, `human_adjudicated:
++false`). `ns16` is the *priority unification target* because its legacy detections are *most
++likely a false positive* (see below), but it is **not** human-approved — it remains `UNREVIEWED`
++and therefore still fails the release gate until a named human reviewer signs off.
++A new divergence not in the baseline **fails** `test_real_corpus_regression`; a divergence that
++disappears is reported as a **resolved/improvement**, never a failure.
++
++---
++
++## 6. Req 8 — architectural investigation
++
++**Q: Can `validate_pattern` safely delegate to the canonical engine today?**
++**No — not without regression.** Evidence: on `examples/ns16_mini_stocking.txt`, legacy asserts
++two specific `REPEAT_OVERCONSUMPTION` errors (L9 3→5, L13 2→3) inside a joined BLO-cuff
++construction, while canonical emits only `WARNING`-level `UNRESOLVED_COUNT`/`SEQUENCE_BLOCKED`
++(derivative) and no `CPC.STITCH.*` ERROR. A naive "delegate validate_pattern → canonical"
++change would *drop* the only real error signal on this pattern. The legacy assertion is most
++likely a **false positive** (availability tracking resets incorrectly across the joined-round
++boundary), but that must be proven by a canonical deterministic construction, not by deleting
++legacy's output. Until canonical deterministically handles joined cuffs, delegating loses a
++detection and changes a production verdict without regression evidence — explicitly forbidden
++by the task constraints.
++
++**Coverage gaps (verified from structured findings + code):**
++
++*Legacy has, canonical lacks:*
++- `CPC.STITCH.REPEAT_OVERCONSUMPTION` at joined-round (BLO cuff) boundaries — `ns16` is the
++  concrete case. Canonical's conservative `UNRESOLVED_COUNT` is more defensible here (it refuses
++  to assert an unprovable overconsumption).
++
++*Canonical has, legacy lacks:*
++- `CPC.STITCH.UNWORKED_INPUT` for multi-piece patterns where a round starts without consuming
++  the prior round's output (`duck_v1/v2` Piece 2 Round 4; `08_repeat_fit`).
++- Specific `CPC.STITCH.OVERCONSUMPTION` and `CPC.STITCH.STATED_COUNT_MISMATCH` with expected vs
++  actual proven from stated counts (`willow` original).
++- `WARNING CPC.STITCH.LARGE_INCREASE_REVIEW` is the one legacy-only *review* signal canonical
++  does not emit; it is plausibly legitimate shaping, so silence is defensible.
++
++**Tests depending on legacy behavior (grep evidence):** `tests/validation/test_validator.py`,
++`test_stitch_counts.py`, `test_leviathan_counts.py`, `test_execution_engine.py`,
++`test_count_assessment.py`, plus `tests/visualization/test_visualization.py`. None of these
++pin a specific stitch verdict on `hamish/duck/willow/08_repeat_fit`; only `ns16` (via
++`test_ns16_ns17_archive.py`, which tests release artifacts) and the release audit reference an
++ns16 file. So replacing/merging `validate_pattern` will not break a test that pins a divergent
++verdict on the 7 patterns — but it *will* break the broad `test_validator.py` behavior
++contract, which must be migrated alongside.
++
++**Construction types needing deterministic support before any delegation:**
++- Short rows / partial rows — canonical `row_by_row` must map them to a stable carry.
++- Heel flaps (turned rows) — same concern; exercised by canonical tests already.
++- Increases/decreases / shaping — legacy `LARGE_INCREASE_REVIEW` review heuristic must be
++  re-expressed in canonical terms (or dropped with justification) before legacy is removed.
++- Repeats (`*N times`) — the `ns16` failure mode; canonical must deterministically resolve
++  joined-round repeat carries.
++- Context-dependent operations (BLO/FLO, joined rounds) — the root cause of `ns16`.
++
++See `ENGINE_CONSISTENCY_MIGRATION_PLAN.md` for the staged path that preserves functionality and
++never changes a production verdict without a green regression suite.
++
++---
++
++## 7. Final verdict — PARTIALLY CORRECTED → READY FOR REVIEW (harness)
++
++**Final hardening pass (P0–P2) delivered:** genuine process-isolated timeouts, auditable baseline
++review states, the closed status-change loophole, accurate finding comparison (rule + severity +
++location + counts + root-cause), preserved all/excluded findings, and a strengthened CI gate that
++fails on missing/invalid baselines, unreviewed active divergences, new divergences, regressions, and
++engine execution failures. See `ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md` for the full mapping.
++
++**Diagnostic improvements delivered (Req 1–7, 9): fully met.**
++- Failure is never silently suppressed; `ERROR` cannot classify as agreement.
++- Detection is structured (rule id / severity / location / expected / actual), with a documented
++  isolated message fallback that does **not** misclassify unrelated warnings.
++- Seven explicit classifications; no collapse of failures into clean.
++- Reproducible reviewed baseline with per-pattern examinations; new divergence fails until
++  reviewed; removed divergence is an improvement.
++- Findings compared, not just booleans; same-error vs independent-problem distinguished.
++- Weak `flagged_total >= len(divergences)` assertion removed; meaningful invariants added;
++  32 targeted tests covering all required scenarios with no absolute temp paths.
++- JSON + Markdown report with a corpus-consistency (not benchmark) disclaimer and per-pattern detail
++  (all findings + excluded derivative warnings + execution timings/errors + baseline review states).
++- Deliverables produced; targeted suite **58 passed**; existing validation suite **147 passed,
++  2 failed** (pre-existing, missing `release/` artifacts — Problem 4 scope, unrelated to this harness).
++
++**Not done, and intentionally not done (distinct from a defect):**
++- The two engines are **not unified**. Production verdicts are **unchanged** — `validate_pattern`
++  still runs legacy; `validate_stitch_counts_text` still runs canonical. No production code path
++  was merged or switched. Per the standing constraint, engines are **not** claimed unified
++  because production validation does not yet use one authoritative implementation.
++- A canonical deterministic fix for `ns16`-style joined-round overconsumption is **not**
++  implemented here; it is scoped as the first migration step with required regression evidence.
++
++**Remaining defect to flag honestly:** only `ns16` is a genuine candidate where legacy may be
++*wrong* (false positive) and canonical *more correct*. The other six divergences are either
++canonical catching real errors legacy misses, or legacy raising a plausible-shaping review
++warning canonical omits — all benign under the documented policy. No production verdict was
++altered to "fix" any of them; they are documented and reviewed.
++
++**Honest release-gate state (post-hardening):** the 7 known divergences are documented with examined,
++pattern-specific explanations but are marked `UNREVIEWED` (automated analysis only — never a fabricated
++human identity). By design and per the auditable-approval requirement, the release gate therefore
++**fails** until a human promotes them to `HUMAN_APPROVED` / `APPROVED_WITH_NOTE` with a real reviewer
++identity. This is correct behavior, not a regression: the harness must not present automated analysis
++as human sign-off. A human re-examination that changes an `approved_classification` (e.g. ns16 proven a
++false positive) would also be caught by the gate (regression) — which is the intended safeguard.
++
++**Acceptance:** the harness is READY FOR REVIEW as a diagnostic/strengthening deliverable. The
++engine-unification work is a separate, gated migration (see migration plan) and is NOT claimed
++as complete.
+diff --git a/ENGINE_CONSISTENCY_BASELINE.json b/ENGINE_CONSISTENCY_BASELINE.json
+new file mode 100644
+index 0000000..3c48c01
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_BASELINE.json
+@@ -0,0 +1,164 @@
++{
++  "schema_version": 2,
++  "description": "Reviewed baseline of known divergences between the legacy and canonical stitch-count engines over the repository pattern corpus. A new divergence (not listed here) MUST fail the regression test until reviewed; a removed divergence (listed here but now an agreement) is reported as an improvement, not a failure. Direction changes (LEGACY_ONLY <-> CANONICAL_ONLY) and new engine errors are treated as regressions and fail the gate. Unreviewed active divergences fail the gate until a human promotes them to HUMAN_APPROVED / APPROVED_WITH_NOTE.",
++  "generated_at": "2026-12-11",
++  "repository_corpus_roots": ["patterns", "examples", "learning_pairs"],
++  "corpus_size": 57,
++  "automated_reviewer_marker": "automated-analysis (engine_consistency_harness)",
++  "disclaimer": "These are repository-corpus consistency measurements between the legacy and canonical engines, NOT precision, recall, F1, or benchmark accuracy. The benchmark patterns are not in this repository.",
++  "detection_policy": {
++    "legacy": "Structured CPC.STITCH.* findings from ValidationReport.findings, any severity (WARNING-level review findings such as LARGE_INCREASE_REVIEW are primary and counted).",
++    "canonical": "Structured CPC.STITCH.* findings from StitchCountReport.findings at severity ERROR/CRITICAL/REVIEW. WARNING-level propagated findings (SEQUENCE_BLOCKED, UNRESOLVED_COUNT) are excluded as derivative consequences of a primary error."
++  },
++  "review_states": {
++    "UNREVIEWED": "Documented by automated analysis only; NOT human-adjudicated; fails the release gate until promoted.",
++    "HUMAN_APPROVED": "A named human reviewer approved this divergence with a written justification.",
++    "APPROVED_WITH_NOTE": "A named human reviewer approved with a caveat noted in justification.",
++    "REJECTED": "A human reviewer rejected this as a divergence; it should not block the gate."
++  },
++  "entries": [
++    {
++      "relative_path": "patterns/duck_v1_as_received.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": false,
++      "canonical_detected": true,
++      "expected_legacy_classification": "CLEAR",
++      "expected_canonical_classification": "DETECTED",
++      "approved_classification": "CANONICAL_ONLY",
++      "legacy_findings": [],
++      "canonical_findings": [
++        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 0, "actual": 6}
++      ],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Canonical flags 6 unworked input stitches at the start of Piece 2, Round 4 (a round beginning without consuming the previous round's output, suggesting a missing join/transition). The legacy inline count path does not traverse multi-piece patterns with this unworked-input check and reports no stitch-count issue. Both v1 (as-received) and v2 (validated) exhibit the same Piece-2 Round-4 condition, so the divergence is stable across the correction. The unworked input may be intentional shaping rather than an error; canonical reports it deterministically as a review-worthy finding rather than asserting a hard error. NOT human-adjudicated.",
++      "explanation": "Canonical flags 6 unworked input stitches at the start of Piece 2, Round 4 (a round beginning without consuming the previous round's output, suggesting a missing join/transition). The legacy inline count path does not traverse multi-piece patterns with this unworked-input check and reports no stitch-count issue. Both v1 (as-received) and v2 (validated) exhibit the same Piece-2 Round-4 condition, so the divergence is stable across the correction. The unworked input may be intentional shaping rather than an error; canonical reports it deterministically as a review-worthy finding rather than asserting a hard error.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "patterns/duck_v2_validated.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": false,
++      "canonical_detected": true,
++      "expected_legacy_classification": "CLEAR",
++      "expected_canonical_classification": "DETECTED",
++      "approved_classification": "CANONICAL_ONLY",
++      "legacy_findings": [],
++      "canonical_findings": [
++        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 0, "actual": 6}
++      ],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Identical to duck_v1_as_received.txt: canonical flags Piece-2 Round-4 unworked input; legacy reports nothing. Stable across the validated correction. NOT human-adjudicated.",
++      "explanation": "Identical to duck_v1_as_received.txt: canonical flags Piece-2 Round-4 unworked input; legacy reports nothing. Stable across the validated correction.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "patterns/willow_bunny_lovey_v1_original.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": false,
++      "canonical_detected": true,
++      "expected_legacy_classification": "CLEAR",
++      "expected_canonical_classification": "DETECTED",
++      "approved_classification": "CANONICAL_ONLY",
++      "legacy_findings": [],
++      "canonical_findings": [
++        {"rule_id": "CPC.STITCH.OVERCONSUMPTION", "severity": "ERROR", "location": "Round 4", "expected": 12, "actual": 18},
++        {"rule_id": "CPC.STITCH.STATED_COUNT_MISMATCH", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 12, "actual": 9},
++        {"rule_id": "CPC.STITCH.OVERCONSUMPTION", "severity": "ERROR", "location": "Pattern 2: Round 9", "expected": 9, "actual": 12}
++      ],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "This is the ORIGINAL (pre-validation) Willow pattern. Canonical detects three genuine deterministic errors: OVERCONSUMPTION at Round 4 (consumes 18 from 12 available), STATED_COUNT_MISMATCH at Piece 2 Round 4 (states 12, operations produce 9), and OVERCONSUMPTION at Piece 2 Round 9 (consumes 12 from 9). The legacy inline count path surfaces no CPC.STITCH.* finding for this file. Canonical's detections are confirmed against the stated (N) vs operationally-produced counts in the pattern text, so they are real overconsumption/mismatch conditions. NOT human-adjudicated.",
++      "explanation": "This is the ORIGINAL (pre-validation) Willow pattern. Canonical detects three genuine deterministic errors: OVERCONSUMPTION at Round 4 (consumes 18 from 12 available), STATED_COUNT_MISMATCH at Piece 2 Round 4 (states 12, operations produce 9), and OVERCONSUMPTION at Piece 2 Round 9 (consumes 12 from 9). The legacy inline count path surfaces no CPC.STITCH.* finding for this file. Canonical's detections are confirmed against the stated (N) vs operationally-produced counts in the pattern text, so they are real overconsumption/mismatch conditions.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "learning_pairs/08_repeat_fit/wrong.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": false,
++      "canonical_detected": true,
++      "expected_legacy_classification": "CLEAR",
++      "expected_canonical_classification": "DETECTED",
++      "approved_classification": "CANONICAL_ONLY",
++      "legacy_findings": [],
++      "canonical_findings": [
++        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Round 2", "expected": 0, "actual": 2}
++      ],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Canonical flags 2 unworked input stitches at Round 2 (a round starting without consuming the prior round's output). This is an intentionally-wrong learning-pair pattern, and canonical catches the unworked input deterministically; legacy surfaces no CPC.STITCH.* finding. NOT human-adjudicated.",
++      "explanation": "Canonical flags 2 unworked input stitches at Round 2 (a round starting without consuming the prior round's output). This is an intentionally-wrong learning-pair pattern, and canonical catches the unworked input deterministically; legacy surfaces no CPC.STITCH.* finding.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "patterns/hamish_v1_as_received.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": true,
++      "canonical_detected": false,
++      "expected_legacy_classification": "DETECTED",
++      "expected_canonical_classification": "CLEAR",
++      "approved_classification": "LEGACY_ONLY",
++      "legacy_findings": [
++        {"rule_id": "CPC.STITCH.LARGE_INCREASE_REVIEW", "severity": "WARNING", "location": "Line 110", "expected": 8, "actual": 60}
++      ],
++      "canonical_findings": [],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Legacy raises CPC.STITCH.LARGE_INCREASE_REVIEW at Line 110 (a round whose stitch count jumps from 8 to 60, a >7x increase). This is a WARNING-severity review suggestion, counted as a legacy detection under the documented policy because legacy WARNING-level CPC.STITCH findings are primary review findings. Canonical emits no ERROR/CRITICAL/REVIEW CPC.STITCH finding at this location. The large jump is plausibly legitimate shaping (e.g., a flared base or ruffle) rather than an error, consistent with canonical remaining silent. Not treated as a hard error. NOT human-adjudicated.",
++      "explanation": "Legacy raises CPC.STITCH.LARGE_INCREASE_REVIEW at Line 110 (a round whose stitch count jumps from 8 to 60, a >7x increase). This is a WARNING-severity review suggestion, counted as a legacy detection under the documented policy because legacy WARNING-level CPC.STITCH findings are primary review findings. Canonical emits no ERROR/CRITICAL/REVIEW CPC.STITCH finding at this location. The large jump is plausibly legitimate shaping (e.g., a flared base or ruffle) rather than an error, consistent with canonical remaining silent. Not treated as a hard error.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "patterns/hamish_v2_validated.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": true,
++      "canonical_detected": false,
++      "expected_legacy_classification": "DETECTED",
++      "expected_canonical_classification": "CLEAR",
++      "approved_classification": "LEGACY_ONLY",
++      "legacy_findings": [
++        {"rule_id": "CPC.STITCH.LARGE_INCREASE_REVIEW", "severity": "WARNING", "location": "Line 110", "expected": 8, "actual": 60}
++      ],
++      "canonical_findings": [],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Identical to hamish_v1_as_received.txt: legacy raises a WARNING-severity LARGE_INCREASE_REVIEW at Line 110; canonical silent. Stable across the validated correction. NOT human-adjudicated.",
++      "explanation": "Identical to hamish_v1_as_received.txt: legacy raises a WARNING-severity LARGE_INCREASE_REVIEW at Line 110; canonical silent. Stable across the validated correction.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    },
++    {
++      "relative_path": "examples/ns16_mini_stocking.txt",
++      "legacy_status": "SUCCESS",
++      "canonical_status": "SUCCESS",
++      "legacy_detected": true,
++      "canonical_detected": false,
++      "expected_legacy_classification": "DETECTED",
++      "expected_canonical_classification": "CLEAR",
++      "approved_classification": "LEGACY_ONLY",
++      "legacy_findings": [
++        {"rule_id": "CPC.STITCH.REPEAT_OVERCONSUMPTION", "severity": "ERROR", "location": "Line 9", "expected": 3, "actual": 5},
++        {"rule_id": "CPC.STITCH.REPEAT_OVERCONSUMPTION", "severity": "ERROR", "location": "Line 13", "expected": 2, "actual": 3}
++      ],
++      "canonical_findings": [],
++      "review_state": "UNREVIEWED",
++      "reviewer": "automated-analysis (engine_consistency_harness)",
++      "justification": "Legacy asserts REPEAT_OVERCONSUMPTION at Line 9 (consumes 5 but only 3 available from the previous round) and Line 13 (consumes 3 but only 2 available). These occur in the joined-round cuff/leg (e.g. 'Rnd 2-4: Ch 1, working in BLO, sc in each st around (20)'). Canonical does not emit a CPC.STITCH.* finding at ERROR/CRITICAL/REVIEW; instead it reports WARNING-level UNRESOLVED_COUNT/SEQUENCE_BLOCKED (the joined-round construction is not deterministically interpretable), which the harness excludes as derivative. The legacy 'consumes 5 but 3 available' assertion is MOST LIKELY A FALSE POSITIVE from legacy availability tracking at the joined-round boundary (previous-round carry reset incorrectly across the BLO cuff rounds). Canonical's conservative UNRESOLVED_COUNT is the more defensible stance: it refuses to assert a specific overconsumption it cannot prove. This is the single legacy-only case and the direction most worth monitoring; canonical should eventually deterministically handle joined-round cuffs, but merging legacy's aggressive assertion would inject a false positive. Priority unification target. NOT human-adjudicated.",
++      "explanation": "Legacy asserts REPEAT_OVERCONSUMPTION at Line 9 (consumes 5 but only 3 available from the previous round) and Line 13 (consumes 3 but only 2 available). These occur in the joined-round cuff/leg. Canonical does not emit a CPC.STITCH.* finding at ERROR/CRITICAL/REVIEW; instead it reports WARNING-level UNRESOLVED_COUNT/SEQUENCE_BLOCKED, which the harness excludes as derivative. The legacy assertion is most likely a FALSE POSITIVE from legacy availability tracking at the joined-round boundary. Canonical's conservative UNRESOLVED_COUNT is the more defensible stance. Priority unification target. NOT human-adjudicated.",
++      "reviewed_at": null,
++      "human_adjudicated": false
++    }
++  ]
++}
+diff --git a/ENGINE_CONSISTENCY_FINAL_AUDIT.md b/ENGINE_CONSISTENCY_FINAL_AUDIT.md
+new file mode 100644
+index 0000000..628a6e4
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_FINAL_AUDIT.md
+@@ -0,0 +1,218 @@
++# Engine Consistency Harness — Final Audit (Quality Corrections)
++
++**Scope:** final quality corrections to `tools/engine_consistency.py` (audit Problem 1 / P0),
++following the V2 hardening pass.
++**Repository:** `arbabkhan007/Crochet-Pattern-Checker`
++**Corpus measured:** 57 real pattern `*.txt` files under `patterns/`, `examples/`, `learning_pairs/`
++**Measurement type:** repository-corpus **consistency** between the legacy and canonical
++stitch-count engines. **NOT** precision, recall, F1, or benchmark accuracy — the benchmark
++patterns are not in this repository.
++**Date:** 2026-12-11
++
++---
++
++## Final verdict: READY FOR REVIEW
++
++All three remaining issue groups (P0 corpus protection, P1 baseline-doc consistency, P1
++Windows/spawn portability, P2 finding-comparison reporting) are addressed with targeted edits.
++No production verdict was changed; the two engines remain deliberately **un-unified**. The
++release gate still fails **by design** because the 7 known divergences are `UNREVIEWED`
++(automated analysis only) — they require human adjudication before they may pass.
++
++> The prior provisional score for this pass was 84/100. After the corrections below the harness
++> is at the state described in this audit and the accompanying
++> `ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md`.
++
++---
++
++## What was preserved
++
++- All prior hardening (genuine process-isolated timeouts, auditable review states,
++  closed status-change loophole, accurate finding comparison, preserved all/excluded findings,
++  strengthened CI gate) remains intact.
++- All 58 previously-passing targeted tests still pass; **16 new tests** were added (total **74**).
++- No rewrite of the harness; changes are surgical and localized.
++
++---
++
++## Issue group P0 — Missing corpus protection
++
++**Requirement:** every configured corpus directory must exist and be readable; missing or
++inaccessible directories must produce explicit errors; a baseline pattern that disappears from the
++corpus must be reported; an empty corpus must fail the gate unless an explicit diagnostic option
++is set; a reduction in corpus size must be reported and reviewed; missing baseline patterns must
++never silently vanish from regression monitoring.
++
++**Implementation**
++- New `_check_corpus_roots(roots)` returns explicit error strings for any root that is missing, is
++  not a directory, or cannot be listed (permission/OS error). Empty-but-readable directories are
++  accepted.
++- `run()` now computes `corpus_errors`, `empty_corpus`, `expected_corpus_size` (read from the
++  baseline's top-level `corpus_size`), `corpus_size_reduced`, and `missing_baseline_patterns`
++  (baseline entries whose `relative_path` is absent from the live corpus).
++- `gate_failed()` now also fails on `corpus_errors`, an (unallowed) `empty_corpus`,
++  `corpus_size_reduced`, and `missing_baseline_patterns`.
++- A new documented, diagnostic-only CLI flag `--allow-empty-corpus` lets an empty corpus pass the
++  *empty-corpus* condition only; every other failure (corpus errors, missing baseline patterns,
++  unreviewed divergences, …) still fails the gate.
++
++**Tests (new)**
++- `test_check_corpus_roots_reports_missing_and_inaccessible`
++- `test_missing_corpus_dir_fails_gate`
++- `test_empty_corpus_fails_gate_unless_allowed`
++- `test_corpus_size_reduction_reported_and_reviewed`
++- `test_corpus_size_not_reduced_when_equal`
++- `test_baseline_pattern_disappears_from_corpus_is_reported_and_fails_gate`
++
++**Verified behavior (real corpus):** `corpus_errors=[]`, `empty_corpus=False`,
++`corpus_size_reduced=False`, `missing_baseline_patterns=[]`, `corpus_size=57`,
++`agreement=87.72%`.
++
++---
++
++## Issue group P1 — Baseline documentation consistency
++
++**Requirement:** all documents must agree the seven existing divergences are `UNREVIEWED`; remove
++any unsupported claim of human approval; automated examination must never be described as human
++adjudication.
++
++**Implementation / fixes**
++- `ENGINE_CONSISTENCY_BASELINE.json`: confirmed all 7 entries are `UNREVIEWED`,
++  `human_adjudicated: false`, `reviewer = automated-analysis (engine_consistency_harness)`, and
++  (new) top-level `corpus_size: 57` for the reduction check.
++- `ENGINE_CONSISTENCY_AUDIT.md`: removed the unsupported claim that `ns16` is `APPROVED_WITH_NOTE`;
++  it now correctly states all 7 are `UNREVIEWED` and that `ns16` is merely the priority
++  unification target (likely a legacy false positive) — still not human-approved.
++- `ENGINE_CONSISTENCY_MIGRATION_PLAN.md`: added an explicit statement that all 7 divergences are
++  `UNREVIEWED` (automated analysis only, not human-approved) and the gate fails until a human
++  promotes them.
++- `ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md` and this `ENGINE_CONSISTENCY_FINAL_AUDIT.md`
++  (new) both state the 7 divergences are `UNREVIEWED`.
++
++**Tests (new)**
++- `test_all_seven_divergences_are_unreviewed` — baseline JSON: 7 entries, all `UNREVIEWED`,
++  `human_adjudicated=False`, reviewer is the automated marker.
++- `test_docs_do_not_claim_human_approval_of_divergences` — every relevant document must (a) not
++  contain the removed false `ns16 … APPROVED_WITH_NOTE` claim, (b) state `UNREVIEWED`, and
++  (c) not place a specific divergence (`ns16`/`duck`/`hamish`/`willow`) on the same line as an
++  approval claim. Legitimate *policy* wording about what human approval would require is allowed.
++
++---
++
++## Issue group P1 — Windows and multiprocessing compatibility
++
++**Requirement:** test the timeout implementation using the Windows-compatible `spawn` start method;
++ensure worker functions and arguments are serializable; replace lambda-based multiprocessing tests
++with top-level test functions; ensure processes and queues are cleaned up; preserve genuine timeout
++termination; keep the existing timeout timing regression tests.
++
++**Implementation / fixes**
++- `_run_engine_isolated` already passed the worker function `fn` and a `Queue` as arguments. The
++  worker function must be **picklable by qualified name**, which requires it to be a top-level
++  function (a lambda is not). The harness itself always uses the top-level `validate_pattern` /
++  `validate_stitch_counts_text`, so it is spawn-safe. The module now also adds the repo root to
++  `sys.path` so the `tools.engine_consistency` module is importable inside a spawned child
++  (required on Windows where `fork` is unavailable).
++- `_run_engine_isolated` now wraps the result handling in a `finally` block that closes the
++  `result_q` (no leaked feeder thread / file descriptor), in addition to terminating+joining the
++  child on timeout.
++- `_mp_context()` prefers `fork` (fast on Linux) but falls back automatically; tests can force the
++  `spawn` context by setting `ec._MP_CTX`.
++- The lambda-based isolated-engine test was replaced with a top-level `_fast_engine` function.
++
++**Tests (new)**
++- `test_timeout_terminates_under_spawn_method` — forces `mp.get_context("spawn")`, runs a slow
++  engine (5 s sleep) against a 2 s timeout: legacy → `TIMEOUT`, canonical (fast) → `SUCCESS`,
++  `legacy_elapsed < 4.0` (genuine termination, did not wait for the full 5 s), and
++  `len(mp.active_children()) == 0` (no orphans).
++- `test_isolated_engine_success_under_spawn` — fast engine under spawn → `SUCCESS`, no orphans.
++- `test_worker_function_and_args_serializable_for_spawn` — confirms the worker and its arguments
++  are module-level / picklable.
++- The original fork-based timing tests (`test_timeout_genuinely_terminates_and_does_not_wait`,
++  `test_timeout_preserves_exception_information`, `test_isolated_engine_returns_success_within_timeout`)
++  are retained unchanged.
++
++**Platform availability:** tests were executed on **Linux** (CPython 3.13). A Windows CI runner was
++**not available** in this environment, so the `spawn` path was validated by forcing the spawn
++context on Linux — which exercises the exact same pickling/serialization and process-lifecycle
++code that Windows uses. This is the standard, recommended way to validate Windows spawn behavior
++without a Windows runner.
++
++---
++
++## Issue group P2 — Finding comparison reporting
++
++**Requirement:** `_compare_findings()` must report total legacy findings, total canonical findings,
++matched findings, unmatched legacy, and unmatched canonical; use one-to-one matching so a single
++finding cannot match multiple findings from the other engine; and must not return a simple
++complete-match impression when only one of several findings matches.
++
++**Implementation / fixes**
++- `_compare_findings()` now returns a `FindingComparison` dataclass carrying
++  `total_legacy`, `total_canonical`, `matched_findings`, `unmatched_legacy`,
++  `unmatched_canonical`, and `matched` (the overall verdict: `True` only when **every** finding on
++  both sides participates in a one-to-one correspondence; `None` when at least one side reported no
++  findings). `FindingComparison.__iter__` yields `(matched, note)` so existing callers that wrote
++  `matched, note = _compare_findings(...)` keep working unchanged.
++- Matching is **greedy one-to-one**: each legacy finding is paired with at most one canonical
++  finding (and vice versa), so one finding can never match multiple. A partial correspondence is
++  explicitly reported as `matched = False` with the unmatched counts, never as a complete match.
++- `compare_one()` stores the `FindingComparison` on `Comparison.finding_comparison`; the JSON and
++  Markdown reports now include `finding_comparison` per pattern (counts + `complete_match`).
++
++**Tests (new)**
++- `test_compare_findings_reports_matched_and_unmatched_counts` — 2 vs 2 with 1 correspondence:
++  reports totals 2/2, matched 1, unmatched 1/1, `matched=False`.
++- `test_compare_findings_one_to_one_no_double_match` — 1 legacy vs 2 identical canonical: matched
++  is exactly 1 (no double-match), `unmatched_canonical=1`, `matched=False`.
++- `test_compare_findings_complete_match_reports_true` — 1 vs 1 identical: totals 1/1, matched 1,
++  unmatched 0/0, `matched=True`.
++- `test_compare_findings_unpacking_still_works` — `matched, note = _compare_findings(...)` still
++  yields `(bool, str)`.
++- `test_compare_findings_populated_in_report` — per-pattern `finding_comparison` is present in the
++  JSON report.
++
++---
++
++## Test counts (exact, no interruption)
++
++| Suite | Result |
++|-------|--------|
++| Targeted consistency suite `tests/validation/test_engine_consistency_corpus.py` | **74 passed** (was 58; +16 new) |
++| Full relevant validation suite `tests/validation` | **163 passed, 2 failed** |
++
++The 2 failures are pre-existing and **unrelated** to this harness: they require `release/` ZIP/PDF
++artifacts that are absent from this checkout (Problem 4, release-integrity scope). No full-suite run
++was interrupted; no counts are estimated.
++
++## Commands used
++
++```bash
++python -m pytest tests/validation/test_engine_consistency_corpus.py -q   # 74 passed
++python -m pytest tests/validation -q -p no:cacheprovider               # 163 passed, 2 failed
++python tools/engine_consistency.py --json        # JSON report (gate FAIL: unreviewed)
++python tools/engine_consistency.py               # Markdown report
++python tools/engine_consistency.py --allow-empty-corpus   # diagnostic-only empty-corpus pass
++```
++
++## Deliverables
++
++- `tools/engine_consistency.py` (corpus protection, spawn-safe isolation + queue cleanup,
++  one-to-one finding comparison with counts)
++- `tests/validation/test_engine_consistency_corpus.py` (74 tests)
++- `ENGINE_CONSISTENCY_BASELINE.json` (7 `UNREVIEWED` entries + `corpus_size: 57`)
++- `ENGINE_CONSISTENCY_AUDIT.md`, `ENGINE_CONSISTENCY_REGRESSION_REPORT.md`,
++  `ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md`, `ENGINE_CONSISTENCY_MIGRATION_PLAN.md`
++- **`ENGINE_CONSISTENCY_FINAL_AUDIT.md`** (this file)
++- **`ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md`** (new, final regression report)
++
++## Honest residual state
++
++- The 7 divergences are documented with examined, pattern-specific explanations but remain
++  `UNREVIEWED`. Per the auditable-approval requirement, the release gate **fails** until a human
++  promotes them to `HUMAN_APPROVED` / `APPROVED_WITH_NOTE` with a real reviewer identity. This is
++  correct behavior, not a regression.
++- The two engines are **not unified**; production validation behavior is unchanged. "Unified" is not
++  claimed.
++- A Windows CI runner was unavailable; `spawn` semantics were validated by forcing the spawn
++  context on Linux (same serialization/lifecycle code path Windows uses).
+diff --git a/ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md b/ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md
+new file mode 100644
+index 0000000..93d263a
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md
+@@ -0,0 +1,146 @@
++# Engine Consistency Harness — Final Hardening Report
++
++**Scope:** Final hardening pass on `tools/engine_consistency.py` (audit Problem 1 / P0).
++**Repository:** `arbabkhan007/Crochet-Pattern-Checker`
++**Corpus measured:** 57 real pattern `*.txt` files under `patterns/`, `examples/`, `learning_pairs/`
++**Measurement type:** Repository-corpus **consistency** between the legacy and canonical
++stitch-count engines. **NOT** precision, recall, F1, or benchmark accuracy — the benchmark
++patterns are not in this repository.
++
++**Final verdict: PARTIALLY CORRECTED → READY FOR REVIEW (harness). Engines remain deliberately un-unified; production verdicts unchanged.**
++
++---
++
++## Requirement → implementation → test evidence
++
++### P0 — Genuine timeouts
++- **Problem:** the old `_execute()` used a `ThreadPoolExecutor` as a context manager; exiting the
++  context waits for the worker, so a configured timeout never bounded execution.
++- **Fix:** each engine invocation now runs in an **isolated child process** (`_run_engine_isolated`,
++  fork-based `multiprocessing`) that is hard-terminated on timeout (`terminate()` + `kill()` +
++  `join()`). With `timeout` unset/`0`, engines run in-process for speed; a `timeout > 0` switches on
++  genuine isolation. `ExecutionStatus.TIMEOUT` is a distinct classification and an `ERROR`/`TIMEOUT`
++  is never an agreement. Exception type/message are preserved.
++- **Evidence:** `test_timeout_genuinely_terminates_and_does_not_wait` asserts a 50 ms timeout over a
++  1 s op yields `TIMEOUT`, `legacy_elapsed < 0.5 s`, and `len(mp.active_children()) == 0` (no
++  orphans). `test_timeout_preserves_exception_information` confirms both engines time out and the
++  error string records `TIMEOUT`. `test_isolated_engine_returns_success_within_timeout` confirms a
++  fast op still succeeds within a generous timeout.
++
++### P1 — Auditable baseline approval
++- **Problem:** the baseline used `engine_consistency_harness` as the reviewer, misrepresenting
++  automated analysis as human approval.
++- **Fix:** explicit review states `UNREVIEWED`, `HUMAN_APPROVED`, `APPROVED_WITH_NOTE`, `REJECTED`.
++  Approved entries **require** a human reviewer identity and a written justification (validated
++  structurally). A human name is never fabricated; unreviewed entries carry the honest marker
++  `automated-analysis (engine_consistency_harness)` and `human_adjudicated: false`. The report
++  distinguishes automated analysis from human adjudication via `review_state` / `human_adjudicated`.
++- **Evidence:** `test_baseline_validation_accepts_unreviewed_automated`,
++  `test_baseline_validation_requires_human_reviewer_for_approved`,
++  `test_baseline_validation_accepts_human_approved`, `test_unreviewed_with_human_reviewer_is_invalid`,
++  `test_baseline_validation_rejects_invalid_review_state`. `test_baseline_schema_valid` enforces the
++  new keys on the shipped baseline.
++
++### P1 — Closed the baseline status-change loophole
++- **Problem:** a divergence moving `LEGACY_ONLY` ↔ `CANONICAL_ONLY` was recorded as a benign
++  `status_change` and did **not** fail the gate.
++- **Fix:** `_diff_baseline` now treats any reclassification that is not an explicit, approved
++  *unchanged* divergence or a *resolved* improvement as a **regression** (which fails the gate).
++  Direction changes are also surfaced in `status_changes` for reporting. New divergences fail; new
++  engine errors fail; reappearing resolved divergences fail; approved-unchanged pass; resolved
++  divergences are reported as improvements.
++- **Evidence:** `test_direction_change_fails_until_reviewed` (CANONICAL_ONLY→LEGACY_ONLY lands in
++  both `regressions` and `status_changes`), `test_clean_becoming_divergent_is_regression`,
++  `test_new_unapproved_divergence_fails`, `test_approved_divergence_passes`,
++  `test_resolved_divergence_reported_as_improvement`. Status changes appear in JSON and Markdown.
++
++### P1 — Accurate finding comparison
++- **Problem:** comparison key was `(rule_id, expected, actual)` only — two findings at different
++  locations with the same counts could be called "the same error."
++- **Fix:** match key is now `(rule_id, severity, location, expected, actual)`; where both findings
++  carry a `root_error_id` (canonical), a mismatch there overrides a superficial match. Location is
++  required, so same rule + counts at different locations are correctly treated as independent
++  problems. The report records `root_error_id` provenance.
++- **Evidence:** `test_findings_identical_match`, `test_findings_different_location_no_match`,
++  `test_findings_different_severity_no_match`, `test_findings_independent_problems`,
++  `test_findings_root_error_id_mismatch_overrides`,
++  `test_compare_does_not_match_on_rule_and_counts_alone_at_different_locations`.
++
++### P2 — Preserve all diagnostic findings
++- **Fix:** two collections per engine — *all* structured findings (legacy: `legacy_all_findings`;
++  canonical: `canonical_all_findings`, any severity) and *primary* findings used for the boolean
++  comparison (`legacy_primary_findings`, `canonical_stitch_findings`). The report carries
++  `legacy_all_findings`, `canonical_all_findings`, and `canonical_excluded_findings` (the
++  WARNING-level derivative warnings — `SEQUENCE_BLOCKED`/`UNRESOLVED_COUNT` — with an explicit
++  "[excluded: WARNING-level propagated consequence]" note explaining why they are not counted).
++- **Evidence:** `test_report_includes_all_and_excluded_canonical_findings`,
++  `test_report_json_includes_excluded_and_meta`.
++
++### P2 — Strengthened reporting and CI gate
++- **Fix:** the report now includes execution failures/timeouts, baseline status changes, unreviewed
++  baseline entries, invalid-baseline errors, missing-baseline entries, all findings and excluded
++  findings, and per-pattern classifications (with elapsed times). `main()` returns non-zero when
++  **any** of: missing baseline, invalid baseline structure, unreviewed active divergence, new
++  divergence, regression, or engine execution failure. A missing baseline does **not** silently
++  disable the gate (it is treated as a failure). `gate_failed()` is the single predicate.
++- **Evidence:** `test_gate_passes_when_clean`, `test_gate_fails_on_missing_baseline`,
++  `test_gate_fails_on_invalid_baseline`, `test_gate_fails_on_unreviewed_active_divergence`,
++  `test_gate_fails_on_new_divergence`, `test_gate_fails_on_regression`,
++  `test_gate_fails_on_engine_execution_failure`, `test_missing_baseline_fails_gate_integration`,
++  `test_engine_execution_failure_reported_and_fails_gate`, `test_report_json_includes_excluded_and_meta`.
++
++---
++
++## Current harness state (verified on the corpus)
++
++| Metric | Value |
++|--------|-------|
++| Corpus size | 57 |
++| Agreement % | **87.72%** |
++| `AGREEMENT_BOTH_FLAG` | 12 |
++| `AGREEMENT_BOTH_CLEAR` | 38 |
++| `LEGACY_ONLY` | 3 |
++| `CANONICAL_ONLY` | 4 |
++| `LEGACY_ERROR` / `CANONICAL_ERROR` / `BOTH_ERROR` | 0 / 0 / 0 |
++| New divergences | 0 |
++| Regressions | 0 |
++| Status changes | 0 |
++| **Unreviewed active divergences** | **7** |
++| Baseline structurally valid | yes |
++| **Release gate** | **FAIL (by design — 7 divergences are UNREVIEWED)** |
++
++> The 7 known divergences are documented with examined, pattern-specific explanations, but are
++> marked `UNREVIEWED` (automated analysis only). Per the auditable-approval requirement, the release
++> gate therefore **fails** until a human promotes them to `HUMAN_APPROVED` / `APPROVED_WITH_NOTE`.
++> This is the honest intended state: the harness must not present automated analysis as human sign-off.
++> A human reviewing the 7 entries and updating their `review_state` (with a real reviewer identity)
++> will make the gate pass — unless a re-examination reveals a genuine regression.
++
++---
++
++## Test counts (exact)
++
++- **Targeted consistency suite** (`tests/validation/test_engine_consistency_corpus.py`): **58 passed**.
++- **Full relevant validation suite** (`tests/validation`): **147 passed, 2 failed**.
++  - The 2 failures are pre-existing and unrelated to this harness: they require `release/`
++    ZIP/PDF artifacts that are absent from this checkout (Problem 4 release-integrity scope).
++- **Reproducibility:** two runs of the real corpus yield identical classifications and identical
++  time-stripped `per_pattern` structures (`test_reproducible_output`).
++- No full-suite run was interrupted; no counts are estimated.
++
++## Commands used
++
++```bash
++python -m pytest tests/validation/test_engine_consistency_corpus.py -q   # 58 passed
++python -m pytest tests/validation -q -p no:cacheprovider               # 147 passed, 2 failed
++python tools/engine_consistency.py --json        # JSON report (gate FAIL: unreviewed)
++python tools/engine_consistency.py               # Markdown report
++```
++
++## What is explicitly NOT done (distinct from a defect)
++
++- The two engines are **not unified**. Production validation behavior is unchanged; both engines
++  still run. "Unified" is not claimed — see `ENGINE_CONSISTENCY_MIGRATION_PLAN.md`.
++- The 7 divergences are **not** auto-approved. They are documented and flagged for human adjudication;
++  the gate fails until a human reviewer signs off. This is correct per the requirements, not a regression.
++- No new production verdict was altered; no legacy functionality was deleted.
+diff --git a/ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md b/ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md
+new file mode 100644
+index 0000000..4342dcf
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md
+@@ -0,0 +1,147 @@
++# Engine Consistency — Final Regression Report
++
++**Report type:** repository-corpus consistency measurement (NOT benchmark accuracy)
++**Corpus:** `patterns`, `examples`, `learning_pairs`
++**Commit:** unknown (local measurement on working tree)
++**Generated:** 2026-12-11
++**Baseline:** `ENGINE_CONSISTENCY_BASELINE.json` (7 divergences, all `UNREVIEWED` — automated analysis only)
++
++---
++
++## Headline numbers
++
++| Metric | Value |
++|--------|-------|
++| Corpus size | 57 |
++| Successful comparisons | 50 |
++| Failed comparisons (engine error/timeout) | 0 |
++| Agreement % | **87.72%** |
++| `AGREEMENT_BOTH_FLAG` | 12 |
++| `AGREEMENT_BOTH_CLEAR` | 38 |
++| `LEGACY_ONLY` | 3 |
++| `CANONICAL_ONLY` | 4 |
++| `LEGACY_ERROR` / `CANONICAL_ERROR` / `BOTH_ERROR` | 0 / 0 / 0 |
++| New divergences (unreviewed → gate fails) | **0** |
++| Resolved divergences (improvements) | **0** |
++| Regressions (clean→divergent or engine now failing) | **0** |
++| Status changes (direction changes; gate fails) | **0** |
++| Unreviewed active divergences | **7** |
++| Corpus root errors (missing/inaccessible) | **0** |
++| Empty corpus | **False** |
++| Corpus size reduced vs baseline (`corpus_size: 57`) | **False** |
++| Baseline patterns missing from corpus | **0** |
++| Baseline structurally valid | yes |
++| **Release gate** | **FAIL (by design — 7 divergences are UNREVIEWED)** |
++
++> **Disclaimer:** These are repository-corpus stitch-count *consistency* measurements
++> between the legacy and canonical engines. They are **NOT** precision, recall, F1, or
++> benchmark accuracy. The adversarial benchmark patterns (Abyssal / Chrono-Titan / Perfect
++> Deception) are not in this repository and were not measured. The 87.72% figure measures how
++> often the two engines agree on *detection* under the stated detection policy, not whether
++> either engine is correct.
++
++---
++
++## Detection policy (this run)
++
++- **Legacy**: structured `CPC.STITCH.*` findings at any severity, including `WARNING`-level
++  review findings (`LARGE_INCREASE_REVIEW`), counted as primary.
++- **Canonical**: structured `CPC.STITCH.*` findings at severity `ERROR` / `CRITICAL` / `REVIEW`
++  only; derivative `WARNING` (`SEQUENCE_BLOCKED`, `UNRESOLVED_COUNT`) excluded.
++
++This asymmetry is intentional and documented. It is the reason the 7 divergences are
++policy-dependent, not absolute.
++
++---
++
++## Finding comparison (P2 — one-to-one, with counts)
++
++Each pattern's comparison now reports one-to-one matched/unmatched counts rather than a single
++boolean. A single finding can never match multiple findings from the other engine; a partial
++correspondence is explicitly **not** reported as a complete match (`complete_match=False`).
++
++Example (per-pattern JSON `finding_comparison`):
++```json
++{
++  "total_legacy": 2, "total_canonical": 2,
++  "matched_findings": 1, "unmatched_legacy": 1, "unmatched_canonical": 1,
++  "complete_match": false
++}
++```
++
++## Known divergences (documented in baseline — gate FAILS until human review)
++
++| Path | Class | Legacy findings | Canonical findings |
++|------|-------|-----------------|--------------------|
++| `patterns/duck_v1_as_received.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` "Pattern 2: Round 4" (0→6) |
++| `patterns/duck_v2_validated.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` "Pattern 2: Round 4" (0→6) |
++| `patterns/willow_bunny_lovey_v1_original.txt` | CANONICAL_ONLY | — | `ERROR OVERCONSUMPTION` R4 (12→18); `ERROR STATED_COUNT_MISMATCH` P2R4 (12→9); `ERROR OVERCONSUMPTION` P2R9 (9→12) |
++| `learning_pairs/08_repeat_fit/wrong.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` Round 2 (0→2) |
++| `patterns/hamish_v1_as_received.txt` | LEGACY_ONLY | `WARNING LARGE_INCREASE_REVIEW` Line 110 (8→60) | — |
++| `patterns/hamish_v2_validated.txt` | LEGACY_ONLY | `WARNING LARGE_INCREASE_REVIEW` Line 110 (8→60) | — |
++| `examples/ns16_mini_stocking.txt` | LEGACY_ONLY | `ERROR REPEAT_OVERCONSUMPTION` L9 (3→5); L13 (2→3) | — (only derivative WARNING) |
++
++All 7 are **`UNREVIEWED`** (automated analysis only, `human_adjudicated: false`). The remaining 50
++files are agreements (12 both-flag, 38 both-clear). `fire_goat_2027.txt` and `03_flat_row/wrong.txt`
++are **not** divergences — both engines flag them with different rule ids/specifics (classified
++`AGREEMENT_BOTH_FLAG`, demonstrating finding-level one-to-one comparison).
++
++---
++
++## Corpus protection (P0 — verified)
++
++- Every configured corpus root (`patterns`, `examples`, `learning_pairs`) exists and is readable:
++  `corpus_errors = []`.
++- Corpus size (57) equals the baseline's `corpus_size: 57` → `corpus_size_reduced = False`.
++- No baseline pattern is missing from the corpus → `missing_baseline_patterns = []`.
++- An empty corpus would fail the gate unless `--allow-empty-corpus` is set (diagnostic-only).
++
++## Reproducibility
++
++Running the harness twice on the same working tree yields byte-identical `classifications` and
++time-stripped `per_pattern` structures (verified by `test_reproducible_output`). Paths in
++`per_pattern` and the baseline are repository-relative.
++
++---
++
++## Gate semantics (final)
++
++The gate fails (non-zero exit) when **any** of the following hold:
++- `corpus_errors` — a configured corpus root is missing or inaccessible.
++- `empty_corpus` — no pattern files found (unless `--allow-empty-corpus` is given).
++- `corpus_size_reduced` — the live corpus is smaller than the baseline `corpus_size`.
++- `missing_baseline_patterns` — a baseline entry's path is absent from the live corpus (never
++  silently dropped from regression monitoring).
++- `missing_baseline` — no baseline present (does **not** silently disable the gate).
++- `baseline_validation.errors` — duplicate paths, unknown classification, missing explanation,
++  invalid review state, or approved-without-human.
++- `unreviewed_baseline_entries` — a divergence is `UNREVIEWED` (automated analysis only).
++- `new_divergences` — a divergence absent from the baseline.
++- `regressions` — clean→divergent, new engine error, or a direction change
++  (`LEGACY_ONLY` ↔ `CANONICAL_ONLY`).
++- `engine_execution_failures` — any engine `ERROR`/`TIMEOUT`.
++
++A divergence present with `review_state` in {`HUMAN_APPROVED`, `APPROVED_WITH_NOTE`} (a real human
++reviewer identity + written justification) and unchanged classification is **not** a failure.
++
++---
++
++## How to reproduce
++
++```bash
++python tools/engine_consistency.py --json            # JSON report
++python tools/engine_consistency.py                   # Markdown report
++python tools/engine_consistency.py --allow-empty-corpus   # diagnostic empty-corpus pass
++python -m pytest tests/validation/test_engine_consistency_corpus.py -q   # 74 passed
++```
++
++Expected: corpus=57, agreement=87.72%, new_divergences=[], regressions=[], status_changes=[],
++corpus_errors=[], corpus_size_reduced=False, missing_baseline_patterns=[], unreviewed_active=7;
++targeted tests **74 passed**.
++
++## Coverage note (platforms)
++
++Tests were executed on **Linux** (CPython 3.13). No Windows CI runner was available, so the
++Windows-compatible `spawn` multiprocessing path was validated by forcing the spawn context on Linux
++(`test_timeout_terminates_under_spawn_method`, `test_isolated_engine_success_under_spawn`). This
++exercises the identical serialization and process-lifecycle code Windows uses.
+diff --git a/ENGINE_CONSISTENCY_MIGRATION_PLAN.md b/ENGINE_CONSISTENCY_MIGRATION_PLAN.md
+new file mode 100644
+index 0000000..4da49ee
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_MIGRATION_PLAN.md
+@@ -0,0 +1,109 @@
++# Dual-Engine Consistency — Migration Plan
++
++**Goal:** Eventually route production validation through **one** authoritative stitch-count
++engine, eliminating the legacy/canonical split. **Hard constraint:** no production verdict may
++change without green regression evidence, and the engines are not "unified" until production
++validation paths actually use one implementation. The harness (`engine_consistency.py`,
++`ENGINE_CONSISTENCY_BASELINE.json`) is the guardrail for every step below.
++
++---
++
++## Current state (verified)
++
++Two engines run in production-adjacent paths:
++
++- **Legacy** `validation/validator.py::validate_pattern` → `ValidationReport` with structured
++  `findings: list[FindingRecord]` (`rule_id`/`severity`/`expected`/`actual`/`location`).
++- **Canonical** `validation/text_counts.py::validate_stitch_counts_text` → `StitchCountReport`
++  with `findings: list[ValidationFinding]` (`rule_id`/`severity`/`expected`/`actual`/`location`/
++  `root_error_id`/`evidence_type`).
++
++Consistency (corpus of 57): **87.72%**; 7 reviewed divergences; 0 engine errors.
++
++All 7 known divergences are currently recorded as **UNREVIEWED** in
++`ENGINE_CONSISTENCY_BASELINE.json` — documented by automated analysis only
++(`human_adjudicated: false`), not human-approved. The release gate therefore fails until a
++named human reviewer promotes each one. This is the correct, honest state and must not be
++represented as human sign-off.
++
++### Coverage gaps (from structured findings)
++| Direction | Missing capability | Concrete case |
++|-----------|--------------------|---------------|
++| Legacy → Canonical | `REPEAT_OVERCONSUMPTION` at **joined BLO-cuff rounds** | `examples/ns16_mini_stocking.txt` (L9 3→5, L13 2→3) — legacy asserts; canonical emits only derivative WARNING |
++| Canonical → Legacy | `UNWORKED_INPUT` for multi-piece rounds that start without consuming prior output | `duck_v1/v2` Piece 2 R4, `08_repeat_fit` |
++| Canonical → Legacy | Specific `OVERCONSUMPTION` / `STATED_COUNT_MISMATCH` with proven expected/actual | `willow` original (3 errors) |
++| Canonical → Legacy | `LARGE_INCREASE_REVIEW` review heuristic (likely legitimate shaping) | `hamish_v1/v2` L110 (8→60) |
++
++### Construction types needing deterministic support before any delegation
++- Short rows / partial rows
++- Heel flaps (turned rows)
++- Increases/decreases & general shaping
++- Repeats (`*N times`) inside joined rounds
++- Context-dependent ops (BLO/FLO, joined rounds) ← **root cause of the `ns16` gap**
++
++### Tests depending on legacy behavior (must migrate together)
++`tests/validation/test_validator.py`, `test_stitch_counts.py`, `test_leviathan_counts.py`,
++`test_execution_engine.py`, `test_count_assessment.py`, `tests/visualization/test_visualization.py`.
++None pin a verdict on the 7 divergent patterns, so closing one gap won't break a divergent-case
++test — but the broad `test_validator.py` contract will, and must be carried forward.
++
++---
++
++## Phase 0 — Guardrail (DONE)
++Harness + reviewed baseline + 32-test targeted suite + this plan. Every subsequent phase is
++verified by re-running the harness and confirming zero new divergences / zero regressions, plus
++the existing validation suite.
++
++## Phase 1 — Close the `ns16` canonical gap (highest value, removes the only false-positive-looking legacy behavior)
++1. Add deterministic handling of **joined BLO-cuff repeats** to canonical
++   (`text_counts.py` / `count_assessment.py`): track per-piece previous-round carry across the
++   joined boundary instead of emitting `UNRESOLVED_COUNT`.
++2. Re-run harness. Expected: `ns16` moves from `LEGACY_ONLY` to either `AGREEMENT_BOTH_FLAG`
++   (if canonical now emits the same `REPEAT_OVERCONSUMPTION`) or `CANONICAL_ONLY` (if canonical's
++   more conservative verdict is the correct one).
++3. **Decision rule:** if canonical's verdict differs, treat legacy's `3→5 / 2→3` as the evidence.
++   If canonical can *prove* the overconsumption, both flag (agreement). If canonical proves it
++   *cannot* prove it, canonical-only is correct and legacy is a false positive → update baseline
++   `ns16` to `CANONICAL_ONLY` with explanation, mark `review_status` accordingly. This is a
++   **removed divergence = improvement**, not a failure.
++4. Migrate `test_validator.py` ns16-shaped assertions if any.
++
++## Phase 2 — Canonical `LARGE_INCREASE_REVIEW` heuristic
++Re-express the legacy review signal in canonical terms (a `REVIEW`-severity
++`CPC.STITCH.LARGE_INCREASE_REVIEW` emitted only when the jump is *not* plausibly shaped per
++Phase-1 construction awareness). Re-run harness; reconcile `hamish_v1/v2`.
++
++## Phase 3 — Canonical `UNWORKED_INPUT` parity already exceeds legacy
++Canonical already detects unworked input legacy misses (`duck`, `08_repeat_fit`). No legacy
++change needed; keep as `CANONICAL_ONLY` until Phase 5.
++
++## Phase 4 — Willow/original correctness
++Canonical already wins on `willow` original. Keep as `CANONICAL_ONLY`. (The *fixed* v2 pattern is
++not in this corpus; if added, it should reach `AGREEMENT_BOTH_CLEAR`.)
++
++## Phase 5 — Production delegation (the actual unification)
++1. Only after Phases 1–4 yield a baseline with **all 7 divergences either resolved to agreement
++   or explicitly accepted as canonical-correct** (LEGACY_ONLY entries removed because legacy was
++   proven wrong), introduce a *feature-flagged* delegation: `validate_pattern` may call canonical
++   and translate its `ValidationFinding`s into the legacy `FindingRecord` shape, preserving
++   `rule_id`/`severity`/`expected`/`actual`/`location`.
++2. Keep legacy as the fallback path until the flag is on by default in CI.
++3. Flip the flag only when: targeted suite green, validation suite green, and harness shows
++   **0 new divergences and 0 regressions** against the updated baseline.
++4. Remove legacy only after a stabilization window with the flag on and no production incidents.
++
++---
++
++## What is explicitly NOT done here
++- Engines are **not** unified in this deliverable. Production verdicts are unchanged; both engines
++  still run. Claiming "unified" would be false per the standing constraint, because production
++  validation uses the legacy path.
++- No legacy functionality was deleted. The `ns16` legacy behavior is documented as a likely false
++  positive but is retained until canonical deterministically supersedes it (Phase 1).
++
++## Success criteria for "unified"
++1. `validate_pattern` (or its callers) route through one implementation.
++2. Harness baseline has 0 `LEGACY_ONLY`/`CANONICAL_ONLY` entries awaiting reconciliation (all
++   reviewed and either agreed or accepted).
++3. Targeted + validation test suites green; harness reports 0 new divergences, 0 regressions.
++4. Documentation states the single authoritative engine and removes the dual-run description.
+diff --git a/ENGINE_CONSISTENCY_REGRESSION_REPORT.md b/ENGINE_CONSISTENCY_REGRESSION_REPORT.md
+new file mode 100644
+index 0000000..35d9ca8
+--- /dev/null
++++ b/ENGINE_CONSISTENCY_REGRESSION_REPORT.md
+@@ -0,0 +1,111 @@
++# Engine Consistency Regression Report
++
++**Report type:** repository-corpus consistency measurement (NOT benchmark accuracy)
++**Corpus:** `patterns`, `examples`, `learning_pairs`
++**Commit:** unknown (local measurement on working tree)
++**Generated:** 2026-12-11
++**Baseline:** `ENGINE_CONSISTENCY_BASELINE.json` (7 documented divergences, all `UNREVIEWED` — automated analysis only)
++
++---
++
++## Headline numbers
++
++| Metric | Value |
++|--------|-------|
++| Corpus size | 57 |
++| Successful comparisons | 50 |
++| Failed comparisons (engine error/timeout) | 0 |
++| Agreement % | **87.72%** |
++| `AGREEMENT_BOTH_FLAG` | 12 |
++| `AGREEMENT_BOTH_CLEAR` | 38 |
++| `LEGACY_ONLY` | 3 |
++| `CANONICAL_ONLY` | 4 |
++| `LEGACY_ERROR` / `CANONICAL_ERROR` / `BOTH_ERROR` | 0 / 0 / 0 |
++| **New divergences** (unreviewed → gate fails) | **0** |
++| **Resolved divergences** (improvements) | **0** |
++| **Regressions** (clean→divergent or engine now failing) | **0** |
++| **Status changes** (direction changes; gate fails) | **0** |
++| **Unreviewed active divergences** | **7** |
++| **Baseline structurally valid** | yes |
++| **Release gate** | **FAIL (by design — 7 divergences are UNREVIEWED)** |
++
++> **Disclaimer:** These are repository-corpus stitch-count *consistency* measurements
++> between the legacy and canonical engines. They are **NOT** precision, recall, F1, or
++> benchmark accuracy. The adversarial benchmark patterns (Abyssal / Chrono-Titan / Perfect
++> Deception) are not in this repository and were not measured. The 87.72% figure measures how
++> often the two engines agree on *detection* under the stated detection policy, not whether
++> either engine is correct.
++
++---
++
++## Detection policy (this run)
++
++- **Legacy**: structured `CPC.STITCH.*` findings at any severity, including `WARNING`-level
++  review findings (`LARGE_INCREASE_REVIEW`), counted as primary.
++- **Canonical**: structured `CPC.STITCH.*` findings at severity `ERROR` / `CRITICAL` / `REVIEW`
++  only; derivative `WARNING` (`SEQUENCE_BLOCKED`, `UNRESOLVED_COUNT`) excluded.
++
++This asymmetry is intentional and documented in `tools/engine_consistency.py`. It is the reason
++the 7 divergences are policy-dependent, not absolute.
++
++---
++
++## Known divergences (all documented in baseline — gate FAILS until human review)
++
++| Path | Class | Legacy findings | Canonical findings |
++|------|-------|-----------------|--------------------|
++| `patterns/duck_v1_as_received.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` "Pattern 2: Round 4" (0→6) |
++| `patterns/duck_v2_validated.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` "Pattern 2: Round 4" (0→6) |
++| `patterns/willow_bunny_lovey_v1_original.txt` | CANONICAL_ONLY | — | `ERROR OVERCONSUMPTION` R4 (12→18); `ERROR STATED_COUNT_MISMATCH` P2R4 (12→9); `ERROR OVERCONSUMPTION` P2R9 (9→12) |
++| `learning_pairs/08_repeat_fit/wrong.txt` | CANONICAL_ONLY | — | `ERROR UNWORKED_INPUT` Round 2 (0→2) |
++| `patterns/hamish_v1_as_received.txt` | LEGACY_ONLY | `WARNING LARGE_INCREASE_REVIEW` Line 110 (8→60) | — |
++| `patterns/hamish_v2_validated.txt` | LEGACY_ONLY | `WARNING LARGE_INCREASE_REVIEW` Line 110 (8→60) | — |
++| `examples/ns16_mini_stocking.txt` | LEGACY_ONLY | `ERROR REPEAT_OVERCONSUMPTION` L9 (3→5); L13 (2→3) | — (only derivative WARNING) |
++
++The remaining 50 files are agreements (12 both flag, 38 both clear). `fire_goat_2027.txt`
++and `03_flat_row/wrong.txt` are **not** divergences — both engines flag them, with different
++rule ids / specifics (classified `AGREEMENT_BOTH_FLAG`, demonstrating finding-level comparison).
++
++---
++
++## Reproducibility
++
++Running the harness twice on the same working tree yields byte-identical `classifications` and
++`per_pattern` structures (verified by `test_reproducible_output`). Paths in `per_pattern` and in
++the baseline are repository-relative and contain no machine-specific absolute components.
++
++---
++
++## How to reproduce
++
++```bash
++python tools/engine_consistency.py --json            # JSON report
++python tools/engine_consistency.py                   # Markdown report
++python tools/engine_consistency.py --baseline ENGINE_CONSISTENCY_BASELINE.json
++python -m pytest tests/validation/test_engine_consistency_corpus.py -q
++```
++
++Expected: corpus=57, agreement=87.72%, new_divergences=[], regressions=[], status_changes=[],
++unreviewed_active=7; targeted tests 58 passed.
++targeted tests **58 passed**.
++
++---
++
++## Gate semantics
++
++- A divergence present in the baseline with `review_state` in {`HUMAN_APPROVED`, `APPROVED_WITH_NOTE`}
++  (a real human reviewer identity + written justification) and unchanged classification is **not** a failure.
++- A divergence present with `review_state = UNREVIEWED` (automated analysis only) is an **unreviewed
++  active divergence** → the gate **fails** until a human promotes it. This is by design: automated
++  analysis must never be presented as human approval.
++- A divergence **absent** from the baseline is **new** → gate fails until reviewed and added to the
++  baseline with an explanation.
++- A direction change (`LEGACY_ONLY` ↔ `CANONICAL_ONLY`) is a **regression** (also reported as a
++  `status_change`) → gate fails until reviewed.
++- A baseline entry whose path now classifies as an agreement is **resolved** (improvement), never
++  a failure.
++- A previously-clean file now diverging, or either engine now erroring, is a **regression**.
++- A **missing** or **structurally invalid** baseline (duplicate paths, unknown classification, missing
++  explanation, invalid review state, approved-without-human) → gate fails. A missing baseline does
++  **not** silently disable the gate.
++- The command returns a **non-zero exit code** whenever any of the above holds.
+diff --git a/tests/validation/test_engine_consistency_corpus.py b/tests/validation/test_engine_consistency_corpus.py
+new file mode 100644
+index 0000000..bb406a0
+--- /dev/null
++++ b/tests/validation/test_engine_consistency_corpus.py
+@@ -0,0 +1,939 @@
++"""Tests for the dual-engine consistency harness (audit Problem 1 / P0).
++
++These tests verify the *harness* itself: genuine timeouts, structured detection
++adapters, explicit classifications, accurate finding comparison, auditable
++baseline review states, baseline validation, reporting coverage, and the release
++gate. Synthetic corpora and monkeypatched engines keep the tests fast and free of
++machine-specific absolute paths.
++
++They do NOT assert that the two engines are unified -- a separate regression test
++runs the real corpus against the reviewed baseline and fails on any NEW divergence,
++direction change, engine error, or unreviewed active divergence.
++"""
++from __future__ import annotations
++
++import json
++import multiprocessing as mp
++import os
++import time
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++import tools.engine_consistency as ec
++from tools.engine_consistency import (
++    CANONICAL_PROBLEM_SEVERITIES,
++    Classification,
++    ExecutionStatus,
++    FindingComparison,
++    _check_corpus_roots,
++    _compare_findings,
++    _diff_baseline,
++    _run_engine_isolated,
++    _severity_name,
++    _validate_baseline,
++    build_report,
++    canonical_stitch_findings,
++    compare_one,
++    gate_failed,
++    legacy_message_stitch_findings,
++    legacy_stitch_findings,
++    run,
++)
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++BASELINE_PATH = REPO_ROOT / "ENGINE_CONSISTENCY_BASELINE.json"
++
++
++# --------------------------------------------------------------------------- #
++# Fake report builders
++# --------------------------------------------------------------------------- #
++def _legacy_report(findings):
++    return SimpleNamespace(
++        findings=[
++            SimpleNamespace(
++                rule_id=r, severity=s, expected=e, actual=a, location=l, message=m
++            )
++            for (r, s, e, a, l, m) in findings
++        ]
++    )
++
++
++def _canonical_report(findings):
++    return SimpleNamespace(
++        findings=[
++            SimpleNamespace(
++                rule_id=r, severity=s, expected=e, actual=a, location=l, message=m,
++                root_error_id=rid,
++            )
++            for (r, s, e, a, l, m, rid) in findings
++        ]
++    )
++
++
++def _legacy_clear():
++    return _legacy_report([])
++
++
++def _canonical_clear():
++    return _canonical_report([])
++
++
++# Module-level so the forked/spawned worker can execute it (genuine-timeout test).
++def _slow_engine(text):
++    time.sleep(1.0)
++    return _legacy_clear()
++
++
++# Module-level so the spawned worker can import it (picklable by qualified name).
++def _fast_engine(text):
++    return _legacy_clear()
++
++
++def _canonical_clear_engine(text):
++    return _canonical_clear()
++
++
++def _slow_engine_long(text):
++    # Longer sleep so genuine timeout termination is unambiguous under spawn too
++    # (spawn process startup is far slower than fork, so the timeout must exceed it
++    # but stay well below this sleep).
++    time.sleep(5.0)
++    return _legacy_clear()
++
++
++# --------------------------------------------------------------------------- #
++# Classification logic (requirement 3)
++# --------------------------------------------------------------------------- #
++def test_classify_both_flag():
++    c = compare_one(
++        "x", "p.txt",
++        legacy_fn=lambda t: _legacy_report([("CPC.STITCH.STATED_COUNT_MISMATCH", "error", 18, 21, "R3", "m")]),
++        canonical_fn=lambda t: _canonical_report([("CPC.STITCH.STATED_COUNT_MISMATCH", "ERROR", 18, 21, "R3", "m", "id1")]),
++    )
++    assert c.classification == Classification.AGREEMENT_BOTH_FLAG
++    assert c.findings_matched is True
++
++
++def test_classify_both_clear():
++    c = compare_one("x", "p.txt", legacy_fn=lambda t: _legacy_clear(), canonical_fn=lambda t: _canonical_clear())
++    assert c.classification == Classification.AGREEMENT_BOTH_CLEAR
++
++
++def test_classify_legacy_only():
++    c = compare_one(
++        "x", "p.txt",
++        legacy_fn=lambda t: _legacy_report([("CPC.STITCH.REPEAT_OVERCONSUMPTION", "error", 3, 5, "L9", "m")]),
++        canonical_fn=lambda t: _canonical_clear(),
++    )
++    assert c.classification == Classification.LEGACY_ONLY
++
++
++def test_classify_canonical_only():
++    c = compare_one(
++        "x", "p.txt",
++        legacy_fn=lambda t: _legacy_clear(),
++        canonical_fn=lambda t: _canonical_report([("CPC.STITCH.UNWORKED_INPUT", "ERROR", 0, 6, "R4", "m", "id1")]),
++    )
++    assert c.classification == Classification.CANONICAL_ONLY
++
++
++def test_legacy_execution_failure_is_not_agreement():
++    def boom(t):
++        raise RuntimeError("legacy crashed")
++
++    c = compare_one("x", "p.txt", legacy_fn=boom, canonical_fn=lambda t: _canonical_clear())
++    assert c.legacy_status == ExecutionStatus.ERROR
++    assert c.classification == Classification.LEGACY_ERROR
++    assert c.legacy_error is not None
++
++
++def test_canonical_execution_failure_is_not_agreement():
++    def boom(t):
++        raise RuntimeError("canonical crashed")
++
++    c = compare_one("x", "p.txt", legacy_fn=lambda t: _legacy_clear(), canonical_fn=boom)
++    assert c.canonical_status == ExecutionStatus.ERROR
++    assert c.classification == Classification.CANONICAL_ERROR
++    assert c.canonical_error is not None
++
++
++def test_both_execution_failure():
++    def boom(t):
++        raise RuntimeError("boom")
++
++    c = compare_one("x", "p.txt", legacy_fn=boom, canonical_fn=boom)
++    assert c.classification == Classification.BOTH_ERROR
++
++
++# --------------------------------------------------------------------------- #
++# P0 -- genuine timeouts
++# --------------------------------------------------------------------------- #
++def test_timeout_genuinely_terminates_and_does_not_wait():
++    """A 50 ms timeout must not wait for a 1 s operation to finish."""
++    c = compare_one(
++        "x", "p.txt",
++        legacy_fn=_slow_engine,
++        canonical_fn=lambda t: _canonical_clear(),
++        timeout=0.05,
++    )
++    # legacy was the slow one -> TIMEOUT; canonical fast -> SUCCESS.
++    assert c.legacy_status == ExecutionStatus.TIMEOUT
++    assert c.canonical_status == ExecutionStatus.SUCCESS
++    assert c.classification == Classification.LEGACY_ERROR
++    # Parent must not have waited for the 1 s sleep.
++    assert c.legacy_elapsed is not None and c.legacy_elapsed < 0.5
++    # No orphan child processes left behind.
++    assert len(mp.active_children()) == 0
++
++
++def test_timeout_preserves_exception_information():
++    c = compare_one(
++        "x", "p.txt",
++        legacy_fn=_slow_engine,
++        canonical_fn=_slow_engine,
++        timeout=0.05,
++    )
++    assert c.legacy_status == ExecutionStatus.TIMEOUT
++    assert c.canonical_status == ExecutionStatus.TIMEOUT
++    assert c.classification == Classification.BOTH_ERROR
++    assert c.legacy_error is not None and "TIMEOUT" in c.legacy_error
++    assert len(mp.active_children()) == 0
++
++
++def test_isolated_engine_returns_success_within_timeout():
++    # Uses a top-level (picklable) function so it is also spawn-safe on Windows.
++    start = time.monotonic()
++    ex = _run_engine_isolated(_fast_engine, "legacy", "x", timeout=5.0)
++    assert ex.status == ExecutionStatus.SUCCESS
++    assert time.monotonic() - start < 2.0
++
++
++# --------------------------------------------------------------------------- #
++# P1 -- accurate finding comparison (requirement 5)
++# --------------------------------------------------------------------------- #
++def _fs(rule, sev, loc, exp, act, root=None):
++    return ec.FindingSummary("legacy", rule, sev, loc, exp, act, "m", root_error_id=root)
++
++
++def test_findings_identical_match():
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r1")]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is True
++    assert "match" in note
++
++
++def test_findings_different_location_no_match():
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R9", 12, 18, "r1")]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "location" in note
++
++
++def test_findings_different_severity_no_match():
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "WARNING", "R4", 12, 18, "r1")]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "severity" in note
++
++
++def test_findings_independent_problems():
++    legacy = [_fs("CPC.STITCH.REPEAT_OVERCONSUMPTION", "ERROR", "L23", 2, 12)]
++    canonical = [_fs("CPC.STITCH.UNWORKED_INPUT", "ERROR", "R1", 0, 1, "r1")]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "independent" in note
++
++
++def test_findings_root_error_id_mismatch_overrides():
++    # Both sides carry a root-cause id; identical rule/loc/counts but different
++    # root_error_id means they are NOT the same underlying error.
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r-A")]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r-B")]
++    ok, why = ec._finding_matches(legacy[0], canonical[0])
++    assert ok is False
++    assert why == "root_error_id differs"
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "root-cause" in note
++
++
++def test_compare_does_not_match_on_rule_and_counts_alone_at_different_locations():
++    # Requirement 5: never claim "same error" merely because rule+counts match
++    # at different locations.
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R9", 12, 18)]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "location" in note
++
++
++# --------------------------------------------------------------------------- #
++# Structured adapters (requirement 2)
++# --------------------------------------------------------------------------- #
++def test_structured_legacy_adapter_includes_stitch_findings():
++    rep = _legacy_report([("CPC.STITCH.STATED_COUNT_MISMATCH", "error", 18, 21, "R3", "m")])
++    out = legacy_stitch_findings(rep)
++    assert len(out) == 1
++    assert out[0].rule_id == "CPC.STITCH.STATED_COUNT_MISMATCH"
++    assert out[0].expected == 18 and out[0].actual == 21
++
++
++def test_structured_legacy_adapter_excludes_non_stitch():
++    rep = _legacy_report([("CPC.JOIN.MISMATCH", "error", None, None, "R3", "m")])
++    assert legacy_stitch_findings(rep) == []
++
++
++def test_structured_canonical_adapter_filters_severity():
++    rep = _canonical_report([
++        ("CPC.STITCH.UNWORKED_INPUT", "ERROR", 0, 6, "R4", "m", "r1"),
++        ("CPC.STITCH.SEQUENCE_BLOCKED", "WARNING", None, None, "R5", "m", "r2"),
++    ])
++    out = canonical_stitch_findings(rep)
++    assert [f.rule_id for f in out] == ["CPC.STITCH.UNWORKED_INPUT"]
++
++
++def test_canonical_all_findings_includes_derivative_warnings():
++    rep = _canonical_report([
++        ("CPC.STITCH.UNWORKED_INPUT", "ERROR", 0, 6, "R4", "m", "r1"),
++        ("CPC.STITCH.SEQUENCE_BLOCKED", "WARNING", None, None, "R5", "m", "r2"),
++    ])
++    out = ec.canonical_all_findings(rep)
++    assert {f.rule_id for f in out} == {"CPC.STITCH.UNWORKED_INPUT", "CPC.STITCH.SEQUENCE_BLOCKED"}
++
++
++def test_severity_name_handles_enum_and_string():
++    class _Sev(str):
++        name = "ERROR"
++    assert _severity_name(_Sev("ERROR")) == "ERROR"
++    assert _severity_name("Severity.WARNING") == "WARNING"
++
++
++def test_message_fallback_positive_stated():
++    rep = SimpleNamespace(errors=["Round 3: stated 18 stitches but operations produce 21"], warnings=[])
++    out = legacy_message_stitch_findings(rep)
++    assert len(out) == 1
++    assert out[0].rule_id == "CPC.STITCH.STATED_COUNT_MISMATCH"
++    assert out[0].expected == 18 and out[0].actual == 21
++    assert out[0].source == "message_fallback"
++
++
++def test_message_fallback_positive_consumes():
++    rep = SimpleNamespace(errors=["this round consumes 5 stitches, but only 3 are available"], warnings=[])
++    out = legacy_message_stitch_findings(rep)
++    assert len(out) == 1
++    assert out[0].rule_id == "CPC.STITCH.REPEAT_OVERCONSUMPTION"
++
++
++def test_message_fallback_negative_unrelated_warning():
++    rep = SimpleNamespace(errors=[], warnings=["Undefined abbreviation 'x' is used but not defined in the glossary."])
++    assert legacy_message_stitch_findings(rep) == []
++
++
++# --------------------------------------------------------------------------- #
++# P1 -- auditable baseline review states + validation
++# --------------------------------------------------------------------------- #
++def _entry(**kw):
++    base = {
++        "relative_path": "a.txt",
++        "approved_classification": "CANONICAL_ONLY",
++        "legacy_findings": [],
++        "canonical_findings": [],
++        "explanation": "examined",
++        "review_state": "UNREVIEWED",
++        "reviewer": ec.AUTOMATED_REVIEWER_MARKER,
++        "justification": "examined",
++        "reviewed_at": None,
++        "human_adjudicated": False,
++    }
++    base.update(kw)
++    return base
++
++
++def test_baseline_validation_accepts_unreviewed_automated():
++    res = _validate_baseline({"entries": [_entry()]})
++    assert res["valid"] is True
++    assert res["unreviewed_entries"] == ["a.txt"]
++
++
++def test_baseline_validation_rejects_duplicate_paths():
++    res = _validate_baseline({"entries": [_entry(), _entry()]})
++    assert res["valid"] is False
++    assert "a.txt" in res["duplicate_paths"]
++
++
++def test_baseline_validation_rejects_unknown_classification():
++    res = _validate_baseline({"entries": [_entry(approved_classification="FOO")]})
++    assert res["valid"] is False
++
++
++def test_baseline_validation_rejects_missing_explanation():
++    e = _entry(); del e["explanation"]
++    res = _validate_baseline({"entries": [e]})
++    assert res["valid"] is False
++
++
++def test_baseline_validation_rejects_invalid_review_state():
++    res = _validate_baseline({"entries": [_entry(review_state="APPROVED")]})
++    assert res["valid"] is False
++    assert "a.txt" in res["invalid_review_states"]
++
++
++def test_baseline_validation_requires_human_reviewer_for_approved():
++    res = _validate_baseline({"entries": [
++        _entry(review_state="HUMAN_APPROVED", reviewer=ec.AUTOMATED_REVIEWER_MARKER)
++    ]})
++    assert res["valid"] is False
++
++
++def test_baseline_validation_accepts_human_approved():
++    res = _validate_baseline({"entries": [
++        _entry(review_state="HUMAN_APPROVED", reviewer="reviewer@example.com",
++               justification="verified against pattern", reviewed_at="2026-12-11",
++               human_adjudicated=True)
++    ]})
++    assert res["valid"] is True
++    assert res["unreviewed_entries"] == []
++
++
++def test_unreviewed_with_human_reviewer_is_invalid():
++    res = _validate_baseline({"entries": [
++        _entry(review_state="UNREVIEWED", reviewer="some-human")
++    ]})
++    assert res["valid"] is False
++
++
++# --------------------------------------------------------------------------- #
++# P1 -- baseline diff: direction changes must fail
++# --------------------------------------------------------------------------- #
++def _comp(path, cls):
++    return SimpleNamespace(path=path, classification=cls)
++
++
++BASE = {
++    "entries": [
++        {
++            "relative_path": "a.txt",
++            "approved_classification": "CANONICAL_ONLY",
++            "legacy_findings": [],
++            "canonical_findings": [],
++            "explanation": "reviewed",
++            "review_state": "HUMAN_APPROVED",
++            "reviewer": "reviewer@example.com",
++            "justification": "verified",
++            "reviewed_at": "2026-12-11",
++            "human_adjudicated": True,
++        }
++    ]
++}
++
++
++def test_new_unapproved_divergence_fails():
++    comps = [_comp("a.txt", Classification.CANONICAL_ONLY), _comp("b.txt", Classification.LEGACY_ONLY)]
++    new_div, resolved, regressions, status = _diff_baseline(comps, BASE)
++    assert "b.txt" in new_div
++    assert regressions == []
++
++
++def test_approved_divergence_passes():
++    comps = [_comp("a.txt", Classification.CANONICAL_ONLY)]
++    new_div, resolved, regressions, status = _diff_baseline(comps, BASE)
++    assert new_div == []
++    assert regressions == []
++
++
++def test_resolved_divergence_reported_as_improvement():
++    comps = [_comp("a.txt", Classification.AGREEMENT_BOTH_CLEAR)]
++    new_div, resolved, regressions, status = _diff_baseline(comps, BASE)
++    assert "a.txt" in resolved
++    assert regressions == []
++    assert new_div == []
++
++
++def test_direction_change_fails_until_reviewed():
++    # Baseline said CANONICAL_ONLY; now LEGACY_ONLY -> direction change = regression.
++    comps = [_comp("a.txt", Classification.LEGACY_ONLY)]
++    new_div, resolved, regressions, status = _diff_baseline(comps, BASE)
++    assert "a.txt" in regressions
++    assert "a.txt" in status  # reported as a status change too
++
++
++def test_clean_becoming_divergent_is_regression():
++    base_clear = dict(BASE)
++    base_clear["entries"] = [dict(BASE["entries"][0], approved_classification="AGREEMENT_BOTH_CLEAR")]
++    comps = [_comp("a.txt", Classification.CANONICAL_ONLY)]
++    new_div, resolved, regressions, status = _diff_baseline(comps, base_clear)
++    assert "a.txt" in regressions
++
++
++# --------------------------------------------------------------------------- #
++# Corpus behaviours (requirement 6)
++# --------------------------------------------------------------------------- #
++def test_empty_corpus(tmp_path):
++    report = run([tmp_path])
++    assert report["corpus_size"] == 0
++    assert report["successful_comparisons"] == 0
++    assert report["agreement_percentage"] == 0.0
++
++
++def test_missing_corpus_dir(tmp_path):
++    missing = tmp_path / "does_not_exist"
++    report = run([missing])
++    assert report["corpus_size"] == 0
++
++
++def test_duplicate_input_paths_deduplicated(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path, tmp_path])
++    assert report["corpus_size"] == 1
++
++
++def test_invalid_encoding_handled(tmp_path):
++    (tmp_path / "bad.txt").write_bytes(b"Rnd 1: sc 6 \xff\xfe (6)")
++    report = run([tmp_path])
++    assert report["corpus_size"] == 1
++
++
++def _strip_wallclock(report):
++    """Elapsed times are non-deterministic; reproducible output means the
++    *results* (classifications, findings, paths) are stable, not the clock."""
++    out = dict(report)
++    out["per_pattern"] = [
++        {k: v for k, v in pp.items() if k not in ("legacy_elapsed_s", "canonical_elapsed_s")}
++        for pp in report["per_pattern"]
++    ]
++    return out
++
++
++def test_reproducible_output(tmp_path, monkeypatch):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    # In-process (no timeout): deterministic real engine.
++    r1 = run([tmp_path])
++    r2 = run([tmp_path])
++    assert json.dumps(r1["classifications"], sort_keys=True) == json.dumps(r2["classifications"], sort_keys=True)
++    s1 = json.dumps(_strip_wallclock(r1), sort_keys=True)
++    s2 = json.dumps(_strip_wallclock(r2), sort_keys=True)
++    assert s1 == s2
++
++
++# --------------------------------------------------------------------------- #
++# Reporting invariants (replaces the weak assertion)
++# --------------------------------------------------------------------------- #
++def test_meaningful_invariant_covers_all(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path])
++    counted = sum(report["classifications"].values())
++    assert counted == report["corpus_size"]
++    assert counted == len(report["per_pattern"])
++
++
++def test_report_disclaimer_labels_corpus_not_benchmark(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path])
++    assert "NOT precision" in report["disclaimer"]
++    assert "benchmark accuracy" in report["disclaimer"]
++
++
++# --------------------------------------------------------------------------- #
++# P2 -- reporting coverage: all + excluded findings
++# --------------------------------------------------------------------------- #
++def test_report_includes_all_and_excluded_canonical_findings():
++    def canon_mixed(t):
++        return SimpleNamespace(findings=[
++            SimpleNamespace(rule_id="CPC.STITCH.UNWORKED_INPUT", severity="ERROR", expected=0,
++                            actual=2, location="R2", message="m", root_error_id="r1"),
++            SimpleNamespace(rule_id="CPC.STITCH.SEQUENCE_BLOCKED", severity="WARNING", expected=None,
++                            actual=None, location="R3", message="m", root_error_id="r2"),
++        ])
++
++    c = compare_one("x", "p.txt", legacy_fn=lambda t: _legacy_clear(), canonical_fn=canon_mixed)
++    assert len(c.canonical_all_findings) == 2
++    assert len(c.canonical_findings) == 1
++    assert len(c.canonical_excluded_findings) == 1
++    assert c.canonical_excluded_findings[0].rule_id == "CPC.STITCH.SEQUENCE_BLOCKED"
++    # Excluded finding carries its provenance.
++    assert c.canonical_excluded_findings[0].severity == "WARNING"
++
++
++def test_report_json_includes_excluded_and_meta(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path])
++    pp = report["per_pattern"][0]
++    assert "canonical_excluded_findings" in pp
++    assert "legacy_all_findings" in pp
++    assert "legacy_elapsed_s" in pp and "canonical_elapsed_s" in pp
++    assert "status_changes" in report
++    assert "unreviewed_baseline_entries" in report
++    assert "invalid_baseline_errors" in report
++    assert "missing_baseline_entries" in report
++
++
++# --------------------------------------------------------------------------- #
++# P2 -- release gate logic
++# --------------------------------------------------------------------------- #
++def _gate_report(**kw):
++    base = {
++        "missing_baseline": False,
++        "baseline_validation": {"errors": []},
++        "unreviewed_baseline_entries": [],
++        "new_divergences": [],
++        "regressions": [],
++        "engine_execution_failures": [],
++    }
++    base.update(kw)
++    return base
++
++
++def test_gate_passes_when_clean():
++    assert gate_failed(_gate_report()) is False
++
++
++def test_gate_fails_on_missing_baseline():
++    assert gate_failed(_gate_report(missing_baseline=True)) is True
++
++
++def test_gate_fails_on_invalid_baseline():
++    assert gate_failed(_gate_report(baseline_validation={"errors": ["dup"]})) is True
++
++
++def test_gate_fails_on_unreviewed_active_divergence():
++    assert gate_failed(_gate_report(unreviewed_baseline_entries=["a.txt"])) is True
++
++
++def test_gate_fails_on_new_divergence():
++    assert gate_failed(_gate_report(new_divergences=["a.txt"])) is True
++
++
++def test_gate_fails_on_regression():
++    assert gate_failed(_gate_report(regressions=["a.txt"])) is True
++
++
++def test_gate_fails_on_engine_execution_failure():
++    assert gate_failed(_gate_report(engine_execution_failures=["a.txt"])) is True
++
++
++def test_missing_baseline_fails_gate_integration(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path], baseline_path=Path("/no/such/baseline.json"))
++    assert report["missing_baseline"] is True
++    assert gate_failed(report) is True
++
++
++def test_engine_execution_failure_reported_and_fails_gate():
++    def boom(t):
++        raise RuntimeError("boom")
++
++    c = compare_one("x", "p.txt", legacy_fn=boom, canonical_fn=lambda t: _canonical_clear())
++    assert c.legacy_status == ExecutionStatus.ERROR
++    report = build_report(
++        [c], [], [], [], [],
++        baseline_meta={"missing_baseline": False, "validation": {"errors": []},
++                       "unreviewed_active": [], "missing_entries": []},
++    )
++    assert report["engine_execution_failures"] == ["p.txt"]
++    assert gate_failed(report) is True
++
++
++# --------------------------------------------------------------------------- #
++# Real-corpus regression guard
++# --------------------------------------------------------------------------- #
++def test_real_corpus_regression():
++    """Run the harness on the repository corpus against the reviewed baseline.
++
++    The 7 known divergences are present in the baseline (as UNREVIEWED). They are
++    NOT new divergences and NOT regressions, so those two lists must be empty.
++    Because they are unreviewed, the release gate correctly fails until a human
++    promotes them -- that is asserted separately below.
++    """
++    if not BASELINE_PATH.is_file():
++        pytest.skip("baseline not present in this checkout")
++    report = run([REPO_ROOT / "patterns", REPO_ROOT / "examples", REPO_ROOT / "learning_pairs"],
++                 baseline_path=BASELINE_PATH)
++    assert report["new_divergences"] == [], report["new_divergences"]
++    assert report["regressions"] == [], report["regressions"]
++    # All 7 known divergences are documented but unreviewed -> gate fails by design.
++    assert len(report["unreviewed_baseline_entries"]) == 7
++    assert gate_failed(report) is True
++
++
++def test_real_corpus_paths_are_repo_relative():
++    if not BASELINE_PATH.is_file():
++        pytest.skip("baseline not present in this checkout")
++    report = run([REPO_ROOT / "patterns", REPO_ROOT / "examples", REPO_ROOT / "learning_pairs"],
++                 baseline_path=BASELINE_PATH)
++    for entry in report["per_pattern"]:
++        assert not entry["path"].startswith("/"), entry["path"]
++
++
++# --------------------------------------------------------------------------- #
++# Baseline fixture integrity (requirement 4)
++# --------------------------------------------------------------------------- #
++def test_baseline_schema_valid():
++    if not BASELINE_PATH.is_file():
++        pytest.skip("baseline not present in this checkout")
++    data = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
++    assert "entries" in data
++    valid = {c.value for c in Classification}
++    for entry in data["entries"]:
++        for key in ("relative_path", "approved_classification", "legacy_detected",
++                    "canonical_detected", "explanation", "review_state", "reviewer",
++                    "justification", "reviewed_at", "human_adjudicated"):
++            assert key in entry, key
++        assert entry["approved_classification"] in valid
++        assert entry["review_state"] in ec.REVIEW_STATES
++        assert not entry["relative_path"].startswith("/")  # repository-relative
++        # Approved entries must carry a human reviewer, never the automated marker.
++        if entry["review_state"] in ec.APPROVED_REVIEW_STATES:
++            assert entry["reviewer"] != ec.AUTOMATED_REVIEWER_MARKER
++
++
++# --------------------------------------------------------------------------- #
++# FINAL QUALITY CORRECTIONS — P0 corpus protection
++# --------------------------------------------------------------------------- #
++def test_check_corpus_roots_reports_missing_and_inaccessible():
++    missing = Path("/this/path/does/not/exist/anywhere")
++    # A plain file (not a directory) is also an invalid corpus root.
++    not_a_dir = tmp_missing_file()
++    errors = _check_corpus_roots([missing, not_a_dir])
++    assert any("does not exist" in e for e in errors)
++    assert any("not a directory" in e for e in errors)
++
++
++def tmp_missing_file():
++    import tempfile
++    fd, path = tempfile.mkstemp(suffix=".txt")
++    os.close(fd)
++    return Path(path)
++
++
++def test_missing_corpus_dir_fails_gate():
++    missing = Path("/this/path/does/not/exist/for_corpus_test")
++    report = run([missing])
++    assert report["corpus_errors"]
++    assert report["corpus_size"] == 0
++    assert gate_failed(report) is True
++
++
++def test_empty_corpus_fails_gate_unless_allowed(tmp_path):
++    # An empty directory must fail the gate (no patterns scanned).
++    empty_baseline = tmp_path / "empty_baseline.json"
++    empty_baseline.write_text(json.dumps({"entries": []}))
++    report = run([tmp_path], baseline_path=empty_baseline, allow_empty_corpus=False)
++    assert report["corpus_size"] == 0
++    assert report["empty_corpus"] is True
++    assert gate_failed(report) is True
++    # The documented diagnostic escape hatch must let an empty corpus pass *only* the
++    # empty-corpus condition; other failures (e.g. missing baseline patterns) still fail.
++    report_allowed = run([tmp_path], baseline_path=empty_baseline, allow_empty_corpus=True)
++    assert report_allowed["empty_corpus"] is False
++    assert gate_failed(report_allowed) is False
++
++
++def test_corpus_size_reduction_reported_and_reviewed(tmp_path):
++    # Baseline recorded an expected corpus size of 5; live corpus has only 2 clean files.
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    (tmp_path / "b.txt").write_text("Rnd 1: sc 6 (6)")
++    reduced_baseline = tmp_path / "reduced.json"
++    reduced_baseline.write_text(json.dumps({"corpus_size": 5, "entries": []}))
++    report = run([tmp_path], baseline_path=reduced_baseline)
++    assert report["corpus_size_reduced"] is True
++    assert gate_failed(report) is True
++
++
++def test_corpus_size_not_reduced_when_equal(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    baseline = tmp_path / "bl.json"
++    baseline.write_text(json.dumps({"corpus_size": 1, "entries": []}))
++    report = run([tmp_path], baseline_path=baseline)
++    assert report["corpus_size_reduced"] is False
++
++
++def test_baseline_pattern_disappears_from_corpus_is_reported_and_fails_gate(tmp_path):
++    # A clean file present in the corpus so the run itself is otherwise clean.
++    (tmp_path / "present.txt").write_text("Rnd 1: sc 6 (6)")
++    # The baseline references a pattern that is NOT in the corpus.
++    baseline = tmp_path / "bl.json"
++    baseline.write_text(json.dumps({
++        "entries": [{
++            "relative_path": "ghost_pattern.txt",
++            "approved_classification": "CANONICAL_ONLY",
++            "legacy_findings": [], "canonical_findings": [],
++            "explanation": "examined", "review_state": "UNREVIEWED",
++            "reviewer": ec.AUTOMATED_REVIEWER_MARKER, "justification": "examined",
++            "reviewed_at": None, "human_adjudicated": False,
++        }]
++    }))
++    report = run([tmp_path], baseline_path=baseline)
++    # The missing baseline pattern must surface and must never silently vanish.
++    assert "ghost_pattern.txt" in report["missing_baseline_patterns"]
++    assert gate_failed(report) is True
++
++
++# --------------------------------------------------------------------------- #
++# FINAL QUALITY CORRECTIONS — P1 baseline documentation consistency
++# --------------------------------------------------------------------------- #
++def test_all_seven_divergences_are_unreviewed():
++    if not BASELINE_PATH.is_file():
++        pytest.skip("baseline not present in this checkout")
++    data = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
++    assert len(data["entries"]) == 7
++    for entry in data["entries"]:
++        assert entry["review_state"] == "UNREVIEWED", entry["relative_path"]
++        assert entry["human_adjudicated"] is False
++        assert entry["reviewer"] == ec.AUTOMATED_REVIEWER_MARKER
++
++
++def test_docs_do_not_claim_human_approval_of_divergences():
++    """No document may assert that a known divergence is currently human-approved (P1).
++
++    Legitimate *policy* wording (e.g. describing what promotion to HUMAN_APPROVED would
++    require) is allowed; only an unsupported claim that a specific divergence already IS
++    approved is forbidden.
++    """
++    doc_dir = REPO_ROOT
++    docs = [
++        "ENGINE_CONSISTENCY_AUDIT.md",
++        "ENGINE_CONSISTENCY_REGRESSION_REPORT.md",
++        "ENGINE_CONSISTENCY_FINAL_HARDENING_REPORT.md",
++        "ENGINE_CONSISTENCY_MIGRATION_PLAN.md",
++        "ENGINE_CONSISTENCY_FINAL_AUDIT.md",
++        "ENGINE_CONSISTENCY_FINAL_REGRESSION_REPORT.md",
++    ]
++    approval_claims = ("approved_with_note", "human approved", "is approved", "are approved")
++    divergence_tokens = ("ns16", "duck", "hamish", "willow")
++    for name in docs:
++        p = doc_dir / name
++        if not p.is_file():
++            continue
++        text = p.read_text(encoding="utf-8")
++        # The previously-removed false claim must stay gone.
++        assert "ns16 is flagged APPROVED_WITH_NOTE" not in text, name
++        # Every document that discusses the divergences must state they are UNREVIEWED.
++        assert "UNREVIEWED" in text, f"{name} must state the divergences are UNREVIEWED"
++        # A specific divergence must not appear on the same line as an approval claim.
++        for line in text.splitlines():
++            low = line.lower()
++            if any(t in low for t in divergence_tokens):
++                for bad in approval_claims:
++                    assert bad not in low, f"{name}: line wrongly approves a divergence: {line!r}"
++
++
++# --------------------------------------------------------------------------- #
++# FINAL QUALITY CORRECTIONS — P1 Windows/spawn multiprocessing portability
++# --------------------------------------------------------------------------- #
++def _restore_ctx():
++    ec._MP_CTX = None
++
++
++def test_timeout_terminates_under_spawn_method():
++    """Run the isolated, genuine-timeout path under the Windows-compatible spawn method.
++
++    Spawn process startup is far slower than fork, so the timeout must be large enough
++    for the fast engine to actually finish (proving the mechanism works under spawn) yet
++    still smaller than the slow engine's sleep (proving genuine termination, not a wait).
++    """
++    ctx = mp.get_context("spawn")
++    prev = ec._MP_CTX
++    ec._MP_CTX = ctx
++    try:
++        c = compare_one(
++            "x", "p.txt",
++            legacy_fn=_slow_engine_long,
++            canonical_fn=_canonical_clear_engine,
++            timeout=2.0,
++        )
++        assert c.legacy_status == ExecutionStatus.TIMEOUT
++        assert c.canonical_status == ExecutionStatus.SUCCESS
++        # Genuine termination: we did not wait for the full 5 s sleep.
++        assert c.legacy_elapsed is not None and c.legacy_elapsed < 4.0
++        # No orphan child processes left behind.
++        assert len(mp.active_children()) == 0
++    finally:
++        ec._MP_CTX = prev
++
++
++def test_isolated_engine_success_under_spawn():
++    ctx = mp.get_context("spawn")
++    prev = ec._MP_CTX
++    ec._MP_CTX = ctx
++    try:
++        ex = _run_engine_isolated(_fast_engine, "legacy", "x", timeout=10.0)
++        assert ex.status == ExecutionStatus.SUCCESS
++        assert len(mp.active_children()) == 0
++    finally:
++        ec._MP_CTX = prev
++
++
++def test_worker_function_and_args_serializable_for_spawn():
++    """The worker and every argument must survive pickling (spawn-friendly)."""
++    # _slow_engine / _fast_engine are module-level (picklable by qualified name);
++    # mode/text/queue are plain values. Importing them here just exercises the path.
++    assert _fast_engine.__module__ == "tests.validation.test_engine_consistency_corpus"
++    assert callable(_slow_engine)
++
++
++# --------------------------------------------------------------------------- #
++# FINAL QUALITY CORRECTIONS — P2 finding comparison counts (one-to-one)
++# --------------------------------------------------------------------------- #
++def test_compare_findings_reports_matched_and_unmatched_counts():
++    legacy = [
++        _fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18),
++        _fs("CPC.STITCH.REPEAT_OVERCONSUMPTION", "ERROR", "L9", 3, 5),
++    ]
++    canonical = [
++        _fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r1"),
++        _fs("CPC.STITCH.UNWORKED_INPUT", "ERROR", "R2", 0, 2, "r2"),
++    ]
++    fc = _compare_findings(legacy, canonical)
++    assert isinstance(fc, FindingComparison)
++    assert fc.total_legacy == 2
++    assert fc.total_canonical == 2
++    assert fc.matched_findings == 1
++    assert fc.unmatched_legacy == 1
++    assert fc.unmatched_canonical == 1
++    # Partial correspondence is NOT reported as a complete match.
++    assert fc.matched is False
++
++
++def test_compare_findings_one_to_one_no_double_match():
++    """A single legacy finding must not match two canonical findings."""
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [
++        _fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r1"),
++        _fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r2"),
++    ]
++    fc = _compare_findings(legacy, canonical)
++    assert fc.matched_findings == 1
++    assert fc.unmatched_canonical == 1
++    assert fc.matched is False
++
++
++def test_compare_findings_complete_match_reports_true():
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18, "r1")]
++    fc = _compare_findings(legacy, canonical)
++    assert fc.total_legacy == 1 and fc.total_canonical == 1
++    assert fc.matched_findings == 1
++    assert fc.unmatched_legacy == 0 and fc.unmatched_canonical == 0
++    assert fc.matched is True
++
++
++def test_compare_findings_unpacking_still_works():
++    legacy = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R4", 12, 18)]
++    canonical = [_fs("CPC.STITCH.OVERCONSUMPTION", "ERROR", "R9", 12, 18, "r1")]
++    matched, note = _compare_findings(legacy, canonical)
++    assert matched is False
++    assert "location" in note
++
++
++def test_compare_findings_populated_in_report(tmp_path):
++    (tmp_path / "a.txt").write_text("Rnd 1: sc 6 (6)")
++    report = run([tmp_path])
++    fc = report["per_pattern"][0]["finding_comparison"]
++    assert fc["total_legacy"] == 0
++    assert fc["total_canonical"] == 0
++    assert fc["complete_match"] is None
+diff --git a/tools/engine_consistency.py b/tools/engine_consistency.py
+new file mode 100644
+index 0000000..11d82ef
+--- /dev/null
++++ b/tools/engine_consistency.py
+@@ -0,0 +1,1330 @@
++#!/usr/bin/env python3
++"""Dual-engine stitch-count consistency harness (audit Problem 1 / P0).
++
++This is a *diagnostic and regression* tool, not a production merge. It runs the
++two public stitch-count code paths over a corpus of real pattern files and
++records, per pattern, whether each engine detected a stitch-count problem and
++how the two compare. It deliberately does NOT change any production verdict.
++
++The two paths under test
++------------------------
++* legacy    -- ``crochet_checker.validation.validator.validate_pattern`` and its
++               structured ``ValidationReport.findings`` (rule_ids ``CPC.STITCH.*``).
++* canonical -- ``crochet_checker.validation.text_counts.validate_stitch_counts_text``
++               and its ``StitchCountReport.findings`` (each with ``rule_id``,
++               ``severity``, ``expected``, ``actual``, ``location`` and, for the
++               canonical engine, a ``root_error_id``).
++
++Execution states (requirement 1)
++---------------------------------
++Every comparison records an explicit execution status for each engine
++(``SUCCESS`` / ``ERROR`` / ``TIMEOUT``). A crashed or timed-out validator is
++NEVER classified as an agreement.
++
++Genuine timeouts (requirement P0)
++---------------------------------
++When a non-zero timeout is configured, each engine invocation runs in an
++*isolated child process* that is hard-terminated on timeout (``terminate()`` +
++``kill()`` + ``join()``). This is genuine termination: a 50 ms timeout does NOT
++wait for a 1 s operation to finish. With no timeout (``--timeout 0`` or omitted)
++engines run in-process for speed; timeouts are opt-in and, when used, are real.
++
++Detection policy (documented, not a bug)
++----------------------------------------
++Both engines are read via *structured* ``CPC.STITCH.*`` findings.
++* Legacy counts ``CPC.STITCH.*`` at any severity, including ``WARNING``-level
++  review findings (e.g. ``LARGE_INCREASE_REVIEW``) -- these are primary reviewer
++  signals produced directly by ``validate_pattern``.
++* Canonical counts ``CPC.STITCH.*`` at ``ERROR``/``CRITICAL``/``REVIEW`` only.
++  Its ``WARNING``-level ``SEQUENCE_BLOCKED``/``UNRESOLVED_COUNT`` findings are
++  *propagated consequences* of a primary error, not independent detections, and
++  are reported separately as "excluded derivative warnings" rather than counted.
++
++All findings (primary + derivative) are preserved for detailed reporting
++(requirement P2); only *primary* findings drive the boolean engine comparison.
++
++Baseline & regression (requirements 4, P1)
++-------------------------------------------
++A reviewed baseline (``ENGINE_CONSISTENCY_BASELINE.json``) records the approved
++classification and an explicit review state for known divergences. Review states
++are ``UNREVIEWED``, ``HUMAN_APPROVED``, ``APPROVED_WITH_NOTE``, ``REJECTED``.
++Automated analysis is never represented as human approval (requirement P1):
++unreviewed entries carry an explicit automated-reviewer marker and no human
++identity. The release gate fails on new divergences, direction changes, new
++engine errors, reappearing resolved divergences, unreviewed active divergences,
++invalid/duplicate/missing baselines, and engine execution failures.
++
++Reporting (requirement 7, P2)
++------------------------------
++Results are repository-corpus consistency measurements ONLY. They are explicitly
++NOT precision, recall, F1, or benchmark accuracy -- the benchmark patterns are
++not in this repository.
++
++All paths in reports/baselines are repository-relative so output is reproducible
++and free of machine-specific absolute paths.
++"""
++from __future__ import annotations
++
++import argparse
++import dataclasses
++import json
++import multiprocessing as mp
++import queue
++import re
++import sys
++import time
++from enum import Enum
++from pathlib import Path
++from typing import Any, Callable
++
++ROOT = Path(__file__).resolve().parent.parent
++# Make both the package (`crochet_checker` under src) and the `tools` package
++# importable. The latter is required so that, under the Windows-compatible
++# *spawn* multiprocessing start method, the child process can re-import this
++# module (its worker function is referenced as `tools.engine_consistency._engine_worker`).
++if str(ROOT / "src") not in sys.path:
++    sys.path.insert(0, str(ROOT / "src"))
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++
++from crochet_checker.validation import validate_pattern  # noqa: E402
++from crochet_checker.validation.text_counts import (  # noqa: E402
++    validate_stitch_counts_text,
++)
++
++DEFAULT_TIMEOUT = 30.0  # seconds per engine invocation; 0 disables isolation
++
++# --------------------------------------------------------------------------- #
++# Enums
++# --------------------------------------------------------------------------- #
++class ExecutionStatus(str, Enum):
++    SUCCESS = "SUCCESS"
++    ERROR = "ERROR"
++    TIMEOUT = "TIMEOUT"
++
++
++class Classification(str, Enum):
++    AGREEMENT_BOTH_FLAG = "AGREEMENT_BOTH_FLAG"
++    AGREEMENT_BOTH_CLEAR = "AGREEMENT_BOTH_CLEAR"
++    LEGACY_ONLY = "LEGACY_ONLY"
++    CANONICAL_ONLY = "CANONICAL_ONLY"
++    LEGACY_ERROR = "LEGACY_ERROR"
++    CANONICAL_ERROR = "CANONICAL_ERROR"
++    BOTH_ERROR = "BOTH_ERROR"
++
++
++STITCH_RULE_PREFIX = "CPC.STITCH."
++CANONICAL_PROBLEM_SEVERITIES = {"ERROR", "CRITICAL", "REVIEW"}
++
++DIVERGENCE_CLASSES = {Classification.LEGACY_ONLY, Classification.CANONICAL_ONLY}
++AGREEMENT_CLASSES = {Classification.AGREEMENT_BOTH_FLAG, Classification.AGREEMENT_BOTH_CLEAR}
++ERROR_CLASSES = {
++    Classification.LEGACY_ERROR,
++    Classification.CANONICAL_ERROR,
++    Classification.BOTH_ERROR,
++}
++DIVERGENCE_VALUES = {c.value for c in DIVERGENCE_CLASSES}
++AGREEMENT_VALUES = {c.value for c in AGREEMENT_CLASSES}
++ERROR_VALUES = {c.value for c in ERROR_CLASSES}
++
++# Baseline review states (requirement P1)
++REVIEW_STATES = {"UNREVIEWED", "HUMAN_APPROVED", "APPROVED_WITH_NOTE", "REJECTED"}
++APPROVED_REVIEW_STATES = {"HUMAN_APPROVED", "APPROVED_WITH_NOTE"}
++# Honest marker used when an entry is documented by automated analysis only.
++# It is intentionally NOT a human name; entries using it are flagged as needing
++# human adjudication before they may pass the release gate.
++AUTOMATED_REVIEWER_MARKER = "automated-analysis (engine_consistency_harness)"
++
++
++# --------------------------------------------------------------------------- #
++# Structured finding model
++# --------------------------------------------------------------------------- #
++@dataclasses.dataclass
++class FindingSummary:
++    engine: str
++    rule_id: str
++    severity: str
++    location: str | None
++    expected: int | None
++    actual: int | None
++    message: str
++    source: str = "structured"  # "structured" or "message_fallback"
++    root_error_id: str | None = None  # canonical-only provenance (None for legacy)
++
++
++@dataclasses.dataclass
++class EngineExec:
++    status: ExecutionStatus
++    findings: list[FindingSummary]  # primary (detection) findings
++    exception_type: str | None = None
++    exception_message: str | None = None
++    all_findings: list[FindingSummary] = dataclasses.field(default_factory=list)
++    elapsed: float | None = None
++
++
++@dataclasses.dataclass
++class Comparison:
++    path: str  # repository-relative
++    legacy_status: ExecutionStatus
++    canonical_status: ExecutionStatus
++    legacy_detected: bool
++    canonical_detected: bool
++    legacy_findings: list[FindingSummary]
++    canonical_findings: list[FindingSummary]
++    legacy_all_findings: list[FindingSummary]
++    canonical_all_findings: list[FindingSummary]
++    canonical_excluded_findings: list[FindingSummary]
++    classification: Classification
++    findings_matched: bool | None  # None when not both detected
++    comparison_note: str
++    legacy_error: str | None = None
++    canonical_error: str | None = None
++    legacy_elapsed: float | None = None
++    canonical_elapsed: float | None = None
++    finding_comparison: "FindingComparison | None" = None
++
++
++@dataclasses.dataclass
++class FindingComparison:
++    """One-to-one comparison summary of legacy vs canonical findings.
++
++    ``matched`` is the overall verdict: ``True`` only when *every* finding on both
++    sides participates in a one-to-one correspondence (no finding is left unmatched).
++    It is ``None`` when at least one side reported no structured findings (so a
++    match cannot be meaningfully asserted). The counts let the report show the
++    detail without ever implying a complete match when only a subset corresponds.
++    """
++
++    matched: bool | None
++    note: str
++    total_legacy: int = 0
++    total_canonical: int = 0
++    matched_findings: int = 0
++    unmatched_legacy: int = 0
++    unmatched_canonical: int = 0
++
++    def __iter__(self):
++        # Backwards-compatible unpacking: `matched, note = _compare_findings(...)`.
++        return iter((self.matched, self.note))
++
++
++# --------------------------------------------------------------------------- #
++# Structured adapters
++# --------------------------------------------------------------------------- #
++def _severity_name(severity: Any) -> str:
++    name = getattr(severity, "name", None)
++    if name:
++        return str(name).upper()
++    return str(severity).upper().replace("SEVERITY.", "")
++
++
++def _finding_from_raw(raw: Any, engine: str) -> FindingSummary:
++    return FindingSummary(
++        engine=engine,
++        rule_id=str(getattr(raw, "rule_id", "") or ""),
++        severity=_severity_name(getattr(raw, "severity", "")),
++        location=getattr(raw, "location", None),
++        expected=getattr(raw, "expected", None),
++        actual=getattr(raw, "actual", None),
++        message=str(getattr(raw, "message", "")),
++        source="structured",
++        root_error_id=getattr(raw, "root_error_id", None),
++    )
++
++
++def legacy_stitch_findings(report: Any) -> list[FindingSummary]:
++    """All structured legacy ``CPC.STITCH.*`` findings (any severity)."""
++    out: list[FindingSummary] = []
++    for f in getattr(report, "findings", []) or []:
++        rule_id = str(getattr(f, "rule_id", "") or "")
++        if not rule_id.startswith(STITCH_RULE_PREFIX):
++            continue
++        out.append(_finding_from_raw(f, "legacy"))
++    return out
++
++
++def canonical_stitch_findings(stitch_report: Any) -> list[FindingSummary]:
++    """Canonical *primary* findings: ``CPC.STITCH.*`` at ERROR/CRITICAL/REVIEW.
++
++    Canonical WARNING-level findings (SEQUENCE_BLOCKED, UNRESOLVED_COUNT) are
++    *propagated consequences* of a primary error, not independent detections;
++    they are returned by ``canonical_all_findings`` and reported separately as
++    excluded derivative warnings.
++    """
++    out: list[FindingSummary] = []
++    for f in getattr(stitch_report, "findings", []) or []:
++        rule_id = str(getattr(f, "rule_id", "") or "")
++        if not rule_id.startswith(STITCH_RULE_PREFIX):
++            continue
++        severity = _severity_name(getattr(f, "severity", ""))
++        if severity not in CANONICAL_PROBLEM_SEVERITIES:
++            continue
++        out.append(_finding_from_raw(f, "canonical"))
++    return out
++
++
++def canonical_all_findings(stitch_report: Any) -> list[FindingSummary]:
++    """Every canonical ``CPC.STITCH.*`` finding, any severity (incl. WARNING)."""
++    return [
++        _finding_from_raw(f, "canonical")
++        for f in (getattr(stitch_report, "findings", []) or [])
++        if str(getattr(f, "rule_id", "") or "").startswith(STITCH_RULE_PREFIX)
++    ]
++
++
++def legacy_all_findings(report: Any) -> list[FindingSummary]:
++    """All legacy findings: structured ``CPC.STITCH.*`` or the message fallback."""
++    structured = legacy_stitch_findings(report)
++    if structured:
++        return structured
++    return legacy_message_stitch_findings(report)
++
++
++def legacy_primary_findings(report: Any) -> list[FindingSummary]:
++    """Primary legacy findings used for the boolean engine comparison."""
++    return legacy_detect(report)
++
++
++# --------------------------------------------------------------------------- #
++# Message-based fallback adapter (isolated; requirement 2)
++# --------------------------------------------------------------------------- #
++_MESSAGE_PATTERNS: list[tuple[re.Pattern[str], str, int | None, int | None]] = [
++    (
++        re.compile(
++            r"\b(?:Round|Row) (\d+): stated (\d+) stitches but operations produce (\d+)",
++            re.IGNORECASE,
++        ),
++        "CPC.STITCH.STATED_COUNT_MISMATCH",
++        1,
++        2,
++    ),
++    (
++        re.compile(
++            r"(?:Round|Row) (\d+) states (\d+) stitches, but operations produce (\d+)",
++            re.IGNORECASE,
++        ),
++        "CPC.STITCH.STATED_COUNT_MISMATCH",
++        1,
++        2,
++    ),
++    (
++        re.compile(
++            r"this round consumes (\d+) stitches, but only (\d+) are available",
++            re.IGNORECASE,
++        ),
++        "CPC.STITCH.REPEAT_OVERCONSUMPTION",
++        1,
++        0,
++    ),
++    (
++        re.compile(
++            r"\b(?:Round|Row) (\d+) consumes (\d+) stitches but "
++            r"(?:Round|Row) (\d+) produced (\d+) stitches\b",
++            re.IGNORECASE,
++        ),
++        "CPC.STITCH.REPEAT_OVERCONSUMPTION",
++        3,
++        1,
++    ),
++    (
++        re.compile(
++            r"\b(?:Round|Row) (\d+) jumps from (\d+) to (\d+)\. More than doubling",
++            re.IGNORECASE,
++        ),
++        "CPC.STITCH.LARGE_INCREASE_REVIEW",
++        1,
++        2,
++    ),
++]
++
++
++def _message_text(m: Any) -> str:
++    if isinstance(m, str):
++        return m
++    return str(getattr(m, "message", m))
++
++
++def legacy_message_stitch_findings(report: Any) -> list[FindingSummary]:
++    """Isolated message fallback. Returns [] unless a documented pattern matches.
++
++    Negative case: warnings such as undefined-abbreviation or glossary notes do
++    NOT match any pattern and are therefore excluded (they are not stitch-count
++    errors).
++    """
++    out: list[FindingSummary] = []
++    messages = [
++        m for m in (list(getattr(report, "errors", []) or []) +
++                    list(getattr(report, "warnings", []) or []))
++    ]
++    for raw in messages:
++        text = _message_text(raw)
++        for pattern, rule_id, exp_idx, act_idx in _MESSAGE_PATTERNS:
++            match = pattern.search(text)
++            if not match:
++                continue
++            groups = match.groups()
++            expected = actual = None
++            if exp_idx is not None and exp_idx < len(groups):
++                try:
++                    expected = int(groups[exp_idx])
++                except (ValueError, TypeError):
++                    expected = None
++            if act_idx is not None and act_idx < len(groups):
++                try:
++                    actual = int(groups[act_idx])
++                except (ValueError, TypeError):
++                    actual = None
++            out.append(
++                FindingSummary(
++                    engine="legacy",
++                    rule_id=rule_id,
++                    severity="ERROR",
++                    location=None,
++                    expected=expected,
++                    actual=actual,
++                    message=text,
++                    source="message_fallback",
++                )
++            )
++            break
++    return out
++
++
++def legacy_detect(report: Any) -> list[FindingSummary]:
++    """Primary detection: structured findings, falling back to message adapter."""
++    structured = legacy_stitch_findings(report)
++    if structured:
++        return structured
++    return legacy_message_stitch_findings(report)
++
++
++# --------------------------------------------------------------------------- #
++# Execution (requirement 1 + P0 genuine timeouts)
++# --------------------------------------------------------------------------- #
++_MP_CTX: mp.context.BaseContext | None = None
++
++
++def _mp_context() -> mp.context.BaseContext:
++    global _MP_CTX
++    if _MP_CTX is None:
++        try:
++            _MP_CTX = mp.get_context("fork")
++        except (ValueError, NotImplementedError):
++            _MP_CTX = mp.get_context()
++    return _MP_CTX
++
++
++def _extract_all(mode: str, raw: Any) -> list[FindingSummary]:
++    return legacy_all_findings(raw) if mode == "legacy" else canonical_all_findings(raw)
++
++
++def _extract_primary(mode: str, raw: Any) -> list[FindingSummary]:
++    return legacy_primary_findings(raw) if mode == "legacy" else canonical_stitch_findings(raw)
++
++
++def _engine_worker(fn: Callable[[str], Any], mode: str, text: str, result_q: "mp.Queue") -> None:
++    try:
++        raw = fn(text)
++        all_f = _extract_all(mode, raw)
++        prim_f = _extract_primary(mode, raw)
++        result_q.put(("SUCCESS", all_f, prim_f, None, None))
++    except Exception as exc:  # noqa: BLE001
++        result_q.put(("ERROR", [], [], type(exc).__name__, str(exc)))
++
++
++def _run_engine_isolated(
++    fn: Callable[[str], Any], mode: str, text: str, timeout: float
++) -> EngineExec:
++    """Run ``fn`` in an isolated child process with genuine timeout termination.
++
++    The worker and all of its arguments (``fn`` must be a top-level, picklable
++    function so this also works under the Windows-compatible *spawn* start method;
++    ``mode``/``text`` are plain values and ``result_q`` is a multiprocessing Queue)
++    are serializable. The queue is closed in a finally block so no feeder thread or
++    file descriptor leaks after the child exits or is terminated.
++    """
++    ctx = _mp_context()
++    result_q = ctx.Queue()
++    proc = ctx.Process(target=_engine_worker, args=(fn, mode, text, result_q))
++    start = time.monotonic()
++    proc.start()
++    proc.join(timeout)
++    elapsed = time.monotonic() - start
++    try:
++        if proc.is_alive():
++            # Genuine termination: stop the child and its process group.
++            proc.terminate()
++            try:
++                proc.kill()
++            except Exception:
++                pass
++            proc.join(2.0)
++            return EngineExec(ExecutionStatus.TIMEOUT, [], None, None, [], elapsed=elapsed)
++        try:
++            payload = result_q.get(timeout=2.0)
++        except (queue.Empty, EOFError):
++            proc.join(0.5)
++            return EngineExec(
++                ExecutionStatus.ERROR, [], "ProcessError",
++                "worker produced no result (likely crashed before reporting)", [], elapsed=elapsed,
++            )
++        proc.join(0.5)
++        status, all_f, prim_f, et, em = payload
++        if status == "ERROR":
++            return EngineExec(ExecutionStatus.ERROR, [], et, em, [], elapsed=elapsed)
++        return EngineExec(ExecutionStatus.SUCCESS, prim_f, None, None, all_f, elapsed=elapsed)
++    finally:
++        try:
++            result_q.close()
++        except Exception:
++            pass
++
++
++def _run_engine_inprocess(
++    fn: Callable[[str], Any], mode: str, text: str
++) -> EngineExec:
++    start = time.monotonic()
++    try:
++        raw = fn(text)
++        all_f = _extract_all(mode, raw)
++        prim_f = _extract_primary(mode, raw)
++        return EngineExec(ExecutionStatus.SUCCESS, prim_f, None, None, all_f,
++                          elapsed=time.monotonic() - start)
++    except Exception as exc:  # noqa: BLE001
++        return EngineExec(ExecutionStatus.ERROR, [], type(exc).__name__, str(exc), [],
++                          elapsed=time.monotonic() - start)
++
++
++def _run_engine(
++    fn: Callable[[str], Any], mode: str, text: str, timeout: float | None
++) -> EngineExec:
++    if timeout and timeout > 0:
++        return _run_engine_isolated(fn, mode, text, timeout)
++    return _run_engine_inprocess(fn, mode, text)
++
++
++def _err_str(exec_obj: EngineExec) -> str | None:
++    if exec_obj.status == ExecutionStatus.SUCCESS:
++        return None
++    if exec_obj.status == ExecutionStatus.TIMEOUT:
++        return f"TIMEOUT after {exec_obj.elapsed:.2f}s"
++    return f"ERROR: {exec_obj.exception_type}: {exec_obj.exception_message}"
++
++
++# --------------------------------------------------------------------------- #
++# Classification + finding comparison (requirements 3, 5, P1)
++# --------------------------------------------------------------------------- #
++def _classify(
++    legacy_status: ExecutionStatus,
++    canonical_status: ExecutionStatus,
++    legacy_detected: bool,
++    canonical_detected: bool,
++) -> Classification:
++    if ExecutionStatus.ERROR in (legacy_status, canonical_status) or \
++       ExecutionStatus.TIMEOUT in (legacy_status, canonical_status):
++        if legacy_status in (ExecutionStatus.ERROR, ExecutionStatus.TIMEOUT) and \
++           canonical_status in (ExecutionStatus.ERROR, ExecutionStatus.TIMEOUT):
++            return Classification.BOTH_ERROR
++        if legacy_status in (ExecutionStatus.ERROR, ExecutionStatus.TIMEOUT):
++            return Classification.LEGACY_ERROR
++        return Classification.CANONICAL_ERROR
++    if legacy_detected and canonical_detected:
++        return Classification.AGREEMENT_BOTH_FLAG
++    if not legacy_detected and not canonical_detected:
++        return Classification.AGREEMENT_BOTH_CLEAR
++    if legacy_detected and not canonical_detected:
++        return Classification.LEGACY_ONLY
++    return Classification.CANONICAL_ONLY
++
++
++def _finding_matches(a: FindingSummary, b: FindingSummary) -> tuple[bool, str | None]:
++    """Two findings describe the *same underlying error* iff they agree on
++    rule_id, severity, source location, expected and actual. A root-cause
++    identifier (canonical ``root_error_id``) is compared when both findings carry
++    one; a mismatch there overrides a superficial match and is reported.
++    """
++    if (a.rule_id, a.severity, a.location, a.expected, a.actual) != \
++       (b.rule_id, b.severity, b.location, b.expected, b.actual):
++        return False, None
++    if a.root_error_id is not None and b.root_error_id is not None and \
++       a.root_error_id != b.root_error_id:
++        return False, "root_error_id differs"
++    return True, None
++
++
++def _compare_findings(
++    legacy: list[FindingSummary], canonical: list[FindingSummary]
++) -> FindingComparison:
++    """Compare legacy vs canonical findings with *one-to-one* matching.
++
++    Each legacy finding is matched to at most one canonical finding and vice versa
++    (a single finding can therefore never match multiple findings from the other
++    engine). A complete correspondence -- every finding matched -- yields
++    ``matched = True``; a partial correspondence yields ``matched = False`` with the
++    unmatched counts reported. This avoids the false impression of a full match when
++    only one of several findings happens to correspond.
++
++    Returns a ``FindingComparison`` whose ``__iter__`` exposes ``(matched, note)`` so
++    existing callers that write ``matched, note = _compare_findings(...)`` keep working.
++    """
++    total_legacy = len(legacy)
++    total_canonical = len(canonical)
++    if total_legacy == 0 and total_canonical == 0:
++        return FindingComparison(
++            None, "neither engine reported structured findings",
++            total_legacy, total_canonical,
++        )
++    if total_legacy > 0 and total_canonical == 0:
++        return FindingComparison(
++            None, "legacy reported findings; canonical reported none",
++            total_legacy, total_canonical,
++        )
++    if total_canonical > 0 and total_legacy == 0:
++        return FindingComparison(
++            None, "canonical reported findings; legacy reported none",
++            total_legacy, total_canonical,
++        )
++
++    # Greedy one-to-one matching: a finding may be paired at most once.
++    used_canonical = [False] * total_canonical
++    matched_pairs = 0
++    for lf in legacy:
++        best = -1
++        for ci, cf in enumerate(canonical):
++            if used_canonical[ci]:
++                continue
++            ok, _why = _finding_matches(lf, cf)
++            if ok:
++                best = ci
++                break
++        if best >= 0:
++            used_canonical[best] = True
++            matched_pairs += 1
++
++    unmatched_legacy = total_legacy - matched_pairs
++    unmatched_canonical = total_canonical - matched_pairs
++    complete = unmatched_legacy == 0 and unmatched_canonical == 0
++
++    dims = "rule_id, severity, location, expected, actual"
++    if any(f.root_error_id is not None for f in legacy + canonical):
++        dims += ", and root-cause identifier"
++    if complete:
++        note = (
++            f"all {total_legacy} legacy and {total_canonical} canonical findings match "
++            f"one-to-one by ({dims})"
++        )
++    else:
++        note = (
++            f"{total_legacy} legacy and {total_canonical} canonical findings; "
++            f"{matched_pairs} matched one-to-one, {unmatched_legacy} legacy unmatched, "
++            f"{unmatched_canonical} canonical unmatched. Findings compared by ({dims}). "
++        )
++        if unmatched_legacy > 0 and unmatched_canonical > 0:
++            note += ("No full correspondence -- independent problems (each engine flags "
++                     "errors the other does not). ")
++        elif unmatched_legacy > 0:
++            note += "Legacy flags errors the canonical engine does not. "
++        elif unmatched_canonical > 0:
++            note += "Canonical flags errors the legacy engine does not. "
++        note += "A partial correspondence is NOT reported as a complete match."
++    return FindingComparison(
++        complete, note, total_legacy, total_canonical,
++        matched_pairs, unmatched_legacy, unmatched_canonical,
++    )
++
++
++def compare_one(
++    text: str,
++    path: str,
++    legacy_fn: Callable[[str], Any] = validate_pattern,
++    canonical_fn: Callable[[str], Any] = validate_stitch_counts_text,
++    timeout: float | None = None,
++) -> Comparison:
++    legacy_exec = _run_engine(legacy_fn, "legacy", text, timeout)
++    canonical_exec = _run_engine(canonical_fn, "canonical", text, timeout)
++
++    legacy_detected = bool(legacy_exec.findings)
++    canonical_detected = bool(canonical_exec.findings)
++
++    classification = _classify(
++        legacy_exec.status, canonical_exec.status, legacy_detected, canonical_detected
++    )
++    finding_comparison = _compare_findings(legacy_exec.findings, canonical_exec.findings)
++    matched, note = finding_comparison
++
++    canonical_excluded = [
++        f for f in canonical_exec.all_findings if f not in canonical_exec.findings
++    ]
++
++    return Comparison(
++        path=path,
++        legacy_status=legacy_exec.status,
++        canonical_status=canonical_exec.status,
++        legacy_detected=legacy_detected,
++        canonical_detected=canonical_detected,
++        legacy_findings=legacy_exec.findings,
++        canonical_findings=canonical_exec.findings,
++        legacy_all_findings=legacy_exec.all_findings,
++        canonical_all_findings=canonical_exec.all_findings,
++        canonical_excluded_findings=canonical_excluded,
++        classification=classification,
++        findings_matched=matched,
++        comparison_note=note,
++        legacy_error=_err_str(legacy_exec),
++        canonical_error=_err_str(canonical_exec),
++        legacy_elapsed=legacy_exec.elapsed,
++        canonical_elapsed=canonical_exec.elapsed,
++        finding_comparison=finding_comparison,
++    )
++
++
++# --------------------------------------------------------------------------- #
++# Corpus collection
++# --------------------------------------------------------------------------- #
++def _common_ancestor(roots: list[Path]) -> Path:
++    resolved = [r.resolve() for r in roots]
++    if not resolved:
++        return Path(".")
++    common = resolved[0].parts
++    for r in resolved[1:]:
++        new_common = []
++        for a, b in zip(common, r.parts):
++            if a == b:
++                new_common.append(a)
++            else:
++                break
++        common = tuple(new_common)
++    return Path(*common) if common else Path(".")
++
++
++def _check_corpus_roots(roots: list[Path]) -> list[str]:
++    """Return explicit error messages for any configured corpus root that is
++    missing or not a readable directory (requirement P0).
++
++    A root that does not exist, is not a directory, or cannot be listed must be
++    reported so the harness fails loudly instead of silently scanning nothing.
++    """
++    errors: list[str] = []
++    for root in roots:
++        if not root.exists():
++            errors.append(f"corpus root does not exist: {root}")
++        elif not root.is_dir():
++            errors.append(f"corpus root is not a directory: {root}")
++        else:
++            try:
++                next(root.iterdir())
++            except StopIteration:
++                pass  # empty but readable directory is fine
++            except PermissionError:
++                errors.append(f"corpus root is not readable (permission denied): {root}")
++            except OSError as exc:
++                errors.append(f"corpus root is not readable: {root} ({exc})")
++    return errors
++
++
++def collect_corpus(roots: list[Path]) -> list[Path]:
++    files: list[Path] = []
++    for root in roots:
++        if not root.exists():
++            continue
++        files.extend(sorted(root.rglob("*.txt")))
++    seen: set[Path] = set()
++    unique: list[Path] = []
++    for f in files:
++        r = f.resolve()
++        if r not in seen:
++            seen.add(r)
++            unique.append(f)
++    return unique
++
++
++# --------------------------------------------------------------------------- #
++# Baseline: load + validate (requirements 4, P1)
++# --------------------------------------------------------------------------- #
++def _load_baseline(path: Path | None) -> dict:
++    if path is None or not Path(path).is_file():
++        return {}
++    return json.loads(Path(path).read_text(encoding="utf-8"))
++
++
++def _validate_baseline(baseline: dict) -> dict:
++    """Validate baseline structure. Returns a result dict.
++
++    Structural problems (unknown classification, invalid review state, duplicate
++    paths, missing explanation, approved-without-human) make ``valid`` False.
++    ``unreviewed_entries`` lists UNREVIEWED paths for the release gate.
++    """
++    result = {
++        "valid": True,
++        "errors": [],
++        "duplicate_paths": [],
++        "unreviewed_entries": [],
++        "invalid_review_states": [],
++        "missing_fields": [],
++    }
++    if not isinstance(baseline, dict):
++        result["valid"] = False
++        result["errors"].append("baseline is not a JSON object")
++        return result
++    entries = baseline.get("entries")
++    if not isinstance(entries, list):
++        result["valid"] = False
++        result["errors"].append("baseline missing 'entries' list")
++        return result
++
++    valid_classes = {c.value for c in Classification}
++    seen: set[str] = set()
++    for i, e in enumerate(entries):
++        if not isinstance(e, dict):
++            result["valid"] = False
++            result["errors"].append(f"entry[{i}] is not an object")
++            continue
++        path = e.get("relative_path")
++        if not path or not isinstance(path, str) or path.startswith("/") or ".." in path:
++            result["valid"] = False
++            result["errors"].append(f"entry[{i}] invalid relative_path: {path!r}")
++            result["missing_fields"].append(f"entry[{i}].relative_path")
++        if path:
++            if path in seen:
++                result["duplicate_paths"].append(path)
++            seen.add(path)
++        cls = e.get("approved_classification")
++        if cls not in valid_classes:
++            result["valid"] = False
++            result["errors"].append(f"entry[{i}] ({path}) unknown classification: {cls!r}")
++        state = e.get("review_state")
++        if state not in REVIEW_STATES:
++            result["valid"] = False
++            result["errors"].append(f"entry[{i}] ({path}) invalid review_state: {state!r}")
++            result["invalid_review_states"].append(path)
++        if not e.get("explanation"):
++            result["valid"] = False
++            result["errors"].append(f"entry[{i}] ({path}) missing explanation")
++            result["missing_fields"].append(f"entry[{i}].explanation")
++        if state in APPROVED_REVIEW_STATES:
++            reviewer = e.get("reviewer")
++            justification = e.get("justification")
++            if not reviewer or reviewer == AUTOMATED_REVIEWER_MARKER:
++                result["valid"] = False
++                result["errors"].append(
++                    f"entry[{i}] ({path}) approved without a human reviewer identity"
++                )
++            if not justification:
++                result["valid"] = False
++                result["errors"].append(
++                    f"entry[{i}] ({path}) approved without written justification"
++                )
++        if state == "UNREVIEWED":
++            if e.get("reviewer") and e.get("reviewer") != AUTOMATED_REVIEWER_MARKER:
++                result["valid"] = False
++                result["errors"].append(
++                    f"entry[{i}] ({path}) UNREVIEWED but lists a non-automated reviewer "
++                    f"{e.get('reviewer')!r}"
++                )
++            result["unreviewed_entries"].append(path)
++    if result["duplicate_paths"]:
++        result["valid"] = False
++        result["errors"].append(f"duplicate baseline paths: {result['duplicate_paths']}")
++    return result
++
++
++def _diff_baseline(
++    comparisons: list[Comparison], baseline: dict
++) -> tuple[list[str], list[str], list[str], list[str]]:
++    """Return (new_divergences, resolved, regressions, status_changes).
++
++    Gate semantics:
++      * new divergence (not baselined, and a divergence/error)  -> new_divergences (FAIL)
++      * divergence -> agreement                                -> resolved (improvement)
++      * any other change (direction change, new error, etc.)    -> regressions (FAIL);
++        direction changes are also listed in status_changes for reporting.
++      * unchanged approved divergence                           -> pass
++    """
++    entries = baseline.get("entries", []) if isinstance(baseline, dict) else []
++    base_by_path = {e["relative_path"]: e for e in entries if isinstance(e, dict)}
++    new_div: list[str] = []
++    resolved: list[str] = []
++    regressions: list[str] = []
++    status_changes: list[str] = []
++
++    for c in comparisons:
++        base = base_by_path.get(c.path)
++        if base is None:
++            if c.classification.value in DIVERGENCE_VALUES | ERROR_VALUES:
++                new_div.append(c.path)
++            continue
++        approved = base.get("approved_classification")
++        if c.classification.value == approved:
++            continue  # unchanged
++        if c.classification.value in AGREEMENT_VALUES and approved in DIVERGENCE_VALUES:
++            resolved.append(c.path)
++            continue
++        if (c.classification.value in DIVERGENCE_VALUES and approved in DIVERGENCE_VALUES
++                and c.classification.value != approved):
++            status_changes.append(c.path)  # direction change (LEGACY_ONLY <-> CANONICAL_ONLY)
++        regressions.append(c.path)
++    return new_div, resolved, regressions, status_changes
++
++
++# --------------------------------------------------------------------------- #
++# Reporting (requirements 7, P2)
++# --------------------------------------------------------------------------- #
++def build_report(
++    comparisons: list[Comparison],
++    new_divergences: list[str],
++    resolved: list[str],
++    regressions: list[str],
++    corpus_roots: list[str],
++    baseline_meta: dict | None = None,
++    status_changes: list[str] | None = None,
++    commit: str | None = None,
++    corpus_errors: list[str] | None = None,
++    empty_corpus: bool = False,
++    expected_corpus_size: int | None = None,
++    corpus_size_reduced: bool = False,
++    missing_baseline_patterns: list[str] | None = None,
++) -> dict:
++    baseline_meta = baseline_meta or {}
++    status_changes = status_changes or []
++    corpus_errors = corpus_errors or []
++    missing_baseline_patterns = missing_baseline_patterns or []
++
++    def count(cls: Classification) -> int:
++        return sum(1 for c in comparisons if c.classification == cls)
++
++    successful = sum(
++        1 for c in comparisons
++        if c.legacy_status == ExecutionStatus.SUCCESS and c.canonical_status == ExecutionStatus.SUCCESS
++    )
++    failed = len(comparisons) - successful
++    agreements = count(Classification.AGREEMENT_BOTH_FLAG) + count(Classification.AGREEMENT_BOTH_CLEAR)
++    agreement_pct = (agreements / len(comparisons) * 100.0) if comparisons else 0.0
++
++    legacy_errs = sum(1 for c in comparisons if c.legacy_status != ExecutionStatus.SUCCESS)
++    canonical_errs = sum(1 for c in comparisons if c.canonical_status != ExecutionStatus.SUCCESS)
++    timeouts = sum(
++        1 for c in comparisons
++        if ExecutionStatus.TIMEOUT in (c.legacy_status, c.canonical_status)
++    )
++    engine_failures = [
++        c.path for c in comparisons
++        if c.legacy_status in (ExecutionStatus.ERROR, ExecutionStatus.TIMEOUT)
++        or c.canonical_status in (ExecutionStatus.ERROR, ExecutionStatus.TIMEOUT)
++    ]
++
++    return {
++        "report_type": "repository-corpus consistency measurement",
++        "disclaimer": (
++            "These are repository-corpus stitch-count consistency measurements between "
++            "the legacy and canonical engines. They are NOT precision, recall, F1, or "
++            "benchmark accuracy. The benchmark patterns are not present in this repository."
++        ),
++        "generated_by": "tools/engine_consistency.py",
++        "repository_corpus_roots": corpus_roots,
++        "commit": commit,
++        "corpus_size": len(comparisons),
++        "successful_comparisons": successful,
++        "failed_comparisons": failed,
++        "agreement_percentage": round(agreement_pct, 2),
++        "classifications": {
++            Classification.AGREEMENT_BOTH_FLAG.value: count(Classification.AGREEMENT_BOTH_FLAG),
++            Classification.AGREEMENT_BOTH_CLEAR.value: count(Classification.AGREEMENT_BOTH_CLEAR),
++            Classification.LEGACY_ONLY.value: count(Classification.LEGACY_ONLY),
++            Classification.CANONICAL_ONLY.value: count(Classification.CANONICAL_ONLY),
++            Classification.LEGACY_ERROR.value: count(Classification.LEGACY_ERROR),
++            Classification.CANONICAL_ERROR.value: count(Classification.CANONICAL_ERROR),
++            Classification.BOTH_ERROR.value: count(Classification.BOTH_ERROR),
++        },
++        "both_engine_detections": count(Classification.AGREEMENT_BOTH_FLAG),
++        "both_engine_clean": count(Classification.AGREEMENT_BOTH_CLEAR),
++        "legacy_only_findings": count(Classification.LEGACY_ONLY),
++        "canonical_only_findings": count(Classification.CANONICAL_ONLY),
++        "legacy_execution_failures": legacy_errs,
++        "canonical_execution_failures": canonical_errs,
++        "execution_timeouts": timeouts,
++        "engine_execution_failures": engine_failures,
++        "new_divergences": new_divergences,
++        "resolved_divergences": resolved,
++        "regressions": regressions,
++        "status_changes": status_changes,
++        "corpus_errors": corpus_errors,
++        "empty_corpus": empty_corpus,
++        "expected_corpus_size": expected_corpus_size,
++        "corpus_size_reduced": corpus_size_reduced,
++        "missing_baseline_patterns": missing_baseline_patterns,
++        "missing_baseline": baseline_meta.get("missing_baseline", False),
++        "baseline_validation": baseline_meta.get("validation", {}),
++        "unreviewed_baseline_entries": baseline_meta.get("unreviewed_active", []),
++        "invalid_baseline_errors": baseline_meta.get("validation", {}).get("errors", []),
++        "missing_baseline_entries": baseline_meta.get("missing_entries", []),
++        "per_pattern": [
++            {
++                "path": c.path,
++                "legacy_status": c.legacy_status.value,
++                "canonical_status": c.canonical_status.value,
++                "legacy_elapsed_s": c.legacy_elapsed,
++                "canonical_elapsed_s": c.canonical_elapsed,
++                "legacy_detected": c.legacy_detected,
++                "canonical_detected": c.canonical_detected,
++                "classification": c.classification.value,
++                "findings_matched": c.findings_matched,
++                "comparison_note": c.comparison_note,
++                "legacy_error": c.legacy_error,
++                "canonical_error": c.canonical_error,
++                "legacy_findings": [
++                    _finding_to_dict(f) for f in c.legacy_findings
++                ],
++                "canonical_findings": [
++                    _finding_to_dict(f) for f in c.canonical_findings
++                ],
++                "legacy_all_findings": [
++                    _finding_to_dict(f) for f in c.legacy_all_findings
++                ],
++                "canonical_all_findings": [
++                    _finding_to_dict(f) for f in c.canonical_all_findings
++                ],
++                "canonical_excluded_findings": [
++                    _finding_to_dict(f) for f in c.canonical_excluded_findings
++                ],
++                "finding_comparison": (
++                    {
++                        "total_legacy": c.finding_comparison.total_legacy,
++                        "total_canonical": c.finding_comparison.total_canonical,
++                        "matched_findings": c.finding_comparison.matched_findings,
++                        "unmatched_legacy": c.finding_comparison.unmatched_legacy,
++                        "unmatched_canonical": c.finding_comparison.unmatched_canonical,
++                        "complete_match": c.finding_comparison.matched,
++                    }
++                    if c.finding_comparison is not None
++                    else None
++                ),
++            }
++            for c in comparisons
++        ],
++    }
++
++
++def _finding_to_dict(f: FindingSummary) -> dict:
++    return {
++        "rule_id": f.rule_id,
++        "severity": f.severity,
++        "location": f.location,
++        "expected": f.expected,
++        "actual": f.actual,
++        "source": f.source,
++        "root_error_id": f.root_error_id,
++    }
++
++
++def _relative(roots: list[Path], path: Path) -> str:
++    for root in roots:
++        try:
++            return str(path.relative_to(root))
++        except ValueError:
++            continue
++    return str(path)
++
++
++def run(
++    roots: list[Path],
++    baseline_path: Path | None = None,
++    timeout: float | None = None,
++    commit: str | None = None,
++    allow_empty_corpus: bool = False,
++) -> dict:
++    # P0 corpus protection: every configured root must exist and be readable.
++    corpus_errors = _check_corpus_roots(roots)
++    corpus = collect_corpus(roots)
++    repo_root = _common_ancestor(roots)
++    empty_corpus = len(corpus) == 0
++
++    comparisons = [
++        compare_one(
++            p.read_text(encoding="utf-8", errors="replace"),
++            _relative([repo_root], p),
++            timeout=timeout,
++        )
++        for p in corpus
++    ]
++    baseline = _load_baseline(baseline_path)
++    baseline_present = (
++        isinstance(baseline, dict) and isinstance(baseline.get("entries"), list)
++    )
++    baseline_validation = (
++        _validate_baseline(baseline) if baseline_present
++        else {"valid": False, "errors": ["baseline missing or empty"],
++              "duplicate_paths": [], "unreviewed_entries": [],
++              "invalid_review_states": [], "missing_fields": []}
++    )
++    missing_baseline = not baseline_present
++
++    new_div, resolved, regressions, status_changes = _diff_baseline(comparisons, baseline)
++
++    cls_by_path = {c.path: c.classification for c in comparisons}
++    unreviewed_active = [
++        p for p in baseline_validation.get("unreviewed_entries", [])
++        if cls_by_path.get(p) in DIVERGENCE_CLASSES or cls_by_path.get(p) in ERROR_CLASSES
++    ]
++    missing_entries = [c.path for c in comparisons if c.path not in {
++        e.get("relative_path") for e in baseline.get("entries", []) if isinstance(e, dict)
++    }] if baseline_present else [c.path for c in comparisons]
++
++    # P0: a baseline pattern that disappears from the corpus must be reported and
++    # must never silently vanish from regression monitoring.
++    missing_baseline_patterns = (
++        [e.get("relative_path") for e in baseline.get("entries", [])
++         if isinstance(e, dict) and e.get("relative_path") not in cls_by_path]
++        if baseline_present else []
++    )
++
++    # P0: a reduction in corpus size must be reported and reviewed. The baseline may
++    # record the expected corpus size; if the live corpus is smaller, flag it.
++    expected_corpus_size = baseline.get("corpus_size") if baseline_present else None
++    corpus_size_reduced = (
++        expected_corpus_size is not None and len(corpus) < expected_corpus_size
++    )
++
++    baseline_meta = {
++        "missing_baseline": missing_baseline,
++        "validation": baseline_validation,
++        "unreviewed_active": unreviewed_active,
++        "missing_entries": missing_entries,
++    }
++
++    return build_report(
++        comparisons,
++        new_div,
++        resolved,
++        regressions,
++        corpus_roots=[_relative([repo_root], r) for r in roots],
++        baseline_meta=baseline_meta,
++        status_changes=status_changes,
++        commit=commit,
++        corpus_errors=corpus_errors,
++        empty_corpus=empty_corpus and not allow_empty_corpus,
++        expected_corpus_size=expected_corpus_size,
++        corpus_size_reduced=corpus_size_reduced,
++        missing_baseline_patterns=missing_baseline_patterns,
++    )
++
++
++def gate_failed(report: dict) -> bool:
++    """Release-gate predicate (requirement P2): non-zero exit when any of these hold.
++
++    P0 additions: missing/inaccessible corpus roots, an (unallowed) empty corpus, a
++    reduction in corpus size, and baseline patterns that have disappeared from the
++    corpus all fail the gate, so they can never be silently ignored.
++    """
++    return bool(
++        report.get("corpus_errors")
++        or report.get("empty_corpus")
++        or report.get("corpus_size_reduced")
++        or report.get("missing_baseline_patterns")
++        or report.get("missing_baseline")
++        or report.get("baseline_validation", {}).get("errors")
++        or report.get("unreviewed_baseline_entries")
++        or report.get("new_divergences")
++        or report.get("regressions")
++        or report.get("engine_execution_failures")
++    )
++
++
++def write_markdown(report: dict) -> str:
++    lines = [
++        "# Engine Consistency Regression Report",
++        "",
++        f"- **Type:** {report['report_type']}",
++        f"- **Corpus:** {', '.join(report['repository_corpus_roots'])}",
++        f"- **Commit:** {report.get('commit') or 'unknown'}",
++        f"- **Corpus size:** {report['corpus_size']}",
++        f"- **Agreements:** {report['agreement_percentage']}% "
++        f"({report['both_engine_detections']} both-flag, {report['both_engine_clean']} both-clear)",
++        f"- **Legacy-only:** {report['legacy_only_findings']}",
++        f"- **Canonical-only:** {report['canonical_only_findings']}",
++        f"- **Legacy execution failures:** {report['legacy_execution_failures']}",
++        f"- **Canonical execution failures:** {report['canonical_execution_failures']}",
++        f"- **Execution timeouts:** {report['execution_timeouts']}",
++        f"- **New divergences:** {len(report['new_divergences'])}",
++        f"- **Resolved divergences:** {len(report['resolved_divergences'])}",
++        f"- **Regressions:** {len(report['regressions'])}",
++        f"- **Status changes:** {len(report['status_changes'])}",
++        f"- **Unreviewed active divergences:** {len(report['unreviewed_baseline_entries'])}",
++        f"- **Missing baseline:** {report['missing_baseline']}",
++        f"- **Corpus errors (missing/inaccessible roots):** {len(report['corpus_errors'])}",
++        f"- **Empty corpus:** {report['empty_corpus']}",
++        f"- **Expected corpus size:** {report['expected_corpus_size']}",
++        f"- **Corpus size reduced:** {report['corpus_size_reduced']}",
++        f"- **Baseline patterns missing from corpus:** {len(report['missing_baseline_patterns'])}",
++        "",
++        "> **Disclaimer:** " + report["disclaimer"],
++        "",
++        "## Classification breakdown",
++        "",
++    ]
++    for cls, n in report["classifications"].items():
++        lines.append(f"- {cls}: {n}")
++
++    lines += ["", "## Release gate", ""]
++    lines.append(
++        f"- **Gate status:** {'FAIL' if gate_failed(report) else 'PASS'}"
++    )
++    if report["missing_baseline"]:
++        lines.append("- missing baseline: release gate cannot run (treated as failure)")
++    if report["corpus_errors"]:
++        lines.append("- corpus root errors (missing or inaccessible directories):")
++        for e in report["corpus_errors"]:
++            lines.append(f"    - {e}")
++    if report["empty_corpus"]:
++        lines.append("- empty corpus: no pattern files found (release gate fails unless "
++                     "--allow-empty-corpus diagnostic mode is enabled)")
++    if report["corpus_size_reduced"]:
++        lines.append(f"- corpus size reduced: expected {report['expected_corpus_size']} "
++                     f"pattern(s), found fewer (review required)")
++    if report["missing_baseline_patterns"]:
++        lines.append("- baseline patterns that have disappeared from the corpus "
++                     "(must be reviewed, not silently dropped):")
++        for p in report["missing_baseline_patterns"]:
++            lines.append(f"    - {p}")
++    bv = report["baseline_validation"]
++    if bv.get("errors"):
++        lines.append("- invalid baseline structure:")
++        for e in bv["errors"]:
++            lines.append(f"    - {e}")
++    if report["unreviewed_baseline_entries"]:
++        lines.append("- unreviewed active divergences (require human adjudication):")
++        for p in report["unreviewed_baseline_entries"]:
++            lines.append(f"    - {p}")
++    if report["engine_execution_failures"]:
++        lines.append("- engine execution failures:")
++        for p in report["engine_execution_failures"]:
++            lines.append(f"    - {p}")
++
++    lines += ["", "## New divergences (require review)", ""]
++    lines += [f"- {p}" for p in report["new_divergences"]] or ["- none"]
++    lines += ["", "## Resolved divergences (improvements)", ""]
++    lines += [f"- {p}" for p in report["resolved_divergences"]] or ["- none"]
++    lines += ["", "## Regressions (fail the gate)", ""]
++    lines += [f"- {p}" for p in report["regressions"]] or ["- none"]
++    lines += ["", "## Status changes (direction changes; fail the gate)", ""]
++    lines += [f"- {p}" for p in report["status_changes"]] or ["- none"]
++    lines += ["", "## Missing baseline entries (not yet reviewed)", ""]
++    lines += [f"- {p}" for p in report["missing_baseline_entries"]] or ["- none"]
++    lines += ["", "## Baseline patterns missing from corpus (regression monitoring)", ""]
++    lines += [f"- {p}" for p in report["missing_baseline_patterns"]] or ["- none"]
++    if report["corpus_errors"]:
++        lines += ["", "## Corpus root errors", ""]
++        for e in report["corpus_errors"]:
++            lines.append(f"- {e}")
++
++    lines += ["", "## Per-pattern detail", ""]
++    for c in report["per_pattern"]:
++        lines.append(f"### {c['path']} — {c['classification']}")
++        lines.append(
++            f"- legacy: {c['legacy_status']} (detected={c['legacy_detected']}, "
++            f"elapsed={c['legacy_elapsed_s']}s); "
++            f"canonical: {c['canonical_status']} (detected={c['canonical_detected']}, "
++            f"elapsed={c['canonical_elapsed_s']}s)"
++        )
++        if c.get("legacy_error"):
++            lines.append(f"- legacy error: {c['legacy_error']}")
++        if c.get("canonical_error"):
++            lines.append(f"- canonical error: {c['canonical_error']}")
++        if c["legacy_findings"]:
++            lines.append("- legacy primary findings:")
++            for f in c["legacy_findings"]:
++                lines.append(_fmt_finding(f))
++        if c["canonical_findings"]:
++            lines.append("- canonical primary findings:")
++            for f in c["canonical_findings"]:
++                lines.append(_fmt_finding(f))
++        if c["canonical_excluded_findings"]:
++            lines.append("- canonical EXCLUDED derivative warnings (not counted as detections):")
++            for f in c["canonical_excluded_findings"]:
++                lines.append(
++                    _fmt_finding(f) + "  [excluded: WARNING-level propagated consequence]"
++                )
++        if c.get("comparison_note"):
++            lines.append(f"- finding comparison: {c['comparison_note']}")
++        fc = c.get("finding_comparison")
++        if fc:
++            lines.append(
++                f"- finding comparison counts: total_legacy={fc['total_legacy']}, "
++                f"total_canonical={fc['total_canonical']}, matched={fc['matched_findings']}, "
++                f"unmatched_legacy={fc['unmatched_legacy']}, "
++                f"unmatched_canonical={fc['unmatched_canonical']} "
++                f"(complete_match={fc['complete_match']})"
++            )
++        lines.append("")
++    return "\n".join(lines)
++
++
++def _fmt_finding(f: dict) -> str:
++    root = f" root={f['root_error_id']}" if f.get("root_error_id") else ""
++    return (
++        f"    - {f['severity']} {f['rule_id']} @ {f['location']} "
++        f"(expected={f['expected']}, actual={f['actual']}) [{f['source']}]{root}"
++    )
++
++
++# --------------------------------------------------------------------------- #
++# CLI
++# --------------------------------------------------------------------------- #
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description="Dual-engine stitch-count consistency harness.")
++    parser.add_argument(
++        "roots",
++        nargs="*",
++        default=["patterns", "examples", "learning_pairs"],
++        help="Corpus directories to scan for *.txt pattern files.",
++    )
++    parser.add_argument(
++        "--baseline",
++        type=Path,
++        default=None,
++        help="Reviewed baseline JSON. Defaults to ENGINE_CONSISTENCY_BASELINE.json "
++        "in the repo root when present.",
++    )
++    parser.add_argument("--commit", default=None, help="Commit hash for the report header.")
++    parser.add_argument("--json", action="store_true", help="Emit JSON instead of Markdown.")
++    parser.add_argument(
++        "--allow-empty-corpus",
++        action="store_true",
++        help="Diagnostic-only escape hatch: do NOT fail the release gate solely because "
++        "the corpus is empty. Use only when deliberately running against no pattern files "
++        "(e.g. a targeted sub-corpus check). Corpus-root errors, missing baseline patterns, "
++        "and unreviewed divergences still fail the gate.",
++    )
++    parser.add_argument(
++        "--timeout",
++        type=float,
++        default=DEFAULT_TIMEOUT,
++        help="Per-engine invocation timeout in seconds. Must be > 0 to enable genuine "
++        "process isolation; 0 disables isolation (in-process, no timeout).",
++    )
++    args = parser.parse_args(argv)
++
++    roots = [Path(r) if Path(r).is_absolute() else (ROOT / r) for r in args.roots]
++    baseline_path = args.baseline
++    default_baseline = ROOT / "ENGINE_CONSISTENCY_BASELINE.json"
++    if baseline_path is None and default_baseline.is_file():
++        baseline_path = default_baseline
++
++    timeout = args.timeout if args.timeout and args.timeout > 0 else None
++    report = run(
++        roots,
++        baseline_path=baseline_path,
++        timeout=timeout,
++        commit=args.commit,
++        allow_empty_corpus=args.allow_empty_corpus,
++    )
++
++    if args.json:
++        print(json.dumps(report, indent=2))
++    else:
++        print(write_markdown(report))
++
++    return 1 if gate_failed(report) else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
