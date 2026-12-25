@@ -11,6 +11,7 @@ a local self-platform PASS is never a global cross-platform release PASS.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from crochet_checker.verification.verify import (
     _stage_platform_aggregation,
     _validate_artifact,
 )
+
+import provenance_fakes as pf  # noqa: E402  (same test directory)
 
 REPO = Path(__file__).resolve().parents[2]
 CORPUS = str(REPO / "tests" / "verification" / "fixtures")
@@ -209,21 +212,41 @@ def test_missing_schema_version_rejected(tmp_path):
 def _aggregate(tmp_path, *, self_platform: bool = False,
                monkeypatch=None) -> VerificationRun:
     run = _run()
+    runner = fetcher = None
     if monkeypatch is not None:
         # Simulate a genuine GitHub Actions aggregate job: the runner-provided
         # trusted execution context of the SAME workflow run that produced
-        # the artifacts (run id / repository / commit / workflow / job).
+        # the artifacts (run id + attempt / repository / commit / workflow).
         monkeypatch.setenv("CI", "true")
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
         monkeypatch.setenv("GITHUB_RUN_ID", "555001")
+        monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
         monkeypatch.setenv("GITHUB_JOB", "machine-verification-aggregate")
         monkeypatch.setenv("GITHUB_WORKFLOW", _WF_NAME)
         monkeypatch.setenv("GITHUB_WORKFLOW_REF", _WF_REF)
         monkeypatch.setenv("GITHUB_REPOSITORY", _REPO_SLUG)
         monkeypatch.setenv("GITHUB_SHA", _SHA)
+        monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+        monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+        monkeypatch.setenv("GITHUB_API_URL", "https://api.github.com")
+        monkeypatch.setenv("GITHUB_TOKEN", "test-token")
         monkeypatch.setenv("RUNNER_NAME", "test-runner")
-    _stage_platform_aggregation(run, str(tmp_path), str(tmp_path / "artifacts"),
-                                self_platform)
+        env = dict(os.environ)
+        # Genuine harness: schema-accurate attestation + run-metadata fakes.
+        runner = pf.FakeAttestationRunner(env)
+        fetcher = pf.FakeApiFetcher(env)
+        art = tmp_path / "artifacts"
+        art.mkdir(parents=True, exist_ok=True)
+        for label in REQUIRED_PLATFORMS:
+            ap = art / f"platform-{label}.json"
+            op = pf.write_origin_record(art, label, pf.leg_env(env, label))
+            if ap.is_file():
+                runner.sign(ap)
+            runner.sign(op)
+    _stage_platform_aggregation(
+        run, str(tmp_path), str(tmp_path / "artifacts"), self_platform,
+        own_artifact_dir=str(tmp_path / "own-out"),
+        attestation_runner=runner, api_fetcher=fetcher)
     _determine_verdict(run, self_platform)
     return run
 
@@ -412,7 +435,7 @@ def test_mismatched_job_identity_rejected_by_provenance(tmp_path, monkeypatch):
     run = _aggregate(tmp_path, monkeypatch=monkeypatch)
     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
     assert run.platform_status["windows"] == "REJECTED_INVALID"
-    assert any("is not an expected job of this workflow" in c.detail
+    assert any("is not the platform matrix job" in c.detail
                for c in _fails(run)), _fails(run)
 
 

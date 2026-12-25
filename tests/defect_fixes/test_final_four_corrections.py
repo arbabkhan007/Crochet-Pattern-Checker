@@ -203,39 +203,37 @@ def test_missing_platform_evidence_still_incomplete_not_fail(tmp_path):
 
 
 # ===========================================================================
-# Defect 2 — P0: trusted CI artifact provenance (unit + workflow wiring)
+# Defect 2 — P0: authenticated CI artifact provenance (unit + workflow wiring)
 # ===========================================================================
 
-_TRUSTED_ENV = {
-    "GITHUB_ACTIONS": "true",
-    "GITHUB_RUN_ID": "424242",
-    "GITHUB_REPOSITORY": "arbabkhan007/Crochet-Pattern-Checker",
-    "GITHUB_SHA": "b" * 40,
-    "GITHUB_WORKFLOW": "Tests",
-    "GITHUB_WORKFLOW_REF": ("arbabkhan007/Crochet-Pattern-Checker/"
-                           ".github/workflows/tests.yml@refs/heads/main"),
-    "GITHUB_JOB": "machine-verification-aggregate",
-}
+import sys as _sys
+_sys.path.insert(0, str(REPO_ROOT / "tests" / "verification"))
+import provenance_fakes as pf  # noqa: E402
 
 
-def _provenance_artifact(**ci_overrides) -> dict:
-    ci = {"run_id": "424242", "job_id": "machine-verification",
-          "workflow": "Tests", "run_attempt": "1",
-          "repository": "arbabkhan007/Crochet-Pattern-Checker",
-          "commit_sha": "b" * 40,
-          "workflow_ref": ("arbabkhan007/Crochet-Pattern-Checker/"
-                           ".github/workflows/tests.yml@refs/heads/main")}
-    ci.update(ci_overrides)
-    return {
+def _genuine_artifact(tmp_path, label="linux", env=None, **artifact_overrides):
+    """Write a GENUINE platform artifact + attested origin record + signed
+    attestation for one platform, returning (path, runner, fetcher, env)."""
+    env = env or pf.trusted_env()
+    art = tmp_path / "art"
+    art.mkdir(parents=True, exist_ok=True)
+    runner = pf.FakeAttestationRunner(env)
+    fetcher = pf.FakeApiFetcher(env)
+    doc = {
         "schema_version": 2,
-        "platform": "linux",
-        "detected_os": {"system": "Linux", "release": "t", "machine": "x",
-                        "python": "3.12"},
+        "platform": label,
+        "detected_os": {"system": pf.RUNNER_OS_BY_LABEL[label]
+                        if label != "macos" else "Darwin",
+                        "release": "t", "machine": "x86_64", "python": "3.12"},
         "execution_context": "ci",
-        "runner": {"identity": "r", "hostname": "h", "is_ci": True,
-                   "os": "Linux"},
-        "ci": ci,
-        "source_revision": "b" * 40,
+        "runner": {"identity": "test-runner", "hostname": "host",
+                   "is_ci": True, "os": pf.RUNNER_OS_BY_LABEL[label]},
+        "ci": {"run_id": env["GITHUB_RUN_ID"], "job_id": "machine-verification",
+               "workflow": env["GITHUB_WORKFLOW"], "run_attempt": "1",
+               "repository": env["GITHUB_REPOSITORY"],
+               "commit_sha": env["GITHUB_SHA"],
+               "workflow_ref": env["GITHUB_WORKFLOW_REF"]},
+        "source_revision": env["GITHUB_SHA"],
         "engine_version": ENGINE_VERSION,
         "axiom_version": AXIOM_VERSION,
         "fixture_corpus_hash": "sha256:" + "0" * 64,
@@ -246,86 +244,142 @@ def _provenance_artifact(**ci_overrides) -> dict:
         "platform_verdict": FinalVerdict.MACHINE_VERIFIED_PASS.value,
         "generated_at": "2026-01-01T00:00:00+00:00",
     }
+    doc.update(artifact_overrides)
+    ap = art / f"platform-{label}.json"
+    ap.write_text(json.dumps(doc), encoding="utf-8")
+    op = pf.write_origin_record(art, label, pf.leg_env(env, label))
+    runner.sign(ap)
+    runner.sign(op)
+    return ap, runner, fetcher, env
 
 
-def test_matching_provenance_is_established():
+def test_matching_provenance_is_established(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"), _provenance_artifact(), _TRUSTED_ENV)
-    assert probs == []
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
+    assert probs == [], probs
 
 
-def test_mismatched_run_id_is_rejected():
+def test_mismatched_run_id_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["ci"]["run_id"] = "111111"
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"),
-        _provenance_artifact(run_id="111111"), _TRUSTED_ENV)
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
     assert any("does not match the current workflow run" in p for p in probs)
 
 
-def test_mismatched_commit_sha_is_rejected():
+def test_mismatched_commit_sha_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["ci"]["commit_sha"] = "c" * 40
+    doc["source_revision"] = "c" * 40
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"),
-        _provenance_artifact(commit_sha="c" * 40), _TRUSTED_ENV)
-    assert any("does not match the current workflow commit" in p for p in probs)
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
+    assert any("does not match the current workflow commit" in p
+               for p in probs)
 
 
-def test_mismatched_repository_is_rejected():
+def test_mismatched_repository_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["ci"]["repository"] = "someone/else"
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"),
-        _provenance_artifact(repository="someone/else"), _TRUSTED_ENV)
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
     assert any("repository identity" in p for p in probs)
 
 
-def test_mismatched_job_identity_is_rejected():
+def test_mismatched_job_identity_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["ci"]["job_id"] = "not-a-trusted-job"
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"),
-        _provenance_artifact(job_id="not-a-trusted-job"), _TRUSTED_ENV)
-    assert any("is not an expected job of this workflow" in p for p in probs)
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
+    assert any("is not the platform matrix job" in p for p in probs)
 
 
-def test_mismatched_platform_identity_is_rejected():
-    doc = _provenance_artifact()
+def test_aggregate_job_cannot_impersonate_a_platform_artifact(tmp_path):
+    """An artifact claiming the aggregate job is rejected with an explicit
+    impersonation error — in the artifact JSON AND in the origin record."""
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["ci"]["job_id"] = "machine-verification-aggregate"
+    probs = verify_mod._validate_provenance(
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
+    assert any("cannot impersonate" in p for p in probs), probs
+
+    # ... and an ATTESTED origin record produced by the aggregate job is
+    # equally rejected (attestation is genuine, origin is not a matrix leg).
+    env2 = pf.trusted_env()
+    art = tmp_path / "art2"
+    art.mkdir(parents=True, exist_ok=True)
+    runner2 = pf.FakeAttestationRunner(env2)
+    fetcher2 = pf.FakeApiFetcher(env2)
+    doc2 = json.loads(path.read_text(encoding="utf-8"))
+    ap2 = art / "platform-linux.json"
+    ap2.write_text(json.dumps(doc2), encoding="utf-8")
+    op2 = pf.write_origin_record(
+        art, "linux", pf.leg_env(env2, "linux",
+                                 **{"GITHUB_JOB": "machine-verification-aggregate"}))
+    runner2.sign(ap2)
+    runner2.sign(op2)
+    probs2 = verify_mod._validate_provenance(
+        ap2, doc2, env2, attestation_runner=runner2, api_fetcher=fetcher2)
+    assert any("cannot impersonate" in p for p in probs2), probs2
+
+
+def test_mismatched_platform_identity_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
     doc["runner"]["os"] = "Windows"          # claims linux, runner Windows
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"), doc, _TRUSTED_ENV)
+        path, doc, env, attestation_runner=runner, api_fetcher=fetcher)
     assert any("runner OS identity" in p for p in probs)
 
 
-def test_fabricated_artifact_without_trusted_context_is_rejected():
+def test_fabricated_artifact_without_trusted_context_is_rejected(tmp_path):
+    path, runner, fetcher, env = _genuine_artifact(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"), _provenance_artifact(), env={})
+        path, doc, {}, attestation_runner=runner, api_fetcher=fetcher)
     assert any("provenance not established" in p for p in probs)
     probs = verify_mod._validate_provenance(
-        Path("platform-linux.json"), _provenance_artifact(),
-        env={"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "1"})  # incomplete
+        path, doc, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "1"},
+        attestation_runner=runner, api_fetcher=fetcher)
     assert any("context incomplete" in p for p in probs)
 
 
 def test_workflow_verification_step_uses_trusted_execution_context():
-    """The CI-side artifact verification ties artifacts to the runner-provided
-    execution context of the CURRENT run — not just non-empty self-reported
-    ids. (Same-run origin anchored in the Actions env; the implementation is
-    not cryptographic attestation and does not claim to be.)"""
+    """The CI-side artifact verification authenticates origin with the
+    GitHub-supported mechanisms — attestation + origin record + trusted run
+    metadata — via the SAME code the gate enforces internally."""
     text = WORKFLOW.read_text(encoding="utf-8")
     agg = text[text.index("machine-verification-aggregate:"):]
-    for token in ("GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY",
-                  "GITHUB_SHA", "GITHUB_WORKFLOW"):
-        assert token in agg, token
-    assert "commit_sha" in agg and "repository" in agg and "workflow" in agg
+    assert "authenticate_artifact_origin" in agg
+    assert "GITHUB_TOKEN" in agg
+    assert "attestations: read" in agg and "actions: read" in agg
+    assert "ARTIFACT ORIGIN AUTHENTICATION FAILED" in agg
+    # the matrix jobs genuinely attest their artifacts (GitHub-signed)
+    assert "actions/attest@v4" in text
+    assert "id-token: write" in text and "attestations: write" in text
+    assert "results/origin-*.json" in text
 
 
 def test_writer_records_runner_provided_provenance_fields(monkeypatch):
-    for key, val in _TRUSTED_ENV.items():
+    for key, val in pf.trusted_env().items():
         monkeypatch.setenv(key, val)
     monkeypatch.setenv("CI", "true")
     monkeypatch.setenv("RUNNER_OS", "Linux")
     run = _new_run()
     run.add("smoke", "present", "PASS", "checks present")
     art = verify_mod._build_platform_artifact(run, "linux", str(FIXTURES))
-    assert art["ci"]["run_id"] == "424242"
-    assert art["ci"]["repository"] == "arbabkhan007/Crochet-Pattern-Checker"
-    assert art["ci"]["commit_sha"] == "b" * 40
-    assert art["ci"]["workflow"] == "Tests"
-    assert art["ci"]["workflow_ref"].endswith(".github/workflows/tests.yml@refs/heads/main")
+    assert art["ci"]["run_id"] == pf.TRUSTED_RUN_ID
+    assert art["ci"]["repository"] == pf.TRUSTED_REPO
+    assert art["ci"]["commit_sha"] == pf.TRUSTED_SHA
+    assert art["ci"]["workflow"] == pf.TRUSTED_WORKFLOW
+    assert art["ci"]["workflow_ref"].endswith(
+        ".github/workflows/tests.yml@refs/heads/main")
     assert art["ci"]["job_id"] == "machine-verification-aggregate"
     assert art["runner"]["os"] == "Linux"
 
