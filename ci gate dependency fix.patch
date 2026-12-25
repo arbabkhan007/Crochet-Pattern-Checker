@@ -1,0 +1,13 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 7b042b1..f4c11f8 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -22,7 +22,7 @@ build = [
+     "PyMuPDF>=1.23",
+     "imageio-ffmpeg>=0.4.9",
+ ]
+-dev = ["pytest>=7.4", "pytest-cov>=4.1", "PyMuPDF>=1.23"]
++dev = ["pytest>=7.4", "pytest-cov>=4.1", "PyMuPDF>=1.23", "reportlab>=4.0"]
+ 
+ [project.scripts]
+ crochet-check = "crochet_checker.cli:main"
