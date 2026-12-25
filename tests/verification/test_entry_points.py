@@ -115,12 +115,25 @@ def test_strict_cli_default_is_incomplete_without_siblings():
 
 
 def _ci_env(run_id="777001", job="machine-verification"):
-    """Environment of a genuine CI job — used only to build authentic-shaped
-    test artifacts; the values are recorded by the gate itself, never faked
-    inside the artifact."""
+    """Environment of a genuine GitHub Actions job — used only to build
+    authentic-shaped test artifacts; the values are recorded by the gate
+    itself, never faked inside the artifact. The GITHUB_* fields are the
+    runner-provided trusted execution context provenance is anchored to."""
     return {**os.environ, "PYTHONPATH": str(REPO / "src"),
-            "CI": "true", "GITHUB_RUN_ID": run_id, "GITHUB_JOB": job,
-            "GITHUB_WORKFLOW": "Tests", "RUNNER_NAME": "test-runner"}
+            "CI": "true", "GITHUB_ACTIONS": "true",
+            "GITHUB_RUN_ID": run_id, "GITHUB_JOB": job,
+            "GITHUB_WORKFLOW": "Tests",
+            "GITHUB_WORKFLOW_REF": (f"arbabkhan007/Crochet-Pattern-Checker/"
+                                   ".github/workflows/tests.yml@refs/heads/main"),
+            "GITHUB_REPOSITORY": "arbabkhan007/Crochet-Pattern-Checker",
+            "GITHUB_SHA": _head_sha(),
+            "RUNNER_NAME": "test-runner"}
+
+
+def _head_sha() -> str:
+    out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(REPO),
+                         capture_output=True, text=True, timeout=10)
+    return out.stdout.strip() or ("0" * 39 + "1")
 
 
 def _run_gate_env(extra_args, env):
@@ -154,7 +167,9 @@ def _write_leg_artifacts(art_dir, base_doc, run_id="777001"):
         d["platform"] = plat
         d["detected_os"]["system"] = sysname
         d["ci"]["run_id"] = run_id
-        d["ci"]["job_id"] = f"machine-verification ({plat})"
+        # GITHUB_JOB is the YAML job id for every matrix leg — exactly what
+        # each real OS job of this workflow records.
+        d["ci"]["job_id"] = "machine-verification"
         (art_dir / f"platform-{plat}.json").write_text(json.dumps(d))
 
 

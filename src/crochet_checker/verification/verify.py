@@ -959,15 +959,29 @@ def _build_platform_artifact(run: VerificationRun, platform_name: str,
             "identity": runner_identity,
             "hostname": platform.node(),
             "is_ci": is_ci,
+            # RUNNER_OS as reported by the CI runner itself ("" locally):
+            # the platform identity of the job that executed this run.
+            "os": (env.get("RUNNER_OS") or ""),
         },
         "ci": {
             # Empty for local runs: local evidence can never satisfy the
-            # cross-platform aggregation requirements.
+            # cross-platform aggregation requirements. In GitHub Actions
+            # every field below is recorded from the runner-provided
+            # GITHUB_* execution context of THIS workflow run — never
+            # hand-supplied — so the aggregate job can re-verify that the
+            # artifact belongs to its own trusted run, repository, commit,
+            # workflow and job (see _validate_provenance).
             "run_id": (env.get("GITHUB_RUN_ID") or env.get("CI_PIPELINE_ID")
                        or env.get("BUILD_BUILDID") or ""),
             "job_id": (env.get("GITHUB_JOB") or env.get("CI_JOB_ID") or ""),
             "workflow": (env.get("GITHUB_WORKFLOW") or env.get("CI_JOB_NAME") or ""),
             "run_attempt": (env.get("GITHUB_RUN_ATTEMPT") or ""),
+            "run_number": (env.get("GITHUB_RUN_NUMBER") or ""),
+            "repository": (env.get("GITHUB_REPOSITORY") or ""),
+            "repository_id": (env.get("GITHUB_REPOSITORY_ID") or ""),
+            "commit_sha": (env.get("GITHUB_SHA") or ""),
+            "ref": (env.get("GITHUB_REF") or ""),
+            "workflow_ref": (env.get("GITHUB_WORKFLOW_REF") or ""),
         },
         "source_revision": _source_revision(),
         "engine_version": ENGINE_VERSION,
@@ -1010,7 +1024,11 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
     Returns a list of problems (empty = valid). Rejects missing/invalid
     fields, wrong-platform labels (JSON label vs runtime-detected OS),
     missing runner identity, missing CI run/job ids, non-CI execution
-    context, malformed revisions/hashes/summaries/timestamps.
+    context, missing CI repository/commit-sha/workflow provenance fields,
+    malformed revisions/hashes/summaries/timestamps. Structural validity is
+    necessary but NOT sufficient: _validate_provenance additionally ties the
+    artifact to the trusted GitHub Actions execution context of the current
+    run.
     """
     probs: List[str] = []
     name = path.name
@@ -1069,6 +1087,21 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
     if not str(ci.get("job_id") or "").strip():
         bad("missing CI job id")
 
+    # Trusted CI provenance fields (structurally required for CI-context
+    # artifacts): repository identity, the runner-reported commit SHA and
+    # the workflow identity. The aggregate job re-verifies these against its
+    # OWN trusted GitHub Actions execution context (_validate_provenance) —
+    # a non-empty string here is necessary but never sufficient.
+    if data.get("execution_context") == "ci":
+        if not str(ci.get("repository") or "").strip():
+            bad("missing CI repository identity (ci.repository)")
+        csha = str(ci.get("commit_sha") or "")
+        if not (len(csha) == 40 and all(c in "0123456789abcdef" for c in csha)):
+            bad(f"invalid/missing CI commit sha {csha!r} (expected 40-char "
+                "runner-reported GITHUB_SHA)")
+        if not str(ci.get("workflow") or "").strip():
+            bad("missing CI workflow identity (ci.workflow)")
+
     # Source revision: a real commit sha (never 'unknown' for aggregation).
     rev = str(data.get("source_revision") or "")
     if not (len(rev) == 40 and all(c in "0123456789abcdef" for c in rev)):
@@ -1121,6 +1154,136 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
     return probs
 
 
+# ---- trusted GitHub Actions provenance (defect fix) -------------------------
+#
+# Platform artifacts are JSON files: self-reported non-empty ids do NOT by
+# themselves establish provenance. The aggregate job runs INSIDE the same
+# GitHub Actions workflow run as the matrix jobs, so the runner itself
+# provides a trusted execution context (GITHUB_* environment variables) that
+# cannot be supplied by the artifact. _validate_provenance ties each
+# artifact to that context: same workflow run id, same repository, same
+# commit SHA, same workflow identity, an expected job identity of THIS
+# workflow, and a platform identity consistent with the runner OS. Stale,
+# copied, mismatched or manually fabricated artifacts are rejected. This
+# establishes same-run origin anchored in the runner-provided execution
+# context; it is NOT cryptographic attestation and is not claimed to be.
+
+# Job ids (the YAML keys, which is what GITHUB_JOB contains) that are allowed
+# to produce platform artifacts in .github/workflows/tests.yml: the matrix
+# job that runs on each OS and the aggregate job's own fresh artifact.
+_TRUSTED_CI_JOB_IDS = ("machine-verification", "machine-verification-aggregate")
+# The workflow file that defines the machine-verification jobs. When a
+# workflow_ref is recorded/available it must reference this file.
+_TRUSTED_WORKFLOW_FILE = ".github/workflows/tests.yml"
+# RUNNER_OS values GitHub Actions reports for each required platform.
+_RUNNER_OS_TO_LABEL = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
+
+
+def _trusted_ci_context(env) -> tuple:
+    """Return (context, "") when `env` is a trusted GitHub Actions execution
+    context, else (None, reason). Required: GITHUB_ACTIONS=true plus the
+    runner-provided run id, repository, commit SHA and workflow identity."""
+    if str(env.get("GITHUB_ACTIONS", "")).strip().lower() != "true":
+        return None, ("not running inside GitHub Actions (GITHUB_ACTIONS != "
+                      "'true') — the trusted CI execution context is "
+                      "unavailable, so CI artifact provenance cannot be "
+                      "established")
+    run_id = str(env.get("GITHUB_RUN_ID") or "").strip()
+    repository = str(env.get("GITHUB_REPOSITORY") or "").strip()
+    sha = str(env.get("GITHUB_SHA") or "").strip()
+    workflow = str(env.get("GITHUB_WORKFLOW") or "").strip()
+    missing = [name for name, val in (
+        ("GITHUB_RUN_ID", run_id), ("GITHUB_REPOSITORY", repository),
+        ("GITHUB_SHA", sha), ("GITHUB_WORKFLOW", workflow)) if not val]
+    if missing:
+        return None, ("trusted GitHub Actions context incomplete: runner "
+                      f"environment is missing {missing}")
+    if not (len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)):
+        return None, (f"trusted GitHub Actions context invalid: GITHUB_SHA "
+                      f"{sha!r} is not a 40-char commit sha")
+    return {
+        "run_id": run_id,
+        "repository": repository,
+        "sha": sha,
+        "workflow": workflow,
+        "workflow_ref": str(env.get("GITHUB_WORKFLOW_REF") or "").strip(),
+        "job": str(env.get("GITHUB_JOB") or "").strip(),
+    }, ""
+
+
+def _validate_provenance(path: Path, data: Any, env=None) -> List[str]:
+    """Tie ONE CI-context artifact to the trusted GitHub Actions execution
+    context of the current workflow run (`env`, default os.environ).
+
+    Returns provenance problems (empty = provenance established). An
+    artifact is accepted only when the validating process itself runs inside
+    GitHub Actions AND the artifact's recorded run id, repository, commit
+    SHA, workflow identity and job identity all match that trusted context,
+    and its platform identity is consistent with the runner OS when
+    recorded. Missing/mismatched context is rejected — never assumed.
+    """
+    if env is None:
+        env = os.environ
+    probs: List[str] = []
+    name = path.name
+    label = data.get("platform")
+
+    def bad(msg: str) -> None:
+        probs.append(f"{name}: {msg}")
+
+    ctx, reason = _trusted_ci_context(env)
+    if ctx is None:
+        bad(f"provenance not established — {reason}")
+        return probs
+
+    ci = data.get("ci") or {}
+    # 1. Expected workflow run: same run id as the trusted current run.
+    if str(ci.get("run_id") or "") != ctx["run_id"]:
+        bad(f"CI run id {ci.get('run_id')!r} does not match the current "
+            f"workflow run {ctx['run_id']!r} (stale or copied artifact)")
+    # 2. Repository identity: same repository as the trusted current run.
+    if str(ci.get("repository") or "") != ctx["repository"]:
+        bad(f"repository identity {ci.get('repository')!r} does not match the "
+            f"current repository {ctx['repository']!r}")
+    # 3. Commit SHA: the runner-reported GITHUB_SHA of this run.
+    csha = str(ci.get("commit_sha") or "")
+    if csha != ctx["sha"]:
+        bad(f"commit SHA {csha!r} does not match the current workflow commit "
+            f"{ctx['sha']!r} (stale, copied or fabricated artifact)")
+    # 3b. Self-consistency: the git-derived source revision must agree with
+    # the runner-reported commit sha (in a genuine Actions job the checkout
+    # is exactly GITHUB_SHA).
+    rev = str(data.get("source_revision") or "")
+    if rev != csha:
+        bad(f"source_revision {rev!r} does not match the recorded CI commit "
+            f"sha {csha!r}")
+    # 4. Workflow identity: same workflow (name) as the trusted current run.
+    if str(ci.get("workflow") or "") != ctx["workflow"]:
+        bad(f"workflow identity {ci.get('workflow')!r} does not match the "
+            f"current workflow {ctx['workflow']!r}")
+    wref = str(ci.get("workflow_ref") or "")
+    if ctx["workflow_ref"] and wref and wref != ctx["workflow_ref"]:
+        bad(f"workflow_ref {wref!r} does not match the current workflow_ref "
+            f"{ctx['workflow_ref']!r}")
+    if wref and _TRUSTED_WORKFLOW_FILE not in wref:
+        bad(f"workflow_ref {wref!r} does not reference the expected workflow "
+            f"file {_TRUSTED_WORKFLOW_FILE!r}")
+    # 5. Job identity: the artifact must come from an expected job of THIS
+    # workflow (the matrix job or the aggregate job), never an unknown job.
+    job = str(ci.get("job_id") or "")
+    if job not in _TRUSTED_CI_JOB_IDS:
+        bad(f"CI job identity {job!r} is not an expected job of this "
+            f"workflow {list(_TRUSTED_CI_JOB_IDS)}")
+    # 6. Platform identity: when the runner recorded RUNNER_OS, it must
+    # agree with the claimed platform label.
+    runner_os = str((data.get("runner") or {}).get("os") or "").strip()
+    if runner_os and label in _RUNNER_OS_TO_LABEL and \
+            runner_os != _RUNNER_OS_TO_LABEL[label]:
+        bad(f"runner OS identity {runner_os!r} does not match platform label "
+            f"{label!r} (expected {_RUNNER_OS_TO_LABEL[label]!r})")
+    return probs
+
+
 def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
                                 artifacts_dir: Optional[str],
                                 self_platform: bool = False,
@@ -1128,13 +1291,20 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
                                 ) -> None:
     """Write this platform's artifact and aggregate the required-platform matrix.
 
-    Evidence rules (V2, authentic platform evidence):
+    Evidence rules (V2, authentic platform evidence + trusted provenance):
       * Missing artifacts -> INCOMPLETE (evidence absent, never PASS).
       * Present-but-invalid artifacts -> FAIL (missing fields, wrong platform
         label vs runtime-detected OS, missing runner/CI ids, local-context
         evidence, malformed revision/hash/summary/timestamp, unparseable
         JSON, duplicate or misnamed files) — rejected evidence fails the
         aggregation, it does not vanish.
+      * Provenance -> an artifact is accepted as genuine CI evidence only when
+        _validate_provenance ties it to THIS run's trusted GitHub Actions
+        execution context (same run id / repository / commit SHA / workflow
+        identity / expected job identity / consistent platform identity).
+        Stale, copied, mismatched or manually fabricated artifacts are
+        rejected (FAIL). The check establishes same-run origin anchored in
+        the runner-provided context — it is not cryptographic attestation.
       * Cross-platform inconsistency (source revision / engine / axiom /
         fixture corpus / CI run id / stale timestamps) -> FAIL.
       * A failing platform verdict -> FAIL.
@@ -1206,6 +1376,11 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
                            f"(duplicate/misnamed artifact file)")
             continue
         file_probs = _validate_artifact(p, data)
+        if not file_probs and data.get("execution_context") == "ci":
+            # Structural fields are necessary but NOT sufficient: tie the
+            # artifact to the trusted GitHub Actions execution context of
+            # THIS workflow run (same run/repository/commit/workflow/job).
+            file_probs = _validate_provenance(p, data)
         if file_probs:
             # Bad evidence registers as present-but-invalid: the aggregation
             # reports FAIL (rejected), never INCOMPLETE (absent).
@@ -1346,8 +1521,15 @@ def _determine_verdict(run: VerificationRun, self_platform: bool) -> None:
                          "NOT executed here — a local PASS is never presented "
                          "as a global cross-platform release PASS")
         elif fails:
-            run.scope = ("cross-platform evidence rejected: one or more "
-                         "platform artifacts/consistency checks failed")
+            if any(c.category in ("stage_guard", "reporting") for c in fails):
+                run.scope = ("executed required verification stage(s) failed: "
+                             "an unexpected exception was raised while executing "
+                             "a required stage and is recorded as FAIL with the "
+                             "stage name, exception class, message and full "
+                             "traceback")
+            else:
+                run.scope = ("cross-platform evidence rejected: one or more "
+                             "platform artifacts/consistency checks failed")
         else:
             run.scope = ("cross-platform matrix incomplete: required platform "
                          "evidence missing or invalid")
@@ -1395,20 +1577,23 @@ def _verify_report_consistency(run: VerificationRun, out_dir: str) -> None:
 def _run_stage(run: VerificationRun, stage_name: str, fn, *args, **kwargs):
     """Run ONE verification stage failure-safely.
 
-    Any exception (corrupt fixture, unexpected bug, ...) becomes recorded
-    machine evidence — failed stage, exception type, message and traceback —
-    and the gate CONTINUES with the remaining stages so a final machine
-    verdict and reports are always produced. A stage that could not execute
-    is a required check that was not executed: recorded as INCOMPLETE
-    (never as a pass, and it can never improve the verdict).
+    An unexpected exception raised by an EXECUTED required verification
+    stage (corrupt fixture, unexpected bug, ...) is an executed required
+    check that FAILED: it is recorded as CHECK_FAIL machine evidence — the
+    failed stage name, exception class, message and full traceback — and the
+    gate still CONTINUES with the remaining independent stages so a final
+    machine verdict and reports are always produced. CHECK_INCOMPLETE is
+    reserved for required checks that genuinely could not be executed or
+    whose evidence could not be verified; a crashed executed stage is never
+    downgraded to INCOMPLETE and can never improve the verdict.
     """
     try:
         return fn(*args, **kwargs)
     except Exception as exc:  # noqa: BLE001 - captured as machine evidence
         tb = traceback.format_exc()
-        run.add("stage_guard", stage_name, CHECK_INCOMPLETE,
-                f"stage {stage_name!r} did not complete: "
-                f"{type(exc).__name__}: {exc}\ntraceback:\n{tb}")
+        run.add("stage_guard", stage_name, CHECK_FAIL,
+                f"stage {stage_name!r} raised an unexpected exception while "
+                f"executing: {type(exc).__name__}: {exc}\ntraceback:\n{tb}")
         return None
 
 

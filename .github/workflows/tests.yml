@@ -122,7 +122,28 @@ jobs:
           python - <<'PY'
           import json, os, sys
           expected = ("linux", "windows", "macos")
+          systems = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
           problems = []
+          env = os.environ
+          # Trusted execution context of THIS workflow run, provided by the
+          # GitHub Actions runner — never by the artifacts themselves. The
+          # artifact JSON fields are self-reported; comparing them against
+          # the runner-provided GITHUB_* context ties each artifact to the
+          # current run (same-run origin; not cryptographic attestation).
+          if str(env.get("GITHUB_ACTIONS", "")).lower() != "true":
+              print("ARTIFACT VERIFICATION FAILED (no aggregate PASS possible):")
+              print(" - not running inside GitHub Actions: trusted execution context unavailable")
+              sys.exit(1)
+          ctx = {
+              "run_id": str(env.get("GITHUB_RUN_ID") or ""),
+              "repository": str(env.get("GITHUB_REPOSITORY") or ""),
+              "sha": str(env.get("GITHUB_SHA") or ""),
+              "workflow": str(env.get("GITHUB_WORKFLOW") or ""),
+          }
+          for key, val in ctx.items():
+              if not val:
+                  problems.append(f"trusted execution context missing {key}")
+          trusted_jobs = ("machine-verification", "machine-verification-aggregate")
           for label in expected:
               path = os.path.join("ci-artifacts", f"platform-{label}.json")
               if not os.path.isfile(path):
@@ -147,11 +168,24 @@ jobs:
                       f"{data.get('execution_context')!r} — not a genuine "
                       "CI result")
               ci = data.get("ci") or {}
-              if not str(ci.get("run_id") or "").strip():
-                  problems.append(f"{path}: missing CI run id")
-              if not str(ci.get("job_id") or "").strip():
-                  problems.append(f"{path}: missing CI job id")
               runner = data.get("runner") or {}
+              # Provenance: tie the artifact to the trusted execution context
+              # of the CURRENT workflow run — run id, repository, commit SHA,
+              # workflow identity, expected job identity, platform identity.
+              if str(ci.get("run_id") or "") != ctx["run_id"]:
+                  problems.append(f"{path}: CI run id {ci.get('run_id')!r} does not match current workflow run {ctx['run_id']!r} (stale/copied)")
+              if str(ci.get("repository") or "") != ctx["repository"]:
+                  problems.append(f"{path}: repository identity {ci.get('repository')!r} does not match current repository {ctx['repository']!r}")
+              if str(ci.get("commit_sha") or "") != ctx["sha"]:
+                  problems.append(f"{path}: commit SHA {ci.get('commit_sha')!r} does not match current workflow commit {ctx['sha']!r}")
+              if str(data.get("source_revision") or "") != str(ci.get("commit_sha") or ""):
+                  problems.append(f"{path}: source_revision {data.get('source_revision')!r} does not match recorded commit sha {ci.get('commit_sha')!r}")
+              if str(ci.get("workflow") or "") != ctx["workflow"]:
+                  problems.append(f"{path}: workflow identity {ci.get('workflow')!r} does not match current workflow {ctx['workflow']!r}")
+              if str(ci.get("job_id") or "") not in trusted_jobs:
+                  problems.append(f"{path}: CI job identity {ci.get('job_id')!r} is not an expected job of this workflow {list(trusted_jobs)}")
+              if str(runner.get("os") or "") and str(runner.get("os")) != systems[label]:
+                  problems.append(f"{path}: runner OS identity {runner.get('os')!r} does not match platform label {label!r} (expected {systems[label]!r})")
               if not str(runner.get("identity") or "").strip():
                   problems.append(f"{path}: missing runner identity")
           if problems:
@@ -159,7 +193,7 @@ jobs:
               for p in problems:
                   print(" -", p)
               sys.exit(1)
-          print("All3 platform artifacts present, label-matched and CI-genuine.")
+          print("All 3 platform artifacts present, label-matched and tied to the trusted GitHub Actions execution context of this workflow run.")
           PY
       - name: Aggregate actual artifacts and apply final cross-platform verdict
         run: |

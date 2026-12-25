@@ -35,6 +35,14 @@ CORPUS = str(REPO / "tests" / "verification" / "fixtures")
 
 _SYSTEMS = {"linux": "Linux", "windows": "Windows", "macos": "Darwin"}
 
+# Trusted GitHub Actions execution context shared by the simulated aggregate
+# job and the artifacts it validates (same run/repository/commit/workflow —
+# exactly what a genuine same-run aggregate sees from the runner env).
+_REPO_SLUG = "arbabkhan007/Crochet-Pattern-Checker"
+_WF_NAME = "Tests"
+_WF_REF = f"{_REPO_SLUG}/.github/workflows/tests.yml@refs/heads/main"
+_SHA = vmod._source_revision()  # real git HEAD of this checkout
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -42,9 +50,14 @@ def _now() -> str:
 
 def _valid_artifact(label: str, *, revision: str | None = None,
                     run_id: str = "555001", generated_at: str | None = None,
-                    system: str | None = None) -> dict:
-    """A structurally valid CI-context artifact for one platform."""
-    return {
+                    system: str | None = None, commit_sha: str | None = None,
+                    job_id: str = "machine-verification",
+                    repository: str = _REPO_SLUG,
+                    workflow: str = _WF_NAME,
+                    runner_os: str | None = None) -> dict:
+    """A structurally valid CI-context artifact for one platform whose
+    provenance fields match the trusted simulated workflow run."""
+    doc = {
         "schema_version": 2,
         "platform": label,
         "detected_os": {
@@ -52,9 +65,13 @@ def _valid_artifact(label: str, *, revision: str | None = None,
             "release": "test", "machine": "x86_64", "python": "3.12",
         },
         "execution_context": "ci",
-        "runner": {"identity": "test-runner", "hostname": "host", "is_ci": True},
-        "ci": {"run_id": run_id, "job_id": f"job-{label}",
-               "workflow": "Tests", "run_attempt": "1"},
+        "runner": {"identity": "test-runner", "hostname": "host",
+                   "is_ci": True, "os": runner_os or ""},
+        "ci": {"run_id": run_id, "job_id": job_id,
+               "workflow": workflow, "run_attempt": "1",
+               "repository": repository,
+               "commit_sha": _SHA if commit_sha is None else commit_sha,
+               "workflow_ref": _WF_REF},
         "source_revision": (vmod._source_revision()
                             if revision is None else revision),
         "engine_version": ENGINE_VERSION,
@@ -68,6 +85,7 @@ def _valid_artifact(label: str, *, revision: str | None = None,
         "platform_verdict": FinalVerdict.MACHINE_VERIFIED_PASS.value,
         "generated_at": generated_at or _now(),
     }
+    return doc
 
 
 def _write(tmp: Path, label: str, doc: dict,
@@ -192,10 +210,17 @@ def _aggregate(tmp_path, *, self_platform: bool = False,
                monkeypatch=None) -> VerificationRun:
     run = _run()
     if monkeypatch is not None:
-        # Simulate a genuine CI aggregate job for the own-platform artifact.
+        # Simulate a genuine GitHub Actions aggregate job: the runner-provided
+        # trusted execution context of the SAME workflow run that produced
+        # the artifacts (run id / repository / commit / workflow / job).
         monkeypatch.setenv("CI", "true")
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
         monkeypatch.setenv("GITHUB_RUN_ID", "555001")
         monkeypatch.setenv("GITHUB_JOB", "machine-verification-aggregate")
+        monkeypatch.setenv("GITHUB_WORKFLOW", _WF_NAME)
+        monkeypatch.setenv("GITHUB_WORKFLOW_REF", _WF_REF)
+        monkeypatch.setenv("GITHUB_REPOSITORY", _REPO_SLUG)
+        monkeypatch.setenv("GITHUB_SHA", _SHA)
         monkeypatch.setenv("RUNNER_NAME", "test-runner")
     _stage_platform_aggregation(run, str(tmp_path), str(tmp_path / "artifacts"),
                                 self_platform)
@@ -248,7 +273,10 @@ def test_stale_mixed_run_ids_fail(tmp_path, monkeypatch):
     run = _aggregate(tmp_path, monkeypatch=monkeypatch)
     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
     fails = [c for c in run.checks if c.status == "FAIL"]
-    assert any("stale/mixed CI run ids" in c.detail for c in fails), fails
+    # The stale run id is rejected by provenance (mismatch against the
+    # trusted current run) — and would also trip cross-artifact mixing.
+    assert any(("does not match the current workflow run" in c.detail
+                or "stale/mixed CI run ids" in c.detail) for c in fails), fails
 
 
 def test_wrong_platform_label_fails_aggregation(tmp_path, monkeypatch):
@@ -272,7 +300,10 @@ def test_commit_mismatch_fails_aggregation(tmp_path, monkeypatch):
     run = _aggregate(tmp_path, monkeypatch=monkeypatch)
     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
     fails = [c for c in run.checks if c.status == "FAIL"]
-    assert any("source_revision mismatch" in c.detail for c in fails), fails
+    # The tampered revision is rejected by provenance (it disagrees with the
+    # runner-reported commit sha) — and would also trip the cross-artifact
+    # source_revision mismatch check.
+    assert any("source_revision" in c.detail for c in fails), fails
 
 
 def test_local_context_clones_fail_aggregation(tmp_path):
@@ -331,3 +362,87 @@ def test_verdict_precedence_fail_beats_incomplete_beats_pass():
     _determine_verdict(run, self_platform=False)
     # no platform matrix evidence -> never PASS
     assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
+
+
+# ---- trusted CI provenance (defect fix) ------------------------------------
+
+def _fails(run) -> list:
+    return [c for c in run.checks if c.status == "FAIL"]
+
+
+def test_mismatched_run_id_rejected_by_provenance(tmp_path, monkeypatch):
+    """An artifact whose run id is not the current trusted workflow run is
+    stale/copied evidence -> rejected -> FAIL (no PASS possible)."""
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        doc = _valid_artifact(label, run_id=("999999" if label == "macos"
+                                            else "555001"))
+        _write(art, label, doc)
+    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    assert run.platform_status["macos"] == "REJECTED_INVALID"
+    assert any("does not match the current workflow run" in c.detail
+               for c in _fails(run)), _fails(run)
+
+
+def test_mismatched_commit_sha_rejected_by_provenance(tmp_path, monkeypatch):
+    """An artifact whose recorded CI commit sha is not the current workflow
+    commit is stale/copied/fabricated -> rejected -> FAIL."""
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        doc = _valid_artifact(label, commit_sha=("a" * 40 if label == "windows"
+                                                 else _SHA))
+        _write(art, label, doc)
+    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    assert run.platform_status["windows"] == "REJECTED_INVALID"
+    assert any("does not match the current workflow commit" in c.detail
+               for c in _fails(run)), _fails(run)
+
+
+def test_mismatched_job_identity_rejected_by_provenance(tmp_path, monkeypatch):
+    """An artifact produced by a job that is not an expected job of this
+    workflow (here: an unknown job id) is rejected -> FAIL."""
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        doc = _valid_artifact(label, job_id=("some-random-job"
+                                            if label == "windows"
+                                            else "machine-verification"))
+        _write(art, label, doc)
+    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    assert run.platform_status["windows"] == "REJECTED_INVALID"
+    assert any("is not an expected job of this workflow" in c.detail
+               for c in _fails(run)), _fails(run)
+
+
+def test_mismatched_platform_identity_rejected_by_provenance(tmp_path,
+                                                            monkeypatch):
+    """An artifact whose runner OS identity contradicts its claimed platform
+    label is rejected -> FAIL (JSON label alone is never trusted)."""
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        ros = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}[label]
+        if label == "windows":
+            ros = "Linux"            # claims windows, runner says Linux
+        _write(art, label, _valid_artifact(label, runner_os=ros))
+    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    assert run.platform_status["windows"] == "REJECTED_INVALID"
+    assert any("runner OS identity" in c.detail for c in _fails(run)), \
+        _fails(run)
+
+
+def test_fabricated_ci_artifacts_rejected_outside_trusted_context(tmp_path):
+    """Manually fabricated CI-context artifacts validated OUTSIDE the trusted
+    GitHub Actions run (no GITHUB_* context in this process) can never be
+    accepted as genuine cross-platform evidence -> rejected -> FAIL."""
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        _write(art, label, _valid_artifact(label))
+    run = _aggregate(tmp_path, monkeypatch=None)   # no trusted CI env here
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    for label in REQUIRED_PLATFORMS:
+        assert run.platform_status[label] == "REJECTED_INVALID"
+    assert any("provenance not established" in c.detail for c in _fails(run)), \
+        _fails(run)

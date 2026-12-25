@@ -3,11 +3,12 @@
 Each test targets ONE defect area and proves the fix with real execution —
 no derived expectations from the production engine, no fabricated results:
 
-1. Release gate is failure-safe: every stage is guarded; a crashing stage
-   is recorded (name/type/message/traceback) as INCOMPLETE, independent
-   stages continue, and a final machine verdict + reports are ALWAYS
-   produced. Verdicts are only the three machine verdicts with
-   FAIL > INCOMPLETE > PASS precedence.
+1. Release gate is failure-safe: every stage is guarded; an executed required
+   stage that crashes is recorded (name/type/message/traceback) as FAIL,
+   independent stages continue, and a final machine verdict + reports are
+   ALWAYS produced. CHECK_INCOMPLETE is reserved for required checks that
+   genuinely could not be executed. Verdicts are only the three machine
+   verdicts with FAIL > INCOMPLETE > PASS precedence.
 2. Duplicate fixture IDs are a mandatory corpus failure — including a
    duplicate whose one member is invalid/unloadable — and the canonical
    stage fails on corpus-level errors, not just per-fixture results.
@@ -170,8 +171,9 @@ def test_gate_survives_corrupt_fixture_and_always_writes_final_report(tmp_path):
     run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
 
     assert run.verdict in MACHINE_VERDICTS
-    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value, (
-        "a corrupt fixture can never yield a release PASS")
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value, (
+        "a corrupt fixture is an executed corpus verification failure — it "
+        "must yield FAIL, never PASS and never a downgraded INCOMPLETE")
     # final reports exist and carry the same verdict
     data = json.loads((tmp_path / "out" / "verification.json").read_text(
         encoding="utf-8"))
@@ -186,9 +188,10 @@ def test_gate_survives_corrupt_fixture_and_always_writes_final_report(tmp_path):
 
 def test_stage_exception_recorded_and_independent_stages_continue(tmp_path,
                                                                   monkeypatch):
-    """An unexpected exception in ANY stage becomes recorded machine
-    evidence (stage, type, message, traceback) and the remaining stages
-    still run; the final verdict is never PASS with an incomplete stage."""
+    """An unexpected exception in an EXECUTED required stage is an executed
+    required check failure: it is recorded as FAIL (stage, type, message,
+    traceback) and the remaining independent stages still run; the final
+    verdict is MACHINE_VERIFIED_FAIL — never INCOMPLETE, never PASS."""
     corpus = _make_corpus(tmp_path)
 
     def _boom(run, *_args, **_kwargs):
@@ -210,21 +213,24 @@ def test_stage_exception_recorded_and_independent_stages_continue(tmp_path,
               if c.category == "stage_guard" and c.name == "regression"]
     assert guards, "the crashed stage must be recorded"
     guard = guards[0]
-    assert guard.status == CHECK_INCOMPLETE
+    # An executed required stage that crashed FAILED -> CHECK_FAIL.
+    assert guard.status == CHECK_FAIL
     assert "RuntimeError" in guard.detail
     assert "simulated stage crash" in guard.detail
     assert "traceback:" in guard.detail
     assert "Traceback (most recent call last)" in guard.detail
     # stages after the crashed one still executed
     assert ran_after == ["timeout"]
-    # never PASS while a required stage did not execute
-    assert run.verdict in MACHINE_VERDICTS
-    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value
-    # final reports still produced
+    # executed required check failure -> FAIL verdict (FAIL > INCOMPLETE > PASS)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+    # final reports still produced, carrying the same FAIL verdict
     assert (tmp_path / "out" / "verification.json").exists()
     data = json.loads((tmp_path / "out" / "verification.json").read_text(
         encoding="utf-8"))
     assert data["verdict"] == run.verdict
+    assert run.verdict in (
+        tmp_path / "out" / "ENGINE_FINAL_MACHINE_VERIFICATION_REPORT.md"
+        ).read_text(encoding="utf-8")
 
 
 def test_verdict_precedence_fail_over_incomplete_over_pass():
@@ -468,6 +474,13 @@ def test_aggregate_workflow_needs_every_required_job_and_separates_dirs():
     assert ("Verify all expected platform artifacts exist and are genuine "
             "CI results") in agg
     assert 'execution_context' in agg and 'run_id' in agg
+    # provenance: the workflow's verification step ties each artifact to the
+    # trusted GitHub Actions execution context of THIS run (run id,
+    # repository, commit SHA, workflow identity, job identity) — not just
+    # non-empty self-reported ids.
+    assert "GITHUB_RUN_ID" in agg and "GITHUB_REPOSITORY" in agg
+    assert "GITHUB_SHA" in agg and "GITHUB_WORKFLOW" in agg
+    assert "commit_sha" in agg and "repository" in agg
 
 
 def test_own_artifact_dir_never_overwrites_downloaded_artifact(tmp_path):
@@ -711,6 +724,12 @@ def test_review_pdf_pattern_runs_quality_pipeline_on_real_pdf():
         WEIGHTS["pdf_publication"]), "quality findings must deduct"
     # combined reports were rebuilt over the merged findings
     assert res["json_report"]["pattern_id"] == "pdf-real"
+    # extraction succeeded with text AND real pages were inspected, so the
+    # combined assessment itself is COMPLETE (completeness is not a pass
+    # verdict — the verdict above still reflects the confirmed quality FAIL)
+    assert res["assessment_complete"] is True
+    assert res["assessment_status"] == "COMPLETE"
+    assert res["incomplete_reasons"] == []
 
 
 def test_review_pdf_pattern_rejects_non_pdf_input():
@@ -746,11 +765,20 @@ def test_review_pdf_pattern_inspection_failure_is_not_assessed_not_pass(
     assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}, (
         "unassessed publication quality can never produce a complete PASS")
     assert "never publication proof" in quality["note"]
+    # assessment completeness reflects BOTH evidence sources
+    assert res["assessment_complete"] is False
+    assert res["assessment_status"] == "INCOMPLETE"
+    assert any("pdf_quality_not_assessed" in r
+               for r in res["incomplete_reasons"])
 
 
 def test_review_pdf_pattern_reports_extraction_failure(tmp_path, monkeypatch):
-    """An extraction failure is reported in the workflow result, never
-    silently converted into a pass."""
+    """A failed text extraction is never concealed by a successful visual
+    inspection: the COMBINED assessment is marked INCOMPLETE (final verdict
+    INSUFFICIENT_INFORMATION, assessment_complete False) — the test asserts
+    the verdict and the assessment completeness, not merely the presence of
+    an extraction error message. Visual inspection findings are preserved
+    and the extraction error stays visible."""
     import crochet_checker.pdf.extraction as extraction_mod
     from crochet_checker.pdf.extraction import ExtractionResult
 
@@ -764,5 +792,51 @@ def test_review_pdf_pattern_reports_extraction_failure(tmp_path, monkeypatch):
     quality = res["pdf_quality"]
     assert quality["extraction_status"] == "failed"
     assert quality["extraction_error"] == "simulated failure"
+    assert quality["text_checked"] is False
+    # the combined assessment is INCOMPLETE — asserted via verdict AND the
+    # explicit completeness fields, not just the error message
+    score = res["pattern_score"]
+    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
+    assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}
+    assert res["assessment_complete"] is False
+    assert res["assessment_status"] == "INCOMPLETE"
+    assert any("pdf_text_extraction_failed" in r
+               for r in res["incomplete_reasons"])
+    # the crochet-instruction categories were NOT genuinely assessed
+    for cat in ("stitch_arithmetic", "instruction_clarity",
+                "construction_assembly", "gauge_dimensions", "materials",
+                "cross_section"):
+        assert score["category_assessed"][cat] is False, cat
+    assert "stitch_arithmetic" in score["unassessed_categories"]
+    # the reason is visible in the verdict basis of the combined report
+    assert "PDF text extraction failed: simulated failure" in score["verdict_basis"]
+    assert "crochet instructions were not fully checked" in score["verdict_basis"]
+    # the visual inspection findings are preserved (inspection still ran)
+    assert quality["inspection_ran"] is True
+    assert score["category_assessed"]["pdf_publication"] is True
+    assert "pdf_publication" not in score["unassessed_categories"]
     # the review completed and recorded the failure honestly
     assert res["pattern_id"] == "pdf-no-text"
+    assert res["json_report"]["pattern_id"] == "pdf-no-text"
+
+
+def test_review_pdf_pattern_empty_extraction_is_incomplete(monkeypatch):
+    """Extraction that 'succeeds' but yields NO text means the crochet
+    instructions were not checked: the combined assessment is incomplete
+    (verdict INSUFFICIENT_INFORMATION), never a complete passing assessment."""
+    import crochet_checker.pdf.extraction as extraction_mod
+    from crochet_checker.pdf.extraction import ExtractionResult
+
+    monkeypatch.setattr(
+        extraction_mod, "extract_text",
+        lambda _d: ExtractionResult(status="success", text="", page_count=1))
+
+    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-empty-text"))
+
+    score = res["pattern_score"]
+    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
+    assert res["assessment_complete"] is False
+    assert res["assessment_status"] == "INCOMPLETE"
+    assert any("pdf_text_extraction_empty" in r
+               for r in res["incomplete_reasons"])
+    assert "crochet instructions were not fully checked" in score["verdict_basis"]
