@@ -53,6 +53,9 @@ from crochet_checker.verification.verify import (  # noqa: E402
     _determine_verdict,
     _stage_platform_aggregation,
 )
+from crochet_checker.verification.provenance import (  # noqa: E402
+    verify_trusted_run_metadata,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -396,3 +399,179 @@ def test_genuine_artifacts_from_all_three_platform_jobs_pass(tmp_path):
     assert all(v == "VERIFIED_PASS" for v in run.platform_status.values())
     assert "cross-platform release scope" in run.scope
     assert not [c for c in run.checks if c.status == "FAIL"]
+
+
+# ---------------------------------------------------------------------------
+# 7. trusted run metadata fails closed on missing / empty / ambiguous
+#    identity evidence (final metadata validation correction)
+# ---------------------------------------------------------------------------
+
+def _metadata(env, jobs=None, artifacts=None):
+    return {"jobs": jobs if jobs is not None else pf.genuine_jobs(env),
+            "artifacts": (artifacts if artifacts is not None
+                          else pf.genuine_artifacts(env)),
+            "run_id": env["GITHUB_RUN_ID"],
+            "run_attempt": env["GITHUB_RUN_ATTEMPT"]}
+
+
+def _artifact_index(artifacts, name="platform-ubuntu-latest"):
+    for i, a in enumerate(artifacts):
+        if a.get("name") == name:
+            return i
+    raise AssertionError(f"no artifact named {name!r} in fake metadata")
+
+
+def test_metadata_genuine_records_pass_guard():
+    """Guard: genuine, complete server-recorded metadata has no problems."""
+    env = pf.trusted_env()
+    assert verify_trusted_run_metadata("linux", env, _metadata(env)) == []
+
+
+def test_metadata_missing_workflow_run_object_fails_closed():
+    env = pf.trusted_env()
+    arts = pf.genuine_artifacts(env)
+    del arts[_artifact_index(arts)]["workflow_run"]
+    probs = verify_trusted_run_metadata(
+        "linux", env, _metadata(env, artifacts=arts))
+    assert any("carries no workflow_run object" in p and "fail closed" in p
+               for p in probs), probs
+
+
+def test_metadata_missing_workflow_run_id_fails_closed():
+    for bad in (None, ""):
+        env = pf.trusted_env()
+        arts = pf.genuine_artifacts(env)
+        wf = arts[_artifact_index(arts)]["workflow_run"]
+        if bad is None:
+            del wf["id"]
+        else:
+            wf["id"] = bad
+        probs = verify_trusted_run_metadata(
+            "linux", env, _metadata(env, artifacts=arts))
+        assert any("missing or empty workflow_run.id" in p and "fail closed" in p
+                   for p in probs), (bad, probs)
+
+
+def test_metadata_missing_workflow_run_head_sha_fails_closed():
+    for bad in (None, ""):
+        env = pf.trusted_env()
+        arts = pf.genuine_artifacts(env)
+        wf = arts[_artifact_index(arts)]["workflow_run"]
+        if bad is None:
+            del wf["head_sha"]
+        else:
+            wf["head_sha"] = bad
+        probs = verify_trusted_run_metadata(
+            "linux", env, _metadata(env, artifacts=arts))
+        assert any("missing or empty workflow_run.head_sha" in p
+                   and "fail closed" in p for p in probs), (bad, probs)
+
+
+def test_metadata_mismatched_workflow_run_id_is_rejected():
+    env = pf.trusted_env()
+    arts = pf.genuine_artifacts(env)
+    arts[_artifact_index(arts)]["workflow_run"]["id"] = 999999
+    probs = verify_trusted_run_metadata(
+        "linux", env, _metadata(env, artifacts=arts))
+    assert any("belongs to workflow run 999999" in p
+               and "not the current run" in p for p in probs), probs
+
+
+def test_metadata_mismatched_workflow_run_head_sha_is_rejected():
+    env = pf.trusted_env()
+    arts = pf.genuine_artifacts(env)
+    arts[_artifact_index(arts)]["workflow_run"]["head_sha"] = "d" * 40
+    probs = verify_trusted_run_metadata(
+        "linux", env, _metadata(env, artifacts=arts))
+    assert any("was built for commit" in p and "not the current commit" in p
+               for p in probs), probs
+
+
+def test_metadata_duplicate_matching_artifact_records_are_rejected():
+    env = pf.trusted_env()
+    arts = pf.genuine_artifacts(env)
+    arts.append(dict(arts[_artifact_index(arts)]))   # duplicate record
+    probs = verify_trusted_run_metadata(
+        "linux", env, _metadata(env, artifacts=arts))
+    assert any("exactly one matching platform artifact is required" in p
+               and "fail closed" in p for p in probs), probs
+
+
+def test_metadata_job_missing_run_id_fails_closed():
+    env = pf.trusted_env()
+    jobs = pf.genuine_jobs(env)
+    del jobs[0]["run_id"]
+    probs = verify_trusted_run_metadata("linux", env,
+                                        _metadata(env, jobs=jobs))
+    assert any("carries no run id" in p and "fail closed" in p
+               for p in probs), probs
+
+
+def test_metadata_job_mismatched_run_id_is_rejected():
+    env = pf.trusted_env()
+    jobs = pf.genuine_jobs(env)
+    jobs[0]["run_id"] = 999999
+    probs = verify_trusted_run_metadata("linux", env,
+                                        _metadata(env, jobs=jobs))
+    assert any("belongs to run 999999" in p and "not the current run" in p
+               for p in probs), probs
+
+
+def test_metadata_job_missing_run_attempt_fails_closed():
+    env = pf.trusted_env()
+    jobs = pf.genuine_jobs(env)
+    del jobs[0]["run_attempt"]
+    probs = verify_trusted_run_metadata("linux", env,
+                                        _metadata(env, jobs=jobs))
+    assert any("carries no run attempt" in p and "fail closed" in p
+               for p in probs), probs
+
+
+def test_metadata_job_mismatched_run_attempt_is_rejected():
+    env = pf.trusted_env()
+    jobs = pf.genuine_jobs(env)
+    jobs[0]["run_attempt"] = 2
+    probs = verify_trusted_run_metadata("linux", env,
+                                        _metadata(env, jobs=jobs))
+    assert any("belongs to run attempt 2" in p
+               and "not the current attempt" in p for p in probs), probs
+
+
+def test_metadata_duplicate_matching_jobs_are_rejected():
+    env = pf.trusted_env()
+    jobs = pf.genuine_jobs(env)
+    jobs.append(dict(jobs[0]))                       # duplicate job record
+    probs = verify_trusted_run_metadata("linux", env,
+                                        _metadata(env, jobs=jobs))
+    assert any("exactly one actual linux platform matrix job is required" in p
+               and "fail closed" in p for p in probs), probs
+
+
+def test_metadata_missing_trusted_context_fails_closed():
+    """If the trusted execution context itself lacks the run id, attempt or
+    commit SHA, nothing can match 'by default' — verification fails closed."""
+    env = pf.trusted_env()
+    full_env = dict(env)
+    for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA"):
+        env.pop(key)
+    probs = verify_trusted_run_metadata(
+        "linux", env, _metadata(full_env))
+    assert any("GITHUB_RUN_ID" in p and "fail closed" in p for p in probs), \
+        probs
+    assert any("GITHUB_RUN_ATTEMPT" in p and "fail closed" in p
+               for p in probs), probs
+    assert any("GITHUB_SHA" in p and "fail closed" in p for p in probs), probs
+
+
+def test_duplicate_artifact_record_rejects_authentication_end_to_end(tmp_path):
+    """Integration: duplicate server-recorded platform artifact makes the
+    full origin authentication of an otherwise genuine artifact fail."""
+    env, art, runner, fetcher, paths = _write_genuine(tmp_path)
+    dup_arts = pf.genuine_artifacts(env)
+    dup_arts.append(dict(dup_arts[_artifact_index(dup_arts)]))
+    dup_fetcher = pf.FakeApiFetcher(env, artifacts=dup_arts)
+    probs = _authenticate(paths["linux"], env, runner, dup_fetcher)
+    assert any("exactly one matching platform artifact is required" in p
+               for p in probs), probs
+    run = _aggregate_verdict(tmp_path, art, runner, dup_fetcher, env)
+    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value

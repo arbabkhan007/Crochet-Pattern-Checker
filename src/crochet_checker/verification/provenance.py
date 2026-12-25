@@ -371,18 +371,43 @@ def fetch_run_metadata(env, *, fetcher=None) -> Tuple[Optional[Dict[str, Any]],
 def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
                                 ) -> List[str]:
     """Bind the platform evidence to its ACTUAL matrix job via server-side
-    run metadata (never via self-reported artifact fields)."""
+    run metadata (never via self-reported artifact fields).
+
+    Every identity check FAILS CLOSED: a missing or empty workflow_run, run
+    id, commit SHA, job run id or job run attempt is itself a verification
+    failure — absence of identity evidence is never accepted as a match,
+    and ambiguous (duplicate) job or artifact records are rejected.
+    """
     problems: List[str] = []
     env = env or {}
     sha = str(env.get("GITHUB_SHA") or "")
     run_id = str(env.get("GITHUB_RUN_ID") or "")
+    run_attempt = str(env.get("GITHUB_RUN_ATTEMPT") or "")
 
     want_job = expected_job_name(label)
     want_label = PLATFORM_RUNNER_LABELS[label]
-    want_os = RUNNER_OS_VALUES[label]
 
-    # 1. The actual platform matrix job of THIS run/attempt must exist, must
-    #    have succeeded, and GitHub must record its runner label.
+    # 0. The trusted execution context itself must carry complete identity —
+    #    missing context values fail closed, they never match "by default".
+    if not run_id:
+        problems.append(
+            "trusted run metadata: current workflow run id (GITHUB_RUN_ID) "
+            "is missing from the trusted execution context — identity "
+            "evidence incomplete (fail closed)")
+    if not run_attempt:
+        problems.append(
+            "trusted run metadata: current workflow run attempt "
+            "(GITHUB_RUN_ATTEMPT) is missing from the trusted execution "
+            "context — identity evidence incomplete (fail closed)")
+    if not sha:
+        problems.append(
+            "trusted run metadata: current commit SHA (GITHUB_SHA) is "
+            "missing from the trusted execution context — identity "
+            "evidence incomplete (fail closed)")
+
+    # 1. Exactly one actual platform matrix job of THIS run AND attempt must
+    #    exist, must have succeeded, GitHub must record its runner label, and
+    #    the job must carry matching run id AND run attempt identity.
     matches = [j for j in metadata.get("jobs", [])
                if str(j.get("name") or "") == want_job]
     if not matches:
@@ -390,6 +415,12 @@ def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
             f"trusted run metadata: no job named {want_job!r} exists in run "
             f"{run_id} attempt {metadata.get('run_attempt')} — the {label} "
             "platform matrix job did not run in this workflow run")
+    elif len(matches) > 1:
+        problems.append(
+            f"trusted run metadata: {len(matches)} jobs named {want_job!r} "
+            f"exist in run {run_id} — exactly one actual {label} platform "
+            "matrix job is required (ambiguous identity evidence, fail "
+            "closed)")
     else:
         job = matches[0]
         if str(job.get("conclusion") or "") != "success":
@@ -403,14 +434,34 @@ def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
                 f"trusted run metadata: the actual {label} matrix job "
                 f"{want_job!r} ran on labels {labels!r} — GitHub does not "
                 f"record the {want_label!r} runner label for it")
-        job_run = str(job.get("run_id") or run_id)
-        if job_run != run_id:
+        # The job's own run identity must be PRESENT and must match — a
+        # missing value is never substituted by the current run id.
+        job_run_id = job.get("run_id")
+        if job_run_id is None or str(job_run_id) == "":
+            problems.append(
+                f"trusted run metadata: the actual {label} matrix job "
+                f"{want_job!r} carries no run id — its workflow run "
+                "identity cannot be established (fail closed)")
+        elif run_id and str(job_run_id) != run_id:
             problems.append(
                 f"trusted run metadata: the {label} matrix job belongs to "
-                f"run {job_run!r}, not the current run {run_id!r}")
+                f"run {job_run_id!r}, not the current run {run_id!r}")
+        job_run_attempt = job.get("run_attempt")
+        if job_run_attempt is None or str(job_run_attempt) == "":
+            problems.append(
+                f"trusted run metadata: the actual {label} matrix job "
+                f"{want_job!r} carries no run attempt — its workflow run "
+                "attempt identity cannot be established (fail closed)")
+        elif run_attempt and str(job_run_attempt) != run_attempt:
+            problems.append(
+                f"trusted run metadata: the {label} matrix job belongs to "
+                f"run attempt {job_run_attempt!r}, not the current attempt "
+                f"{run_attempt!r}")
 
-    # 2. The server-recorded artifact of the platform upload must exist in
-    #    this run, with the run's head_sha.
+    # 2. Exactly one server-recorded artifact of the platform upload must
+    #    exist in this run; its workflow_run.id and workflow_run.head_sha
+    #    must be PRESENT (never empty) and must exactly match the current
+    #    run id and commit SHA.
     want_artifact = f"platform-{want_label}"
     arts = [a for a in metadata.get("artifacts", [])
             if str(a.get("name") or "") == want_artifact]
@@ -418,18 +469,42 @@ def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
         problems.append(
             f"trusted run metadata: no server-recorded artifact named "
             f"{want_artifact!r} exists in run {run_id}")
+    elif len(arts) > 1:
+        problems.append(
+            f"trusted run metadata: {len(arts)} server-recorded artifacts "
+            f"named {want_artifact!r} exist in run {run_id} — exactly one "
+            "matching platform artifact is required (ambiguous artifact "
+            "identity, fail closed)")
     else:
-        wf_run = arts[0].get("workflow_run") or {}
-        if str(wf_run.get("id") or "") not in ("", run_id):
+        wf_run = arts[0].get("workflow_run")
+        if not isinstance(wf_run, dict) or not wf_run:
             problems.append(
-                f"trusted run metadata: artifact {want_artifact!r} belongs to "
-                f"workflow run {wf_run.get('id')!r}, not the current run "
-                f"{run_id!r}")
-        head_sha = str(wf_run.get("head_sha") or "")
-        if head_sha and sha and head_sha != sha:
-            problems.append(
-                f"trusted run metadata: artifact {want_artifact!r} was built "
-                f"for commit {head_sha!r}, not the current commit {sha!r}")
+                f"trusted run metadata: artifact {want_artifact!r} carries "
+                "no workflow_run object — its originating workflow run "
+                "cannot be established (fail closed)")
+        else:
+            wf_id = wf_run.get("id")
+            if wf_id is None or str(wf_id) == "":
+                problems.append(
+                    f"trusted run metadata: artifact {want_artifact!r} has "
+                    "a missing or empty workflow_run.id — its originating "
+                    "workflow run cannot be established (fail closed)")
+            elif run_id and str(wf_id) != run_id:
+                problems.append(
+                    f"trusted run metadata: artifact {want_artifact!r} "
+                    f"belongs to workflow run {wf_id!r}, not the current "
+                    f"run {run_id!r}")
+            head_sha = str(wf_run.get("head_sha") or "")
+            if not head_sha:
+                problems.append(
+                    f"trusted run metadata: artifact {want_artifact!r} has "
+                    "a missing or empty workflow_run.head_sha — its source "
+                    "commit cannot be established (fail closed)")
+            elif sha and head_sha != sha:
+                problems.append(
+                    f"trusted run metadata: artifact {want_artifact!r} was "
+                    f"built for commit {head_sha!r}, not the current commit "
+                    f"{sha!r}")
     return problems
 
 

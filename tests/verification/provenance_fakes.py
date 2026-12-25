@@ -188,6 +188,7 @@ def genuine_jobs(env, *, conclusions=None, labels_override=None,
             "conclusion": (conclusions or {}).get(label, "success"),
             "labels": (labels_override or {}).get(label, [runner_label]),
             "run_id": int(env["GITHUB_RUN_ID"]),
+            "run_attempt": int(env.get("GITHUB_RUN_ATTEMPT") or 1),
         })
     return jobs
 
