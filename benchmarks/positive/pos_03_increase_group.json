@@ -1,0 +1,59 @@
+{
+  "fixture_id": "pos_03_increase_group",
+  "input": "R1: mr 6\nR2: (sc, inc) *3",
+  "input_hash": "sha256:7b98b238633610570d06bab2a0eb4ae4dfb22b87ed29d9846ed8e383a34f122a",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 9,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 9,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 9,
+    "per_round_endings": [
+      6,
+      9
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 6,
+        "remaining_input_after": 0,
+        "available_for_next_round": 6,
+        "ending": 6,
+        "note": "mr 6"
+      },
+      {
+        "rid": "R2",
+        "available": 6,
+        "consumed": 6,
+        "produced": 9,
+        "remaining_input_after": 0,
+        "available_for_next_round": 9,
+        "ending": 9,
+        "note": "per repeat: sc (c1,p1) + inc (c1,p2) = c2,p3; x3 = consume 6, produce 9; 6 available = 6 consumed"
+      }
+    ],
+    "status": "PASS: repeat math 3x(c2,p3)=(c6,p9), input exactly sufficient"
+  }
+}

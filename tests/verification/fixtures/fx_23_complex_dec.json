@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_23_complex_dec",
+  "input": "R1: mr 12\nR2: (dec, sc*2)*3",
+  "input_hash": "sha256:bafbf639c2a874aebd541c4fbcca0079df345c2870bb64a63f7a299a5182fede",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 12,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 12,
+      "ending": 9,
+      "consume_total": 12
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 9,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 9,
+    "per_round_endings": [
+      12,
+      9
+    ]
+  }
+}

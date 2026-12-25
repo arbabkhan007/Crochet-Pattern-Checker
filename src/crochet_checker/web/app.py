@@ -335,6 +335,49 @@ async def verify_pattern_axioms_endpoint(request: VerifyRequest):
     return proof.to_dict()
 
 
+class BatchPatternItem(BaseModel):
+    id: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class BatchVerifyRequest(BaseModel):
+    patterns: list[BatchPatternItem] = Field(min_length=1, max_length=100)
+
+
+@app.post("/api/verify/batch")
+async def verify_batch(request: BatchVerifyRequest):
+    """Batch verification through the ONE canonical deterministic engine (spec §16).
+
+    Returns the complete normalized ``EngineTrace.to_dict()`` for every
+    pattern so callers can compare full outputs — not just final counts —
+    against the in-process API and every other entry point.
+    """
+    from ..verification.engine import verify_text
+
+    results = []
+    for item in request.patterns:
+        try:
+            trace = verify_text(item.text, pid=item.id)
+            results.append({
+                "id": item.id,
+                "engine_status": trace.status,
+                "engine_trace": trace.to_dict(),
+                "error": None,
+            })
+        except Exception as exc:  # noqa: BLE001 - one bad pattern never crashes batch
+            results.append({
+                "id": item.id,
+                "engine_status": "EXECUTION_ERROR",
+                "engine_trace": None,
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+    return {
+        "count": len(results),
+        "engine": "crochet_checker.verification.engine.verify_text",
+        "results": results,
+    }
+
+
 @app.get("/api/verify/axioms")
 async def list_axioms(craft: str = "crochet"):
     """Catalog of axioms that would run for a given craft (generic + craft + DSL)."""

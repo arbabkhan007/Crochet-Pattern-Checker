@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_06_post",
+  "input": "R1: mr 4\nR2: fpdc *4",
+  "input_hash": "sha256:63b1a39c533cc3102f03c1928490257160277b06302a82b9b9a32577a2f21844",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 4,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 4,
+      "ending": 4,
+      "consume_total": 4
+    }
+  ],
+  "expected_consumption": 4,
+  "expected_production": 4,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 4,
+    "per_round_endings": [
+      4,
+      4
+    ]
+  }
+}

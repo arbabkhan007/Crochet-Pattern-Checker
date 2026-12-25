@@ -1,0 +1,48 @@
+{
+  "fixture_id": "fx_42_dec_spiral",
+  "input": "R1: mr 6\nR2: sc*6\nR3: sc*6\nR4: (sc, dec)*2",
+  "input_hash": "sha256:68b100c7a9475adf0dc731c888fb8acb553742401b189d6f9159e0fa82286331",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    },
+    {
+      "rid": "R3",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    },
+    {
+      "rid": "R4",
+      "start": 6,
+      "ending": 4,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 18,
+  "expected_production": 4,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 4,
+    "per_round_endings": [
+      6,
+      6,
+      6,
+      4
+    ]
+  }
+}

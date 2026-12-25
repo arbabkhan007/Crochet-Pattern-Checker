@@ -1,0 +1,66 @@
+{
+  "fixture_id": "neg_02_underflow",
+  "input": "R1: mr 6\nR2: dec*4",
+  "input_hash": "sha256:1b4af3315a1524cece2d78fbd3f635e9ad52945bb44354f28ebe6161360b38af",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 3,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 3,
+  "expected_root_cause_relationships": [
+    {
+      "location": "R2",
+      "rule": "A1-conservation",
+      "relationship": "original",
+      "evidence": "dec*4 nominally requires 8 input stitches (4 dec x 2); only 6 available -> input shortfall; 3 decs complete (consume 6, produce 3), 4th cannot execute"
+    }
+  ],
+  "expected": {
+    "status": "VERIFIED_FAIL",
+    "ending_count": 3,
+    "per_round_endings": [
+      6,
+      3
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 6,
+        "remaining_input_after": 0,
+        "available_for_next_round": 6,
+        "ending": 6,
+        "note": "mr 6"
+      },
+      {
+        "rid": "R2",
+        "available": 6,
+        "consumed": 6,
+        "produced": 3,
+        "remaining_input_after": 0,
+        "available_for_next_round": 3,
+        "ending": 3,
+        "note": "nominal demand 8 > 6 available. Completed: dec#1 (6->4, p1), dec#2 (4->2, p1), dec#3 (2->0, p1). dec#4 needs 2, has 0 -> impossible, execution stops. Actual consumed 6, produced 3."
+      }
+    ],
+    "status": "FAIL: round R2 demands 8 input stitches from 6 available (A1). Partial production 3 is the honest actual; it is NOT a pass."
+  }
+}

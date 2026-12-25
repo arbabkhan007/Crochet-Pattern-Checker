@@ -1,0 +1,59 @@
+{
+  "fixture_id": "pos_06_nested_repeat",
+  "input": "R1: mr 10\nR2: ((sc,inc)*2, sc)*2",
+  "input_hash": "sha256:af154034e5357d450a8e83fccbf10100d55dae99bd9bfa85cf0ea5821267b4ad",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 10,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 10,
+      "ending": 14,
+      "consume_total": 10
+    }
+  ],
+  "expected_consumption": 10,
+  "expected_production": 14,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 14,
+    "per_round_endings": [
+      10,
+      14
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 10,
+        "remaining_input_after": 0,
+        "available_for_next_round": 10,
+        "ending": 10,
+        "note": "mr 10"
+      },
+      {
+        "rid": "R2",
+        "available": 10,
+        "consumed": 10,
+        "produced": 14,
+        "remaining_input_after": 0,
+        "available_for_next_round": 14,
+        "ending": 14,
+        "note": "inner (sc,inc)*2 = (c4,p6); + sc = (c5,p7) per outer repeat; x2 = (c10,p14); 10 available = 10 consumed"
+      }
+    ],
+    "status": "PASS: nested repeat math 2x(c5,p7)=(c10,p14), input exactly sufficient"
+  }
+}

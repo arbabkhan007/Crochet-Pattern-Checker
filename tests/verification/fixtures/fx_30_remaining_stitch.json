@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_30_remaining_stitch",
+  "input": "R1: mr 7\nR2: sc*7",
+  "input_hash": "sha256:199b7134f97e4433b3f4731dd430c96e2c324565c2b329834366318f560f402b",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 7,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 7,
+      "ending": 7,
+      "consume_total": 7
+    }
+  ],
+  "expected_consumption": 7,
+  "expected_production": 7,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 7,
+    "per_round_endings": [
+      7,
+      7
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "fixture_id": "neg_07_declared_increase",
+  "input": "R1 end=8: mr 6\nR2: inc*6",
+  "input_hash": "sha256:8685ab8ef9aab9c8cb1720f345f287979d1149d0e4ddc93cd83248cced53b984",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 12,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 12,
+  "expected_root_cause_relationships": [
+    {
+      "location": "R1",
+      "rule": "A6-declared",
+      "relationship": "original",
+      "evidence": "declared end=8 but mr 6 actually produces 6 (declared 8 != actual 6)"
+    }
+  ],
+  "expected": {
+    "status": "VERIFIED_FAIL",
+    "ending_count": 12,
+    "per_round_endings": [
+      6,
+      12
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 6,
+        "remaining_input_after": 0,
+        "available_for_next_round": 6,
+        "ending": 6,
+        "declared": 8,
+        "note": "mr 6 produces 6; declared end=8 mismatches actual 6 -> root cause at R1"
+      },
+      {
+        "rid": "R2",
+        "available": 6,
+        "consumed": 6,
+        "produced": 12,
+        "remaining_input_after": 0,
+        "available_for_next_round": 12,
+        "ending": 12,
+        "note": "A7: starts from ACTUAL 6; inc*6 consumes 6, produces 12; round arithmetically correct"
+      }
+    ],
+    "status": "FAIL: only root cause is R1's declared mismatch (A6); R2 arithmetic is correct on the actual count."
+  }
+}

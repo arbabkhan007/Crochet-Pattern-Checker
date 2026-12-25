@@ -1,0 +1,11 @@
+{
+  "fixture_id": "amb_09_fn_conflicting_totals",
+  "input": "Altogether 20 stitches are worked. In total 24 stitches are needed.",
+  "input_hash": "sha256:47c3a7d75283fd334d578027ea48845920cf7adf9ec6ceca0630ae24e6f1ff97",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "expected_classifications": [
+    "CONTRADICTION"
+  ],
+  "forbidden_classifications": [],
+  "note": "FN regression: same-identity conflicting totals (different phrasing) MUST be caught."
+}

@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_17_declared_mismatch",
+  "input": "R1 end=99: mr 6\nR2: sc *6",
+  "input_hash": "sha256:35a8ef887e96847cbcf981e9f05368a03e363fc0cf4c79f629d82dceb0bcd793",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 6,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_FAIL",
+    "ending_count": 6,
+    "per_round_endings": [
+      6,
+      6
+    ]
+  }
+}

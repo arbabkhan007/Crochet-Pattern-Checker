@@ -1,0 +1,66 @@
+{
+  "fixture_id": "neg_04_malformed",
+  "input": "R1: mr 6\nR2: (sc, inc *3",
+  "input_hash": "sha256:c3e5e15d5753d081eed332e90088a96a411fd143ae4904d6fb57af5da09a5c46",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 0,
+      "consume_total": 0
+    }
+  ],
+  "expected_consumption": 0,
+  "expected_production": 0,
+  "expected_root_cause_relationships": [
+    {
+      "location": "R2",
+      "rule": "parse",
+      "relationship": "original",
+      "evidence": "unmatched '(' - malformed instruction; parse aborts before any execution"
+    }
+  ],
+  "expected": {
+    "status": "EXECUTION_ERROR",
+    "ending_count": 0,
+    "per_round_endings": [
+      6,
+      0
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 6,
+        "remaining_input_after": 0,
+        "available_for_next_round": 6,
+        "ending": 6,
+        "note": "line parses: mr 6 (documented value only; nothing executes because the pattern fails to parse)"
+      },
+      {
+        "rid": "R2",
+        "available": 6,
+        "consumed": 0,
+        "produced": 0,
+        "remaining_input_after": 6,
+        "available_for_next_round": 0,
+        "ending": 0,
+        "note": "malformed: '(sc, inc *3' has no closing ')' -> ParseError. Convention: failed round contributes ending 0, nothing is executed, consumption 0."
+      }
+    ],
+    "status": "EXECUTION_ERROR: parse failure is never a pass (A11). per_round_endings convention [6,0] per SCHEMA.md."
+  }
+}

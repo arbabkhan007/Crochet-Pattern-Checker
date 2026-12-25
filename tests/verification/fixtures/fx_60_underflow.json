@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_60_underflow",
+  "input": "R1: mr 6\nR2: dec*4",
+  "input_hash": "sha256:1b4af3315a1524cece2d78fbd3f635e9ad52945bb44354f28ebe6161360b38af",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_derived_crochet_semantics_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 3,
+      "consume_total": 0
+    }
+  ],
+  "expected_consumption": 0,
+  "expected_production": 3,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_FAIL",
+    "ending_count": 3,
+    "per_round_endings": [
+      6,
+      3
+    ]
+  }
+}

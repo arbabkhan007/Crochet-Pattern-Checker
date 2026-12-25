@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_13_nested_repeat",
+  "input": "R1: mr 10\nR2: ((sc, inc) *2, sc) *2",
+  "input_hash": "sha256:9aa2cdffa94f31dafd9cc502f53759a833f6ada33da829092c0f7004e38e0ccc",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 10,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 10,
+      "ending": 14,
+      "consume_total": 10
+    }
+  ],
+  "expected_consumption": 10,
+  "expected_production": 14,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 14,
+    "per_round_endings": [
+      10,
+      14
+    ]
+  }
+}

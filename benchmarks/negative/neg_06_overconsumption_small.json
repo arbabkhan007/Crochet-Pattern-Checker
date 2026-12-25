@@ -1,0 +1,66 @@
+{
+  "fixture_id": "neg_06_overconsumption_small",
+  "input": "R1: mr 4\nR2: sc*6",
+  "input_hash": "sha256:342de3746ee3b61e480e49edd2a93403ef03a4788b52afbe94b0162641cb3be8",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 4,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 4,
+      "ending": 4,
+      "consume_total": 4
+    }
+  ],
+  "expected_consumption": 4,
+  "expected_production": 4,
+  "expected_root_cause_relationships": [
+    {
+      "location": "R2",
+      "rule": "A1-conservation",
+      "relationship": "original",
+      "evidence": "sc*6 nominally requires 6 input stitches; only 4 available -> input shortfall; 4 scs complete (consume 4, produce 4), 5th cannot execute"
+    }
+  ],
+  "expected": {
+    "status": "VERIFIED_FAIL",
+    "ending_count": 4,
+    "per_round_endings": [
+      4,
+      4
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 4,
+        "remaining_input_after": 0,
+        "available_for_next_round": 4,
+        "ending": 4,
+        "note": "mr 4"
+      },
+      {
+        "rid": "R2",
+        "available": 4,
+        "consumed": 4,
+        "produced": 4,
+        "remaining_input_after": 0,
+        "available_for_next_round": 4,
+        "ending": 4,
+        "note": "nominal demand 6 > 4 available. Completed: sc #1-#4 (4->0, p4). sc #5 needs 1, has 0 -> impossible, execution stops. Actual consumed 4, produced 4."
+      }
+    ],
+    "status": "FAIL: round R2 demands 6 input stitches from 4 available (A1). Ending equals start because sc is count-neutral; the round still FAILS."
+  }
+}

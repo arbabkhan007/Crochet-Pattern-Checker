@@ -1,0 +1,228 @@
+{
+  "corpus": "crochet-pattern-checker adversarial benchmarks",
+  "version": "2.1.1",
+  "fixture_count": 22,
+  "derivation_rule": "All expected values are hand-derived (see benchmarks/manifests/SCHEMA.md and each fixture's hand_derivation block). The production engine is never used to generate expected answers. tests/adversarial/test_benchmark_integrity.py independently recalculates every arithmetic fixture before the corpus is accepted.",
+  "missing_historical_fixtures": [
+    "Abyssal Leviathan / Abyssal Emperor",
+    "Chrono-Titan (CP-ULTIMATE-002)",
+    "The Perfect Deception (CP-ULTIMATE-003)",
+    "13-Eyed Celestial Dragon",
+    "Classic Amigurumi Bear (partial)"
+  ],
+  "fixtures": [
+    {
+      "fixture_id": "amb_01_alternative_wording",
+      "path": "benchmarks/ambiguous/amb_01_alternative_wording.json",
+      "category": "ambiguous",
+      "file_sha256": "87f1f35736114635a1c04dc52a72ef11cc45697fe0cb42fe9a0ee3bc623c1cb6",
+      "input_sha256": "78a67184e6f8a66ce340653eaa934c2ee452a89378dfcae15705aacc28807d93",
+      "generation_method": "hand_authored",
+      "expected_status": [
+        "AMBIGUOUS",
+        "UNDERSPECIFIED"
+      ]
+    },
+    {
+      "fixture_id": "amb_02_approximate",
+      "path": "benchmarks/ambiguous/amb_02_approximate.json",
+      "category": "ambiguous",
+      "file_sha256": "d85716eefe8e14675f6978812a58f7c8f27ee9d7ee37e3b2054816ac678b2447",
+      "input_sha256": "2ac169b07608d516481cbbe035ec4df1340c19de8b1b8052c09c11f7c9f80357",
+      "generation_method": "hand_authored",
+      "expected_status": [
+        "AMBIGUOUS"
+      ]
+    },
+    {
+      "fixture_id": "amb_03_omitted_detail",
+      "path": "benchmarks/ambiguous/amb_03_omitted_detail.json",
+      "category": "ambiguous",
+      "file_sha256": "ed775e8e76b87976de0c9af55947fd0f906387f51bc989735dcb83d1ae22f10c",
+      "input_sha256": "f995e28a228f85dfcd87724cf549c82926d83ce5a894d0f399d4e7f8b3627ea0",
+      "generation_method": "hand_authored",
+      "expected_status": [
+        "UNDERSPECIFIED"
+      ]
+    },
+    {
+      "fixture_id": "amb_04_unsupported_technique",
+      "path": "benchmarks/ambiguous/amb_04_unsupported_technique.json",
+      "category": "ambiguous",
+      "file_sha256": "9723486ceee9b31c932de20476a26640d652fc4fa38b61edaa1a2636a2e1ba84",
+      "input_sha256": "15c37eb6f90ba849f44699f90801c7e5e6fe9b23f8406ce97e93eb51b4d957ba",
+      "generation_method": "hand_authored",
+      "expected_status": [
+        "UNSUPPORTED"
+      ]
+    },
+    {
+      "fixture_id": "amb_05_contradiction",
+      "path": "benchmarks/ambiguous/amb_05_contradiction.json",
+      "category": "ambiguous",
+      "file_sha256": "35d560f6b18b87ba912344adbb5a2bc283fb48c02396a08faf6c6c63be8fe171",
+      "input_sha256": "42c72a070e0bd1abf73b9088a1957658a605dbc4e1e33fe0b5568250c301f79c",
+      "generation_method": "hand_authored",
+      "expected_status": [
+        "CONTRADICTION"
+      ]
+    },
+    {
+      "fixture_id": "amb_06_component_totals",
+      "path": "benchmarks/ambiguous/amb_06_component_totals.json",
+      "category": "ambiguous",
+      "file_sha256": "28098c2eab25c1f617a5d4c2c133cf19d696ed2c699945f2b55d30aaba892a43",
+      "input_sha256": "962e32b1bc4c28cece1b2596e3edf84ed10e3271d497fe8841145fb38b039287",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": []
+    },
+    {
+      "fixture_id": "amb_07_different_units",
+      "path": "benchmarks/ambiguous/amb_07_different_units.json",
+      "category": "ambiguous",
+      "file_sha256": "69d6864aa56754fb8c8b292a1c0d9e5d85a822d8b4db0fef29114bcb39eaa22f",
+      "input_sha256": "321637df75885c7a3d94611333100eedf6fa1320ddf022e94a52c4907595258a",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": []
+    },
+    {
+      "fixture_id": "amb_08_approximate_total",
+      "path": "benchmarks/ambiguous/amb_08_approximate_total.json",
+      "category": "ambiguous",
+      "file_sha256": "5ea879474fbf71b5c05370a32cc0dfd5745cfce548c03574418d386beca0767f",
+      "input_sha256": "9b6088427407f0790b470150c600099aa1a9c8dc0de0af387f6bca195bf3280a",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": [
+        "AMBIGUOUS"
+      ]
+    },
+    {
+      "fixture_id": "amb_09_fn_conflicting_totals",
+      "path": "benchmarks/ambiguous/amb_09_fn_conflicting_totals.json",
+      "category": "ambiguous",
+      "file_sha256": "dd2292cf2c52dd0e3e4a57a3fa14af969fdd0edb300b1b733e6d1de0589f27c4",
+      "input_sha256": "47c3a7d75283fd334d578027ea48845920cf7adf9ec6ceca0630ae24e6f1ff97",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": [
+        "CONTRADICTION"
+      ]
+    },
+    {
+      "fixture_id": "neg_01_declared_mismatch",
+      "path": "benchmarks/negative/neg_01_declared_mismatch.json",
+      "category": "negative",
+      "file_sha256": "f35a3a6032990478758a08eac6b9d0e47edd865543f9a4610421607d2f20ea9e",
+      "input_sha256": "bbd1c457c0e801d5bd726e343fa4983016d03cc3c620ef9d1d632f871e4304c7",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_02_underflow",
+      "path": "benchmarks/negative/neg_02_underflow.json",
+      "category": "negative",
+      "file_sha256": "2bcb8c893761d389106e49fdb94632b342d2e5d66378a563c80858ad6b501118",
+      "input_sha256": "1b4af3315a1524cece2d78fbd3f635e9ad52945bb44354f28ebe6161360b38af",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_03_overconsumption",
+      "path": "benchmarks/negative/neg_03_overconsumption.json",
+      "category": "negative",
+      "file_sha256": "f219040b6809e00666fab0a97d07d1df58b872d4f3ca27ff89df388c31429b03",
+      "input_sha256": "20faab0d2efa46afbcf7f0bac73a1b414d55cb49f0c6fd91d7a3c72c4d8aee12",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_04_malformed",
+      "path": "benchmarks/negative/neg_04_malformed.json",
+      "category": "negative",
+      "file_sha256": "c8ad205f9a29f45b51e95f083b5ea6794ab271764ef4e70225b77a2efd9398c5",
+      "input_sha256": "c3e5e15d5753d081eed332e90088a96a411fd143ae4904d6fb57af5da09a5c46",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_05_propagation",
+      "path": "benchmarks/negative/neg_05_propagation.json",
+      "category": "negative",
+      "file_sha256": "bf66ff18d5f65b4e4862c1fcbf3d647187f3b141f6b929f40954e295b40bd58c",
+      "input_sha256": "e50824b84842f8a2aa31a20d55bc79d81f56334fe0cb6ce72f2f3e575f4ea184",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_06_overconsumption_small",
+      "path": "benchmarks/negative/neg_06_overconsumption_small.json",
+      "category": "negative",
+      "file_sha256": "2912d4f712af1ed34c313bc6287a554f378b7040b3ed838028e195360489b635",
+      "input_sha256": "342de3746ee3b61e480e49edd2a93403ef03a4788b52afbe94b0162641cb3be8",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "neg_07_declared_increase",
+      "path": "benchmarks/negative/neg_07_declared_increase.json",
+      "category": "negative",
+      "file_sha256": "3c0ff726d2c439ec30d52a34446bd44f613a905c3587891331825d783bf8a308",
+      "input_sha256": "8685ab8ef9aab9c8cb1720f345f287979d1149d0e4ddc93cd83248cced53b984",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_01_basic_ring",
+      "path": "benchmarks/positive/pos_01_basic_ring.json",
+      "category": "positive",
+      "file_sha256": "2b99397694cbe557ec65580c88a81fabe846e0a9c26824ea95144d9eee100c43",
+      "input_sha256": "8ae5134e14754dd7fbf3e44ac92134a3d40f1e37d1a73dc7ce1b307cabb7ad42",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_02_increase_round",
+      "path": "benchmarks/positive/pos_02_increase_round.json",
+      "category": "positive",
+      "file_sha256": "85e3ee1675675ee2be039d3cb9489ff48192b5202d1c30edc5022381a435541d",
+      "input_sha256": "45cff7236b8e563255854a7149a144fe8b31b97174d05c067f495cee873c380e",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_03_increase_group",
+      "path": "benchmarks/positive/pos_03_increase_group.json",
+      "category": "positive",
+      "file_sha256": "8496e81eabb830662c9b59cbaae61a9c232c4a82c5209a064547a69ed7d8d1bd",
+      "input_sha256": "7b98b238633610570d06bab2a0eb4ae4dfb22b87ed29d9846ed8e383a34f122a",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_04_decrease_group",
+      "path": "benchmarks/positive/pos_04_decrease_group.json",
+      "category": "positive",
+      "file_sha256": "5dae88c4f5dba9d2c18a4c1b75f09fb35e40f1a918220da0879579936e29e342",
+      "input_sha256": "f4418d88d8618aac47531388b549d6a11b82ec974e1d5d57e8501375a2f84dd7",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_05_multi_into",
+      "path": "benchmarks/positive/pos_05_multi_into.json",
+      "category": "positive",
+      "file_sha256": "255c67199655877ac3ea2b2cf72bf468d94de078ccfa196e8c78344aae7cc51a",
+      "input_sha256": "16ca5ff7b22c8ce32de594af047eb22a25e457c0b6133814f157eb0dfbe7624f",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    },
+    {
+      "fixture_id": "pos_06_nested_repeat",
+      "path": "benchmarks/positive/pos_06_nested_repeat.json",
+      "category": "positive",
+      "file_sha256": "0ab4f6f8b83b9e8d0367e91a6e6d818ee2945420eafb8cb6b562d901a79a77a9",
+      "input_sha256": "af154034e5357d450a8e83fccbf10100d55dae99bd9bfa85cf0ea5821267b4ad",
+      "generation_method": "hand_authored_paper_derivation_v2",
+      "expected_status": "VERIFIED_PASS"
+    }
+  ]
+}

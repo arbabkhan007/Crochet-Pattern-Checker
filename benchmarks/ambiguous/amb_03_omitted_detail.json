@@ -1,0 +1,10 @@
+{
+  "fixture_id": "amb_03_omitted_detail",
+  "input": "Sew the arms to the body where appropriate, symmetrically.",
+  "input_hash": "sha256:f995e28a228f85dfcd87724cf549c82926d83ce5a894d0f399d4e7f8b3627ea0",
+  "fixture_generation_method": "hand_authored",
+  "expected_classifications": [
+    "UNDERSPECIFIED"
+  ],
+  "note": "Omitted mechanical routing is underspecified, not mathematically impossible."
+}

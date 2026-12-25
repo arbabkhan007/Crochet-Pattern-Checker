@@ -1,0 +1,11 @@
+{
+  "fixture_id": "amb_06_component_totals",
+  "input": "Total of 24 stitches for the body. Total of 12 stitches for the head.",
+  "input_hash": "sha256:962e32b1bc4c28cece1b2596e3edf84ed10e3271d497fe8841145fb38b039287",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "expected_classifications": [],
+  "forbidden_classifications": [
+    "CONTRADICTION"
+  ],
+  "note": "FP regression: totals for DIFFERENT components are not a contradiction."
+}

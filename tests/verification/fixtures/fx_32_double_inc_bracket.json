@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_32_double_inc_bracket",
+  "input": "R1: mr 8\nR2: (inc*2, sc*2)*2",
+  "input_hash": "sha256:0a298cc872318efef2d8eb6ee3ed9517ccf43df458408eade004c5cb55d3276e",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 8,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 8,
+      "ending": 12,
+      "consume_total": 8
+    }
+  ],
+  "expected_consumption": 8,
+  "expected_production": 12,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 12,
+    "per_round_endings": [
+      8,
+      12
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "fixture_id": "fx_29_joined_rounds",
+  "input": "R1: mr 6\nR2: sc*6\nR3: sc*6",
+  "input_hash": "sha256:363fec125196b8980996658bec101ef0852c259c6f08a5fb30ab75c3606e837c",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    },
+    {
+      "rid": "R3",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 6,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 6,
+    "per_round_endings": [
+      6,
+      6,
+      6
+    ]
+  }
+}
