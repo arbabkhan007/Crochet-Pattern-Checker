@@ -231,6 +231,9 @@ def _aggregate(tmp_path, *, self_platform: bool = False,
         monkeypatch.setenv("GITHUB_API_URL", "https://api.github.com")
         monkeypatch.setenv("GITHUB_TOKEN", "test-token")
         monkeypatch.setenv("RUNNER_NAME", "test-runner")
+        # The real aggregate job runs on a Linux runner — mirror that
+        # explicitly so the test behaves identically on any host.
+        monkeypatch.setenv("RUNNER_OS", "Linux")
         env = dict(os.environ)
         # Genuine harness: schema-accurate attestation + run-metadata fakes.
         runner = pf.FakeAttestationRunner(env)
@@ -456,10 +459,21 @@ def test_mismatched_platform_identity_rejected_by_provenance(tmp_path,
         _fails(run)
 
 
-def test_fabricated_ci_artifacts_rejected_outside_trusted_context(tmp_path):
+def test_fabricated_ci_artifacts_rejected_outside_trusted_context(
+        tmp_path, monkeypatch):
     """Manually fabricated CI-context artifacts validated OUTSIDE the trusted
     GitHub Actions run (no GITHUB_* context in this process) can never be
-    accepted as genuine cross-platform evidence -> rejected -> FAIL."""
+    accepted as genuine cross-platform evidence -> rejected -> FAIL.
+
+    The trusted context is actively REMOVED from the environment so the test
+    is deterministic even when the test process itself runs inside a real
+    GitHub Actions job (whose runner provides a full GITHUB_* context)."""
+    for var in ("CI", "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT",
+                "GITHUB_JOB", "GITHUB_WORKFLOW", "GITHUB_WORKFLOW_REF",
+                "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_REF",
+                "GITHUB_SERVER_URL", "GITHUB_API_URL", "GITHUB_TOKEN",
+                "GH_TOKEN", "RUNNER_OS", "RUNNER_NAME"):
+        monkeypatch.delenv(var, raising=False)
     art = tmp_path / "artifacts"
     for label in REQUIRED_PLATFORMS:
         _write(art, label, _valid_artifact(label))

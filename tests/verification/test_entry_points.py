@@ -268,7 +268,11 @@ def _ci_env(run_id="777001", job="machine-verification"):
             "GITHUB_SERVER_URL": "https://github.com",
             "GITHUB_API_URL": f"http://127.0.0.1:{_API_PORT}",
             "GITHUB_TOKEN": "test-token",
-            "RUNNER_NAME": "test-runner"}
+            "RUNNER_NAME": "test-runner",
+            # Neutralize any RUNNER_OS leaked from a real GitHub Actions
+            # runner hosting this test process: the shared env carries no
+            # platform identity; each matrix leg sets its own below.
+            "RUNNER_OS": ""}
 
 
 def _head_sha() -> str:
@@ -315,6 +319,9 @@ def _write_leg_artifacts(art_dir, base_doc, run_id="777001"):
         # GITHUB_JOB is the YAML job id for every matrix leg — exactly what
         # each real OS job of this workflow records.
         d["ci"]["job_id"] = "machine-verification"
+        # Each leg's own recorded runner OS — exactly what the real matrix
+        # job of this platform writes (never the host runner's value).
+        d.setdefault("runner", {})["os"] = runner_os[plat]
         (art_dir / f"platform-{plat}.json").write_text(json.dumps(d))
         # The leg's own attested origin record (runner-provided env).
         leg_env = dict(base_env)
