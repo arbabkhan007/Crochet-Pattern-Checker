@@ -9,7 +9,6 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .generator import generate_pdf  # noqa: F401  (legacy text fallback)
 from ..visualization import measure_pattern
 
 ABBREVIATION_GLOSSARY = {

@@ -27,7 +27,7 @@
     },
     {
       "path": "src/crochet_checker/verification/stages.py",
-      "sha256": "b96a9e698923584fa3a8baaf8c715aa6a95b1bfd8a7542455f0354c131fceaad"
+      "sha256": "27ff6f79755bd0e5d5ef10e47477a798bcfb2d896367d5f88afd7a9dcf7ff432"
     },
     {
       "path": "src/crochet_checker/verification/limits.py",

@@ -1,0 +1,327 @@
+{
+  "schema_version": 2,
+  "platform": "linux",
+  "detected_os": {
+    "system": "Linux",
+    "release": "6.1.190+",
+    "machine": "x86_64",
+    "python": "3.13.18"
+  },
+  "execution_context": "local",
+  "runner": {
+    "identity": "e2b.local",
+    "hostname": "e2b.local",
+    "is_ci": false,
+    "os": ""
+  },
+  "ci": {
+    "run_id": "",
+    "job_id": "",
+    "workflow": "",
+    "run_attempt": "",
+    "run_number": "",
+    "repository": "",
+    "repository_id": "",
+    "commit_sha": "",
+    "ref": "",
+    "workflow_ref": ""
+  },
+  "source_revision": "462706cc71faa5e329c850eddc4ff0b2f6f8e335",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_corpus_hash": "sha256:73e1c24b4e1f432535f9534d6cdfa65e54916e6ed92aaf1365294b8e46fd8e9c",
+  "fixture_hashes": [
+    "sha256:56b674fc5c0600afd9de1210d48f7bf14c1126d51a32a73eacd7e23b6c7b73b2",
+    "sha256:45cff7236b8e563255854a7149a144fe8b31b97174d05c067f495cee873c380e",
+    "sha256:7b98b238633610570d06bab2a0eb4ae4dfb22b87ed29d9846ed8e383a34f122a",
+    "sha256:f4418d88d8618aac47531388b549d6a11b82ec974e1d5d57e8501375a2f84dd7",
+    "sha256:6731dc6178d28b551d142b53d28eca225aba1cfe0f7fa975593b7a570b7a2914",
+    "sha256:63b1a39c533cc3102f03c1928490257160277b06302a82b9b9a32577a2f21844",
+    "sha256:16ca5ff7b22c8ce32de594af047eb22a25e457c0b6133814f157eb0dfbe7624f",
+    "sha256:01e18b1ba5a22f1559faf6377c6ac5ceecaf2aa381ed3d7bac8ed5a4b3dcb905",
+    "sha256:cb614bbdbc32aced6e4ce48097ff80edd6d78c07377c6386e45b69836b912300",
+    "sha256:91c7246bc734c41b6ed23aed395bc9a66a545251ecfdaccf58657f70b6fdf984",
+    "sha256:2a70cc1a6b4e09ddb9e9e64d6ea7f94cedb36b5c34a17ac472dd29e09ddeb27f",
+    "sha256:8cd383d1bb7b853265bd4f62acc6a266a3f06d59373541cdca6630579373214d",
+    "sha256:9aa2cdffa94f31dafd9cc502f53759a833f6ada33da829092c0f7004e38e0ccc",
+    "sha256:9610eb1b0edf40bcee1f257554242e80e505bff30656a97d789eef50812cda7f",
+    "sha256:49684478a6bbb0638f4e6d6a123529e1777cbfb2d60b264e72d826680931f2f9",
+    "sha256:0f24d94f745649732fb52a28c989443d85d8479fb2ef76bdb916659c4a3e3e7b",
+    "sha256:35a8ef887e96847cbcf981e9f05368a03e363fc0cf4c79f629d82dceb0bcd793",
+    "sha256:bafbf639c2a874aebd541c4fbcca0079df345c2870bb64a63f7a299a5182fede",
+    "sha256:e069ba1940fd0d15a1b0e93a02e7753783f8d437c0e5e18e59ec01001a4284a7",
+    "sha256:aada27901dda483ee319b95fbff0b3e8ac7849e85a8c491f4ccb53d05979a24f",
+    "sha256:363fec125196b8980996658bec101ef0852c259c6f08a5fb30ab75c3606e837c",
+    "sha256:199b7134f97e4433b3f4731dd430c96e2c324565c2b329834366318f560f402b",
+    "sha256:1746f2d74967ad5948b2ffe830d5fa374ae5757750f5d59c42fffa0812c8cf1b",
+    "sha256:0a298cc872318efef2d8eb6ee3ed9517ccf43df458408eade004c5cb55d3276e",
+    "sha256:1ddceaef266cf7d505dc0dd97d7d2add0c58487a187f0c6257b0da90b693b1f8",
+    "sha256:5afece3e8c83502a5f9b1c3d3604a372316cc7d9dc4ce47fdab0ba7fa7bab38e",
+    "sha256:90b6dd629b184b401f96397590c19705722bb5544d30932a01a6c31adff95752",
+    "sha256:5ddec5bf56f101441a25bbae154a97593be9fe0b0615e9970b0aa376daeb0ea1",
+    "sha256:8638e7f12caaf1c9e246efbdf89314e184996b7d317755f7bcbaaee6a2d2cff8",
+    "sha256:67d099cc68ef40a7520da9cc357d34af3700995ab9fbfaa2669b1211f273a606",
+    "sha256:af8d2bc1de1484f4fce3696399552e14ff28d409782364e14263b8ce0d3b9311",
+    "sha256:68b100c7a9475adf0dc731c888fb8acb553742401b189d6f9159e0fa82286331",
+    "sha256:d33efd0fa095440493c0d69edf0f68f6f741ffec45db1eaa0bbff346c90aeb35",
+    "sha256:80ee2ae3ea685da8b0ecdfcbb3fee93b87b74f04740ad082a029724c57e283c4",
+    "sha256:94b00a760f82ff700df09b0df6d46dc8ad45cbca38c8e0e072634777b5b46d71",
+    "sha256:24f0deacc6c0a818941be89f942128030ed2eb375afeccc86b790cfdbf5771e5",
+    "sha256:1b4af3315a1524cece2d78fbd3f635e9ad52945bb44354f28ebe6161360b38af",
+    "sha256:20faab0d2efa46afbcf7f0bac73a1b414d55cb49f0c6fd91d7a3c72c4d8aee12",
+    "sha256:bbd1c457c0e801d5bd726e343fa4983016d03cc3c620ef9d1d632f871e4304c7",
+    "sha256:2fc95acaff7ddb119f49a17899759e730810ae63dd7b395b42068d66089999bd",
+    "sha256:4d59a3ee6c6462f2a2f3876056f012334d55fdb78a283e4ceef3837978ef559e",
+    "sha256:e50824b84842f8a2aa31a20d55bc79d81f56334fe0cb6ce72f2f3e575f4ea184"
+  ],
+  "test_results": {
+    "summary": {
+      "total": 42,
+      "passed": 42,
+      "failed": 0,
+      "incomplete": 0
+    },
+    "counts": {
+      "corpus_fixtures": 42,
+      "corpus_verified_pass": 42,
+      "axiom_evaluations": 440,
+      "axiom_pass": 299,
+      "axiom_fail": 8,
+      "axiom_not_applicable": 133,
+      "axiom_not_verified": 0,
+      "independent_total": 39,
+      "independent_agree": 39,
+      "independent_mismatch": 0,
+      "independent_corpus": 42,
+      "independent_fully_compared": 39,
+      "independent_divergent": 0,
+      "independent_unsupported": 1,
+      "independent_unexecuted": 2,
+      "independent_reference_errors": 0,
+      "independent_engine_crashes": 0,
+      "independent_coverage_pct": 92.86,
+      "independent_disagreements": "[{\"fixture_id\": \"fx_16_unsupported\", \"kind\": \"both-unsupported\", \"detail\": \"both engines UNSUPPORTED \\u2014 coverage recorded, excluded from agreement (rule 4)\"}, {\"fixture_id\": \"fx_63_malformed_bracket\", \"kind\": \"both-reject-agree\", \"detail\": \"both EXECUTION_ERROR with matching error classification/locations \\u2014 no execution to compare (not a verified match)\"}, {\"fixture_id\": \"fx_64_malformed_token\", \"kind\": \"both-reject-agree\", \"detail\": \"both EXECUTION_ERROR with matching error classification/locations \\u2014 no execution to compare (not a verified match)\"}]",
+      "cross_entry_checked": 42,
+      "production_entry_points_total": 6,
+      "production_entry_points_executed": 6,
+      "regression_total": 21,
+      "regression_passed": 21,
+      "regression_failed": 0,
+      "determinism_fixtures": 42
+    },
+    "checks": [
+      {
+        "category": "corpus",
+        "name": "corpus_integrity",
+        "status": "PASS"
+      },
+      {
+        "category": "fixture_schema",
+        "name": "schema_validation",
+        "status": "PASS"
+      },
+      {
+        "category": "axioms",
+        "name": "all_applicable_axioms_pass",
+        "status": "PASS"
+      },
+      {
+        "category": "independent",
+        "name": "reference_agreement",
+        "status": "PASS"
+      },
+      {
+        "category": "canonical",
+        "name": "engine_vs_fixture",
+        "status": "PASS"
+      },
+      {
+        "category": "cross_entry_point",
+        "name": "api_vs_isolated_process",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "cli",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "python_api",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "pdf_extraction",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "web_batch",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "visualizer_export",
+        "status": "PASS"
+      },
+      {
+        "category": "production_entry_point",
+        "name": "process_isolated",
+        "status": "PASS"
+      },
+      {
+        "category": "root_cause",
+        "name": "multiple_root_cause",
+        "status": "PASS"
+      },
+      {
+        "category": "root_cause",
+        "name": "multi_root_propagation",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "skip_reports_actual",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "consume_is_real",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "multiple_root_cause",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "multi_root_propagation",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "dedup_keeps_locations",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "context_dependent",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "exceptions_not_clean",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "declared_not_replacing",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "downstream_from_actual",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "comparison_keeps_distinct",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "unknown_op_not_passing",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "timeout_terminates",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "no_orphan_processes",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "windows_spawn_compatible",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "diagnostic_findings",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "parser_rejects_malformed",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "independent_parser_separate",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "parsers_agree_on_valid",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "parser_mutation_detected",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "missing_corpus_not_skipped",
+        "status": "PASS"
+      },
+      {
+        "category": "regression",
+        "name": "patterns_disappearing",
+        "status": "PASS"
+      },
+      {
+        "category": "timeout",
+        "name": "timeout_terminates",
+        "status": "PASS"
+      },
+      {
+        "category": "timeout",
+        "name": "no_orphan_processes",
+        "status": "PASS"
+      },
+      {
+        "category": "timeout",
+        "name": "windows_spawn_compatible",
+        "status": "PASS"
+      },
+      {
+        "category": "determinism",
+        "name": "all_fixtures_deterministic",
+        "status": "PASS"
+      },
+      {
+        "category": "axioms",
+        "name": "A10_determinism",
+        "status": "PASS"
+      },
+      {
+        "category": "release_artifacts",
+        "name": "canonical_axiom_doc",
+        "status": "PASS"
+      },
+      {
+        "category": "release_artifacts",
+        "name": "fixture_corpus",
+        "status": "PASS"
+      }
+    ]
+  },
+  "platform_verdict": "MACHINE_VERIFIED_PASS",
+  "generated_at": "2026-12-25T10:00:00.085819+00:00"
+}
