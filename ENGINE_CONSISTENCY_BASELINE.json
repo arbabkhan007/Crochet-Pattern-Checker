@@ -1,0 +1,164 @@
+{
+  "schema_version": 2,
+  "description": "Reviewed baseline of known divergences between the legacy and canonical stitch-count engines over the repository pattern corpus. A new divergence (not listed here) MUST fail the regression test until reviewed; a removed divergence (listed here but now an agreement) is reported as an improvement, not a failure. Direction changes (LEGACY_ONLY <-> CANONICAL_ONLY) and new engine errors are treated as regressions and fail the gate. Unreviewed active divergences fail the gate until a human promotes them to HUMAN_APPROVED / APPROVED_WITH_NOTE.",
+  "generated_at": "2026-12-11",
+  "repository_corpus_roots": ["patterns", "examples", "learning_pairs"],
+  "corpus_size": 57,
+  "automated_reviewer_marker": "automated-analysis (engine_consistency_harness)",
+  "disclaimer": "These are repository-corpus consistency measurements between the legacy and canonical engines, NOT precision, recall, F1, or benchmark accuracy. The benchmark patterns are not in this repository.",
+  "detection_policy": {
+    "legacy": "Structured CPC.STITCH.* findings from ValidationReport.findings, any severity (WARNING-level review findings such as LARGE_INCREASE_REVIEW are primary and counted).",
+    "canonical": "Structured CPC.STITCH.* findings from StitchCountReport.findings at severity ERROR/CRITICAL/REVIEW. WARNING-level propagated findings (SEQUENCE_BLOCKED, UNRESOLVED_COUNT) are excluded as derivative consequences of a primary error."
+  },
+  "review_states": {
+    "UNREVIEWED": "Documented by automated analysis only; NOT human-adjudicated; fails the release gate until promoted.",
+    "HUMAN_APPROVED": "A named human reviewer approved this divergence with a written justification.",
+    "APPROVED_WITH_NOTE": "A named human reviewer approved with a caveat noted in justification.",
+    "REJECTED": "A human reviewer rejected this as a divergence; it should not block the gate."
+  },
+  "entries": [
+    {
+      "relative_path": "patterns/duck_v1_as_received.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": false,
+      "canonical_detected": true,
+      "expected_legacy_classification": "CLEAR",
+      "expected_canonical_classification": "DETECTED",
+      "approved_classification": "CANONICAL_ONLY",
+      "legacy_findings": [],
+      "canonical_findings": [
+        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 0, "actual": 6}
+      ],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Canonical flags 6 unworked input stitches at the start of Piece 2, Round 4 (a round beginning without consuming the previous round's output, suggesting a missing join/transition). The legacy inline count path does not traverse multi-piece patterns with this unworked-input check and reports no stitch-count issue. Both v1 (as-received) and v2 (validated) exhibit the same Piece-2 Round-4 condition, so the divergence is stable across the correction. The unworked input may be intentional shaping rather than an error; canonical reports it deterministically as a review-worthy finding rather than asserting a hard error. NOT human-adjudicated.",
+      "explanation": "Canonical flags 6 unworked input stitches at the start of Piece 2, Round 4 (a round beginning without consuming the previous round's output, suggesting a missing join/transition). The legacy inline count path does not traverse multi-piece patterns with this unworked-input check and reports no stitch-count issue. Both v1 (as-received) and v2 (validated) exhibit the same Piece-2 Round-4 condition, so the divergence is stable across the correction. The unworked input may be intentional shaping rather than an error; canonical reports it deterministically as a review-worthy finding rather than asserting a hard error.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "patterns/duck_v2_validated.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": false,
+      "canonical_detected": true,
+      "expected_legacy_classification": "CLEAR",
+      "expected_canonical_classification": "DETECTED",
+      "approved_classification": "CANONICAL_ONLY",
+      "legacy_findings": [],
+      "canonical_findings": [
+        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 0, "actual": 6}
+      ],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Identical to duck_v1_as_received.txt: canonical flags Piece-2 Round-4 unworked input; legacy reports nothing. Stable across the validated correction. NOT human-adjudicated.",
+      "explanation": "Identical to duck_v1_as_received.txt: canonical flags Piece-2 Round-4 unworked input; legacy reports nothing. Stable across the validated correction.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "patterns/willow_bunny_lovey_v1_original.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": false,
+      "canonical_detected": true,
+      "expected_legacy_classification": "CLEAR",
+      "expected_canonical_classification": "DETECTED",
+      "approved_classification": "CANONICAL_ONLY",
+      "legacy_findings": [],
+      "canonical_findings": [
+        {"rule_id": "CPC.STITCH.OVERCONSUMPTION", "severity": "ERROR", "location": "Round 4", "expected": 12, "actual": 18},
+        {"rule_id": "CPC.STITCH.STATED_COUNT_MISMATCH", "severity": "ERROR", "location": "Pattern 2: Round 4", "expected": 12, "actual": 9},
+        {"rule_id": "CPC.STITCH.OVERCONSUMPTION", "severity": "ERROR", "location": "Pattern 2: Round 9", "expected": 9, "actual": 12}
+      ],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "This is the ORIGINAL (pre-validation) Willow pattern. Canonical detects three genuine deterministic errors: OVERCONSUMPTION at Round 4 (consumes 18 from 12 available), STATED_COUNT_MISMATCH at Piece 2 Round 4 (states 12, operations produce 9), and OVERCONSUMPTION at Piece 2 Round 9 (consumes 12 from 9). The legacy inline count path surfaces no CPC.STITCH.* finding for this file. Canonical's detections are confirmed against the stated (N) vs operationally-produced counts in the pattern text, so they are real overconsumption/mismatch conditions. NOT human-adjudicated.",
+      "explanation": "This is the ORIGINAL (pre-validation) Willow pattern. Canonical detects three genuine deterministic errors: OVERCONSUMPTION at Round 4 (consumes 18 from 12 available), STATED_COUNT_MISMATCH at Piece 2 Round 4 (states 12, operations produce 9), and OVERCONSUMPTION at Piece 2 Round 9 (consumes 12 from 9). The legacy inline count path surfaces no CPC.STITCH.* finding for this file. Canonical's detections are confirmed against the stated (N) vs operationally-produced counts in the pattern text, so they are real overconsumption/mismatch conditions.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "learning_pairs/08_repeat_fit/wrong.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": false,
+      "canonical_detected": true,
+      "expected_legacy_classification": "CLEAR",
+      "expected_canonical_classification": "DETECTED",
+      "approved_classification": "CANONICAL_ONLY",
+      "legacy_findings": [],
+      "canonical_findings": [
+        {"rule_id": "CPC.STITCH.UNWORKED_INPUT", "severity": "ERROR", "location": "Round 2", "expected": 0, "actual": 2}
+      ],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Canonical flags 2 unworked input stitches at Round 2 (a round starting without consuming the prior round's output). This is an intentionally-wrong learning-pair pattern, and canonical catches the unworked input deterministically; legacy surfaces no CPC.STITCH.* finding. NOT human-adjudicated.",
+      "explanation": "Canonical flags 2 unworked input stitches at Round 2 (a round starting without consuming the prior round's output). This is an intentionally-wrong learning-pair pattern, and canonical catches the unworked input deterministically; legacy surfaces no CPC.STITCH.* finding.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "patterns/hamish_v1_as_received.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": true,
+      "canonical_detected": false,
+      "expected_legacy_classification": "DETECTED",
+      "expected_canonical_classification": "CLEAR",
+      "approved_classification": "LEGACY_ONLY",
+      "legacy_findings": [
+        {"rule_id": "CPC.STITCH.LARGE_INCREASE_REVIEW", "severity": "WARNING", "location": "Line 110", "expected": 8, "actual": 60}
+      ],
+      "canonical_findings": [],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Legacy raises CPC.STITCH.LARGE_INCREASE_REVIEW at Line 110 (a round whose stitch count jumps from 8 to 60, a >7x increase). This is a WARNING-severity review suggestion, counted as a legacy detection under the documented policy because legacy WARNING-level CPC.STITCH findings are primary review findings. Canonical emits no ERROR/CRITICAL/REVIEW CPC.STITCH finding at this location. The large jump is plausibly legitimate shaping (e.g., a flared base or ruffle) rather than an error, consistent with canonical remaining silent. Not treated as a hard error. NOT human-adjudicated.",
+      "explanation": "Legacy raises CPC.STITCH.LARGE_INCREASE_REVIEW at Line 110 (a round whose stitch count jumps from 8 to 60, a >7x increase). This is a WARNING-severity review suggestion, counted as a legacy detection under the documented policy because legacy WARNING-level CPC.STITCH findings are primary review findings. Canonical emits no ERROR/CRITICAL/REVIEW CPC.STITCH finding at this location. The large jump is plausibly legitimate shaping (e.g., a flared base or ruffle) rather than an error, consistent with canonical remaining silent. Not treated as a hard error.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "patterns/hamish_v2_validated.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": true,
+      "canonical_detected": false,
+      "expected_legacy_classification": "DETECTED",
+      "expected_canonical_classification": "CLEAR",
+      "approved_classification": "LEGACY_ONLY",
+      "legacy_findings": [
+        {"rule_id": "CPC.STITCH.LARGE_INCREASE_REVIEW", "severity": "WARNING", "location": "Line 110", "expected": 8, "actual": 60}
+      ],
+      "canonical_findings": [],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Identical to hamish_v1_as_received.txt: legacy raises a WARNING-severity LARGE_INCREASE_REVIEW at Line 110; canonical silent. Stable across the validated correction. NOT human-adjudicated.",
+      "explanation": "Identical to hamish_v1_as_received.txt: legacy raises a WARNING-severity LARGE_INCREASE_REVIEW at Line 110; canonical silent. Stable across the validated correction.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    },
+    {
+      "relative_path": "examples/ns16_mini_stocking.txt",
+      "legacy_status": "SUCCESS",
+      "canonical_status": "SUCCESS",
+      "legacy_detected": true,
+      "canonical_detected": false,
+      "expected_legacy_classification": "DETECTED",
+      "expected_canonical_classification": "CLEAR",
+      "approved_classification": "LEGACY_ONLY",
+      "legacy_findings": [
+        {"rule_id": "CPC.STITCH.REPEAT_OVERCONSUMPTION", "severity": "ERROR", "location": "Line 9", "expected": 3, "actual": 5},
+        {"rule_id": "CPC.STITCH.REPEAT_OVERCONSUMPTION", "severity": "ERROR", "location": "Line 13", "expected": 2, "actual": 3}
+      ],
+      "canonical_findings": [],
+      "review_state": "UNREVIEWED",
+      "reviewer": "automated-analysis (engine_consistency_harness)",
+      "justification": "Legacy asserts REPEAT_OVERCONSUMPTION at Line 9 (consumes 5 but only 3 available from the previous round) and Line 13 (consumes 3 but only 2 available). These occur in the joined-round cuff/leg (e.g. 'Rnd 2-4: Ch 1, working in BLO, sc in each st around (20)'). Canonical does not emit a CPC.STITCH.* finding at ERROR/CRITICAL/REVIEW; instead it reports WARNING-level UNRESOLVED_COUNT/SEQUENCE_BLOCKED (the joined-round construction is not deterministically interpretable), which the harness excludes as derivative. The legacy 'consumes 5 but 3 available' assertion is MOST LIKELY A FALSE POSITIVE from legacy availability tracking at the joined-round boundary (previous-round carry reset incorrectly across the BLO cuff rounds). Canonical's conservative UNRESOLVED_COUNT is the more defensible stance: it refuses to assert a specific overconsumption it cannot prove. This is the single legacy-only case and the direction most worth monitoring; canonical should eventually deterministically handle joined-round cuffs, but merging legacy's aggressive assertion would inject a false positive. Priority unification target. NOT human-adjudicated.",
+      "explanation": "Legacy asserts REPEAT_OVERCONSUMPTION at Line 9 (consumes 5 but only 3 available from the previous round) and Line 13 (consumes 3 but only 2 available). These occur in the joined-round cuff/leg. Canonical does not emit a CPC.STITCH.* finding at ERROR/CRITICAL/REVIEW; instead it reports WARNING-level UNRESOLVED_COUNT/SEQUENCE_BLOCKED, which the harness excludes as derivative. The legacy assertion is most likely a FALSE POSITIVE from legacy availability tracking at the joined-round boundary. Canonical's conservative UNRESOLVED_COUNT is the more defensible stance. Priority unification target. NOT human-adjudicated.",
+      "reviewed_at": null,
+      "human_adjudicated": false
+    }
+  ]
+}
