@@ -1,0 +1,1592 @@
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index a034e31..ab5c7b2 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -91,7 +91,12 @@ jobs:
+   machine-verification-aggregate:
+     name: Machine verification aggregate (cross-platform)
+     runs-on: ubuntu-latest
+-    needs: machine-verification
++    # The aggregate gate depends on EVERY required test + platform job: a
++    # failing or absent required job blocks the release aggregate.
++    needs:
++      - test
++      - test-windows-engine-consistency
++      - machine-verification
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5
+@@ -101,15 +106,64 @@ jobs:
+         run: |
+           python -m pip install --upgrade pip
+           pip install -e ".[dev]"
++      # Downloaded matrix artifacts are INPUTS held in their own directory,
++      # strictly separate from the aggregate job's own output directories
++      # (reports/, aggregate-out/). The Linux aggregate run writes its own
++      # fresh artifact to aggregate-out/ — the original Linux matrix
++      # artifact in ci-artifacts/ is never overwritten.
+       - name: Download platform artifacts from all OS jobs
+         uses: actions/download-artifact@v4
+         with:
+           pattern: platform-*
+           merge-multiple: true
+-          path: results
++          path: ci-artifacts
++      - name: Verify all expected platform artifacts exist and are genuine CI results
++        run: |
++          python - <<'PY'
++          import json, os, sys
++          expected = ("linux", "windows", "macos")
++          problems = []
++          for label in expected:
++              path = os.path.join("ci-artifacts", f"platform-{label}.json")
++              if not os.path.isfile(path):
++                  problems.append(f"missing artifact: {path}")
++                  continue
++              try:
++                  with open(path, encoding="utf-8") as fh:
++                      data = json.load(fh)
++              except Exception as exc:
++                  problems.append(f"{path}: unparseable JSON: {exc}")
++                  continue
++              if not isinstance(data, dict):
++                  problems.append(f"{path}: not a JSON object")
++                  continue
++              if data.get("platform") != label:
++                  problems.append(
++                      f"{path}: platform label {data.get('platform')!r} "
++                      f"does not match expected {label!r}")
++              if data.get("execution_context") != "ci":
++                  problems.append(
++                      f"{path}: execution_context "
++                      f"{data.get('execution_context')!r} — not a genuine "
++                      "CI result")
++              ci = data.get("ci") or {}
++              if not str(ci.get("run_id") or "").strip():
++                  problems.append(f"{path}: missing CI run id")
++              if not str(ci.get("job_id") or "").strip():
++                  problems.append(f"{path}: missing CI job id")
++              runner = data.get("runner") or {}
++              if not str(runner.get("identity") or "").strip():
++                  problems.append(f"{path}: missing runner identity")
++          if problems:
++              print("ARTIFACT VERIFICATION FAILED (no aggregate PASS possible):")
++              for p in problems:
++                  print(" -", p)
++              sys.exit(1)
++          print("All3 platform artifacts present, label-matched and CI-genuine.")
++          PY
+       - name: Aggregate actual artifacts and apply final cross-platform verdict
+         run: |
+-          python -m crochet_pattern_checker.verify --strict --artifacts-dir results --corpus tests/verification/fixtures --out reports/engine_verification
++          python -m crochet_pattern_checker.verify --strict --artifacts-dir ci-artifacts --own-artifact-dir aggregate-out --corpus tests/verification/fixtures --out reports/engine_verification
+           python - <<'PY'
+           import json
+           d = json.load(open("reports/engine_verification/verification.json"))
+diff --git a/src/crochet_checker/ai_review/orchestrator.py b/src/crochet_checker/ai_review/orchestrator.py
+index 20e32ec..2ddb1a4 100644
+--- a/src/crochet_checker/ai_review/orchestrator.py
++++ b/src/crochet_checker/ai_review/orchestrator.py
+@@ -199,22 +199,38 @@ def _independence_report(
+     """
+     outcomes = list(roles.values())
+     completed = [o for o in outcomes if o.get("status") == "completed"]
++    failed_outcomes = [o for o in outcomes if o.get("status") == "failed"]
+     failed = [{"role": o.get("role"), "error": o.get("error")}
+-              for o in outcomes if o.get("status") == "failed"]
++              for o in failed_outcomes]
+     unavailable = [o.get("role") for o in outcomes
+                    if o.get("status") == "unavailable"]
+     missing = [role for role in REVIEWER_ROLES if role not in roles]
+ 
+-    provider_ids = sorted({str(o.get("provider_id")) for o in outcomes
+-                           if o.get("provider_id")})
+-    model_ids = sorted({str(o.get("model")) for o in outcomes
+-                        if o.get("model")})
++    # A reviewer counts as ATTEMPTED only when a call was genuinely made
++    # (completed or failed AFTER dispatch). Unavailable reviewers (no
++    # provider / missing adapter) never executed.
++    attempted = [o for o in outcomes
++                 if o.get("status") in ("completed", "failed")]
++
++    # Placeholder identities are never real configuration: they must not
++    # inflate reported provider/model diversity.
++    _PLACEHOLDER_MODELS = {"", "unknown-model", "none", "null"}
++    _PLACEHOLDER_PROVIDERS = {"", "unknown-provider", "none", "null"}
++
++    def _real_model(o) -> bool:
++        m = str(o.get("model") or "").strip().lower()
++        return bool(m) and m not in _PLACEHOLDER_MODELS
++
++    def _real_provider(o) -> bool:
++        p = str(o.get("provider_id") or "").strip().lower()
++        return bool(p) and p not in _PLACEHOLDER_PROVIDERS
++
++    counted = [o for o in attempted if _real_provider(o) and _real_model(o)]
++    provider_ids = sorted({str(o.get("provider_id")) for o in counted})
++    model_ids = sorted({str(o.get("model")) for o in counted})
+     provider_model_pairs = sorted(
+-        {f"{o.get('provider_id')}::{o.get('model')}" for o in outcomes
+-         if o.get("provider_id") and o.get("model")})
++        {f"{o.get('provider_id')}::{o.get('model')}" for o in counted})
+ 
+-    executed = [o for o in outcomes
+-                if o.get("status") in ("completed", "failed")]
+     # An unavailable reviewer never executed: executions are actual calls.
+     executions_per_role = {
+         o.get("role"): (1 if o.get("status") in ("completed", "failed") else 0)
+@@ -224,30 +240,39 @@ def _independence_report(
+ 
+     statement = (
+         f"{distinct_models} distinct model(s) executed "
+-        f"{len(executed)} role execution(s) across "
++        f"{len(attempted)} role execution(s) across "
+         f"{len(provider_ids)} provider(s); a single model performing "
+         "multiple roles is ONE distinct model with multiple executions — "
+         "never multiple independent AI systems."
+     )
+     report: Dict[str, Any] = {
+         "roles_total": len(REVIEWER_ROLES),
+-        "roles_executed": len(executed),
++        "roles_executed": len(attempted),
+         "roles_completed": len(completed),
+         "roles_failed": failed,
+         "roles_unavailable": unavailable,
+         "missing_roles": missing,
++        # Explicit reviewer lifecycle counts: configured vs actually attempted
++        # vs successful vs unavailable — diversity reflects EXECUTION, not
++        # configuration.
++        "reviewers_configured": len(REVIEWER_ROLES),
++        "reviewers_attempted": len(attempted),
++        "reviewers_successful": len(completed),
++        "reviewers_unavailable": len(unavailable),
++        "reviewers_missing": len(missing),
+         "provider_failures": failed,
+         "distinct_provider_count": len(provider_ids),
+         "distinct_provider_ids": provider_ids,
+         "distinct_model_count": distinct_models,
+         "distinct_model_ids": model_ids,
+         "distinct_provider_model_pairs": provider_model_pairs,
+-        "total_role_executions": len(executed),
++        "total_role_executions": len(attempted),
+         "executions_per_role": executions_per_role,
++        # Hashes exist only for roles whose calls were genuinely attempted.
+         "individual_input_hashes": {
+-            o.get("role"): o.get("input_hash") for o in outcomes},
++            o.get("role"): o.get("input_hash") for o in attempted},
+         "individual_result_hashes": {
+-            o.get("role"): o.get("result_hash") for o in outcomes},
++            o.get("role"): o.get("result_hash") for o in attempted},
+         "statement": statement,
+     }
+     if min_distinct_models is not None:
+diff --git a/src/crochet_checker/api/client.py b/src/crochet_checker/api/client.py
+index bfde497..1bcc835 100644
+--- a/src/crochet_checker/api/client.py
++++ b/src/crochet_checker/api/client.py
+@@ -15,20 +15,34 @@ async def check_pattern(
+     pattern_text: str,
+     pid: str = "pattern",
+     run_ai: bool = False,
++    min_distinct_models: Optional[int] = None,
+ ) -> Dict[str, Any]:
+-    """Asynchronously review one pattern and return the full result dict."""
+-    return await review_pattern(pattern_text, pid=pid, run_ai=run_ai)
++    """Asynchronously review one pattern and return the full result dict.
++
++    ``min_distinct_models`` is the application-level AI diversity
++    requirement; it is forwarded to the orchestrator and echoed in the
++    result (``min_distinct_models`` key) so the effective configured
++    minimum is visible to API consumers.
++    """
++    return await review_pattern(
++        pattern_text, pid=pid, run_ai=run_ai,
++        min_distinct_models=min_distinct_models,
++    )
+ 
+ 
+ def check_pattern_sync(
+     pattern_text: str,
+     pid: str = "pattern",
+     run_ai: bool = False,
++    min_distinct_models: Optional[int] = None,
+ ) -> Dict[str, Any]:
+     """Synchronously review one pattern and return the full result dict."""
+     import asyncio
+ 
+-    return asyncio.run(check_pattern(pattern_text, pid=pid, run_ai=run_ai))
++    return asyncio.run(check_pattern(
++        pattern_text, pid=pid, run_ai=run_ai,
++        min_distinct_models=min_distinct_models,
++    ))
+ 
+ 
+ __all__ = ["check_pattern", "check_pattern_sync"]
+diff --git a/src/crochet_checker/application.py b/src/crochet_checker/application.py
+index 63f5ece..00bb73f 100644
+--- a/src/crochet_checker/application.py
++++ b/src/crochet_checker/application.py
+@@ -39,12 +39,25 @@ async def review_pattern(
+     run_ai: bool = False,
+     providers: Optional[List[Any]] = None,
+     adapters: Optional[Dict[str, Any]] = None,
++    min_distinct_models: Optional[int] = None,
++    extra_advanced_findings: Optional[List[Any]] = None,
++    extra_semantic_categories: Optional[Dict[str, str]] = None,
++    extra_assessed_categories: Optional[List[str]] = None,
+ ) -> Dict[str, Any]:
+     """Review one pattern through every subsystem and return a result dict.
+ 
+     The deterministic engine runs first and is authoritative. Semantic and
+     ambiguity layers add findings but never change engine counts. AI review
+     is supplementary and only runs when explicitly requested.
++
++    ``min_distinct_models`` is the application-level diversity requirement:
++    it is forwarded to the AI orchestrator and echoed in the result, so the
++    configured minimum distinct-model count is visible at this API.
++
++    ``extra_advanced_findings`` / ``extra_semantic_categories`` /
++    ``extra_assessed_categories`` let a container workflow (PDF) fold its
++    deterministic findings into the SAME normalization + scoring pass —
++    used by :func:`review_pdf_pattern`.
+     """
+     # 1. Authoritative deterministic engine.
+     trace = verify_text(pattern_text, pid=pid)
+@@ -71,6 +84,10 @@ async def review_pattern(
+         for f in group
+     }
+     semantic = [f for group in sem_groups.values() for f in group]
++    if extra_semantic_categories:
++        semantic_categories.update(extra_semantic_categories)
++    if extra_advanced_findings:
++        semantic = semantic + list(extra_advanced_findings)
+ 
+     # 3. Ambiguity classification — the ONE classification pass per review
+     #    (ambiguous ≠ error; unsupported ≠ pass).
+@@ -85,6 +102,7 @@ async def review_pattern(
+         ai_summary = await run_ai_review(
+             pattern_text, trace=trace, semantic_findings=semantic,
+             providers=providers, adapters=adapters,
++            min_distinct_models=min_distinct_models,
+         )
+         ai_findings = list(ai_summary.get("ai_findings", []))
+ 
+@@ -112,6 +130,11 @@ async def review_pattern(
+         )
+         if ran and cat in WEIGHTS
+     ]
++    if extra_assessed_categories:
++        assessed = assessed + [
++            c for c in extra_assessed_categories
++            if c in WEIGHTS and c not in assessed
++        ]
+     score = score_pattern(
+         findings,
+         assessed_categories=assessed,
+@@ -144,8 +167,108 @@ async def review_pattern(
+         "json_report": json_report,
+         "markdown_report": markdown_report,
+         "ai_review": ai_summary,
++        # Application-level diversity requirement (None = not configured).
++        "min_distinct_models": min_distinct_models,
+         "physical_testing": "NOT_PERFORMED (excluded from assessment)",
+     }
+ 
+ 
+-__all__ = ["review_pattern"]
++async def review_pdf_pattern(
++    pdf_data: bytes,
++    pid: str = "pattern",
++    run_ai: bool = False,
++    providers: Optional[List[Any]] = None,
++    adapters: Optional[Dict[str, Any]] = None,
++    min_distinct_models: Optional[int] = None,
++) -> Dict[str, Any]:
++    """Review a REAL PDF through extraction + deterministic quality checks.
++
++    Workflow (defect fix: the quality module is connected to the actual PDF
++    review path, not just unit-tested):
++
++    1. Validate the input container (non-empty bytes with a ``%PDF-``
++       header — invalid input raises, it never silently passes).
++    2. Extract the text deterministically (``pdf.extraction.extract_text``).
++    3. Run the deterministic page inspector (``pdf.quality
++       .inspect_pdf_quality``) on the ACTUAL PDF bytes.
++    4. Feed the extracted text plus the normalized PDF quality findings
++       through the standard :func:`review_pattern` pipeline, so the
++       ``pdf_publication`` category participates in the combined report
++       and the transparent score.
++
++    Publication assessment honesty: the category is assessed ONLY when real
++    pages were inspected. If inspection cannot run (backend unavailable,
++    unopenable document, failed extraction), the category stays
++    NOT_ASSESSED and the overall verdict is incomplete — never a silent
++    pass. A synthetic round-trip is never proof of publication quality.
++    """
++    from .pdf.extraction import extract_text
++    from .pdf.quality import (
++        inspect_pdf_quality,
++        quality_findings,
++        should_assess_pdf_publication,
++    )
++
++    # 1. Validate the container — an invalid input is an explicit error.
++    if not isinstance(pdf_data, (bytes, bytearray)):
++        raise ValueError("pdf_data must be PDF bytes")
++    pdf_bytes = bytes(pdf_data)
++    if not pdf_bytes:
++        raise ValueError("pdf_data is empty")
++    if b"%PDF-" not in pdf_bytes[:1024]:
++        raise ValueError("input is not a PDF (missing %PDF- header)")
++
++    # 2. Deterministic text extraction (failures are reported, not passed).
++    extraction = extract_text(pdf_bytes)
++    text = extraction.text if extraction.status == "success" else ""
++
++    # 3. Deterministic page inspection on the real PDF.
++    try:
++        report = inspect_pdf_quality(pdf_bytes)
++    except Exception as exc:  # noqa: BLE001 - inspection failure is evidence
++        report = None
++        inspection_error = f"{type(exc).__name__}: {exc}"
++    else:
++        inspection_error = ""
++    inspected = should_assess_pdf_publication(report)
++    qfindings = quality_findings(report) if report is not None else []
++    pdf_categories = {getattr(f, "code", ""): "pdf_publication"
++                      for f in qfindings}
++
++    # 4. Standard review of the extracted text, with the quality findings
++    #    folded into the SAME normalization + scoring pass. The category is
++    #    added to the assessed set ONLY when real inspection ran.
++    result = await review_pattern(
++        text,
++        pid=pid,
++        run_ai=run_ai,
++        providers=providers,
++        adapters=adapters,
++        min_distinct_models=min_distinct_models,
++        extra_advanced_findings=list(qfindings),
++        extra_semantic_categories=pdf_categories,
++        extra_assessed_categories=(["pdf_publication"] if inspected else []),
++    )
++
++    result["pdf_quality"] = {
++        "extraction_status": extraction.status,
++        "extraction_error": extraction.error,
++        "extracted_page_count": extraction.page_count,
++        "inspection_ran": inspected,
++        "quality_status": (report.status if report is not None else "NOT_RUN"),
++        "quality_assessment": ("ASSESSED" if inspected else "NOT_ASSESSED"),
++        "inspection_error": inspection_error,
++        "report": report.to_dict() if report is not None else None,
++        "finding_count": len(qfindings),
++        "note": (
++            "pdf_publication assessed from REAL page inspection."
++            if inspected else
++            "pdf_publication NOT_ASSESSED (inspection did not run): the "
++            "overall verdict is incomplete — a synthetic round-trip is "
++            "never publication proof."
++        ),
++    }
++    return result
++
++
++__all__ = ["review_pattern", "review_pdf_pattern"]
+diff --git a/src/crochet_checker/reporting/scoring.py b/src/crochet_checker/reporting/scoring.py
+index f1ee416..a03e958 100644
+--- a/src/crochet_checker/reporting/scoring.py
++++ b/src/crochet_checker/reporting/scoring.py
+@@ -65,9 +65,23 @@ def _is_supplementary(f) -> bool:
+     return bool(getattr(f, "supplementary", False))
+ 
+ 
++# Classifications that are NEVER confirmed errors, regardless of severity.
++# Finding classification is authoritative: an UNSUPPORTED / AMBIGUITY /
++# AMBIGUOUS / UNDERSPECIFIED / NOT_ASSESSED finding must not become a
++# confirmed error merely because its recorded severity is "error".
++_NON_ERROR_CLASSIFICATIONS = {
++    "UNSUPPORTED", "AMBIGUITY", "AMBIGUOUS", "UNDERSPECIFIED", "NOT_ASSESSED",
++}
++
++
+ def _is_confirmed_error(f) -> bool:
+-    if getattr(f, "classification", "") == "CONFIRMED_ERROR":
++    classification = str(getattr(f, "classification", "") or "")
++    if classification in _NON_ERROR_CLASSIFICATIONS:
++        return False
++    if classification == "CONFIRMED_ERROR":
+         return True
++    # Sources without an explicit classification keep the severity fallback
++    # (genuine confirmed errors behave exactly as before).
+     return _severity_of(f) == "error"
+ 
+ 
+diff --git a/src/crochet_checker/verification/corpus.py b/src/crochet_checker/verification/corpus.py
+index d6fcb90..e0964ef 100644
+--- a/src/crochet_checker/verification/corpus.py
++++ b/src/crochet_checker/verification/corpus.py
+@@ -14,6 +14,7 @@ Only VERIFIED_PASS counts as a pass.
+ from __future__ import annotations
+ 
+ import json
++import re
+ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import List, Optional
+@@ -21,9 +22,22 @@ from typing import List, Optional
+ from .engine import execute_pattern, verify_text
+ from .fixtures import Fixture, load_fixture, validate_schema
+ from .models import Status
+-from .parser import parse_pattern
++from .parser import ParseError, parse_pattern
+ from .reference import verify_independent
+ 
++# ONLY explicitly recognized, controlled parser/input exceptions may satisfy
++# an expected malformed-input (EXECUTION_ERROR) result. Programming errors
++# (AttributeError, TypeError, KeyError, AssertionError, RuntimeError,
++# ImportError, ...) must fail verification — never become a false pass.
++_CONTROLLED_INPUT_ERRORS = (ParseError,)
++
++# Programming-error classes that must NEVER be treated as a valid
++# EXECUTION_ERROR outcome, even if a future refactor widens the catch above.
++_PROGRAMMING_ERRORS = (
++    AttributeError, TypeError, KeyError, AssertionError, RuntimeError,
++    ImportError, IndexError, ValueError, ZeroDivisionError, NameError,
++)
++
+ 
+ @dataclass
+ class FixtureResult:
+@@ -56,6 +70,12 @@ class CorpusReport:
+             return Status.MISSING_INPUT.value
+         if not self.readable or not self.results:
+             return Status.EXECUTION_ERROR.value
++        # Corpus-level errors (duplicate fixture IDs, empty required corpus
++        # already handled above, ...) are MANDATORY failures: they are part
++        # of the overall verdict, never ignored when per-fixture results
++        # happen to pass.
++        if self.errors:
++            return Status.VERIFIED_FAIL.value
+         if all(r.status == Status.VERIFIED_PASS.value for r in self.results):
+             return Status.VERIFIED_PASS.value
+         return Status.VERIFIED_FAIL.value
+@@ -164,23 +184,111 @@ def _compare(fx: Fixture) -> FixtureResult:
+     try:
+         pattern = parse_pattern(fx.input, pid=fx.fixture_id)
+         trace = execute_pattern(pattern)
+-    except Exception as exc:  # noqa: BLE001 - must not become a false pass
+-        # The engine raised (e.g. malformed input). Treat this as an EXECUTION_ERROR
+-        # outcome and compare it to the fixture's expected status: a negative fixture
+-        # whose expected status is EXECUTION_ERROR is correctly verified when the
+-        # engine rejects it; a mismatch is a genuine failure.
++    except _PROGRAMMING_ERRORS as exc:
++        # A programming error is a genuine verification failure — it can
++        # never satisfy an expected malformed-input result.
++        return FixtureResult(
++            fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++            expected_status=exp_status,
++            actual_status=f"UNEXPECTED_{type(exc).__name__.upper()}",
++            expected_ending=exp_ending, actual_ending=None,
++            detail=(f"unexpected {type(exc).__name__} (programming error, "
++                    f"not a controlled input error): {exc}"))
++    except _CONTROLLED_INPUT_ERRORS as exc:
++        # Controlled parser/input exception: only a fixture that EXPECTS
++        # EXECUTION_ERROR and declares a parse-stage root cause with a
++        # matching location may pass.
+         actual_status = Status.EXECUTION_ERROR.value
+-        if actual_status == exp_status:
++        if actual_status != exp_status:
++            return FixtureResult(
++                fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++                expected_status=exp_status, actual_status=actual_status,
++                expected_ending=exp_ending, actual_ending=None,
++                detail=f"engine rejected input ({exc}) but expected {exp_status}")
++        msg = str(exc)
++        # Validate the expected error classification: the fixture must
++        # either declare a parse-stage root cause for this EXECUTION_ERROR,
++        # or declare no root causes at all (then classification is
++        # validated directly: expected EXECUTION_ERROR matched by a
++        # recognized controlled parser exception, inherently parse-stage).
++        # A fixture declaring NON-parse root causes for an expected
++        # EXECUTION_ERROR contradicts the engine's parse-stage rejection
++        # and fails verification.
++        roots = list(fx.expected_root_cause_relationships or [])
++        parse_roots = [r for r in roots
++                       if "parse" in str(r.get("rule", "")).lower()]
++        if roots and not parse_roots:
++            return FixtureResult(
++                fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++                expected_status=exp_status, actual_status=actual_status,
++                expected_ending=exp_ending, actual_ending=None,
++                detail=("engine raised ParseError and expected EXECUTION_ERROR, "
++                        "but the fixture declares no parse-stage root cause — "
++                        "error classification not validated"))
++        if not roots:
++            # No declared root causes: classification validated directly
++            # (expected EXECUTION_ERROR matched by a controlled ParseError;
++            # parsing stage inherent to the recognized parser exception).
+             return FixtureResult(
+                 fixture_id=fx.fixture_id, status=Status.VERIFIED_PASS.value,
+                 expected_status=exp_status, actual_status=actual_status,
+                 expected_ending=exp_ending, actual_ending=None,
+-                detail="engine raised as expected; expected status matched")
++                detail=(f"controlled ParseError as expected; "
++                        f"classification=EXECUTION_ERROR matched via "
++                        f"recognized parser exception; stage=parse "
++                        f"(no declared root-cause locations to cross-check); "
++                        f"exception: {msg}"))
++        # Validate the relevant source location / parsing stage when the
++        # exception carries location information.
++        msg = str(exc)
++        declared_locs = [str(r.get("location", "")) for r in parse_roots]
++        declared_rounds = {loc.split(":")[0] for loc in declared_locs
++                           if re.match(r"^R\d+$", loc.split(":")[0])}
++        msg_rounds = set(re.findall(r"\bR\d+\b", msg))
++        location_ok = True
++        location_note = "stage=parse"
++        if declared_rounds:
++            if msg_rounds:
++                location_ok = bool(declared_rounds & msg_rounds)
++                location_note = (f"stage=parse declared={sorted(declared_rounds)} "
++                                 f"raised={sorted(msg_rounds)}")
++            elif any(loc and loc in msg for loc in declared_locs):
++                location_ok = True
++                location_note = f"stage=parse declared={declared_locs} (in message)"
++            else:
++                # Message carries no round information: stage validated only.
++                location_note = (f"stage=parse declared={sorted(declared_rounds)} "
++                                 "(exception carries no round location)")
++        declared_lines = {loc for loc in declared_locs
++                          if re.match(r"^line\d+$", loc)}
++        if declared_lines and not declared_rounds:
++            m_off = re.search(r"offset (\d+)", msg)
++            if m_off:
++                line_no = fx.input[:int(m_off.group(1))].count("\n") + 1
++                location_ok = f"line{line_no}" in declared_lines
++                location_note = (f"stage=parse declared={sorted(declared_lines)} "
++                                 f"raised=line{line_no}")
++        if not location_ok:
++            return FixtureResult(
++                fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++                expected_status=exp_status, actual_status=actual_status,
++                expected_ending=exp_ending, actual_ending=None,
++                detail=(f"ParseError location mismatch: {location_note}; "
++                        f"exception: {msg}"))
+         return FixtureResult(
+-            fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++            fixture_id=fx.fixture_id, status=Status.VERIFIED_PASS.value,
+             expected_status=exp_status, actual_status=actual_status,
+             expected_ending=exp_ending, actual_ending=None,
+-            detail=f"engine raised ({exc}) but expected {exp_status}")
++            detail=(f"controlled ParseError as expected; {location_note}; "
++                    f"exception: {msg}"))
++    except Exception as exc:  # noqa: BLE001 - anything else is a failure
++        return FixtureResult(
++            fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++            expected_status=exp_status,
++            actual_status=f"UNEXPECTED_{type(exc).__name__.upper()}",
++            expected_ending=exp_ending, actual_ending=None,
++            detail=(f"unexpected {type(exc).__name__} (not a controlled "
++                    f"input error): {exc}"))
+ 
+     prod_dims = _production_dims(trace)
+     prod_diffs = _diff_dims(prod_dims, expected)
+@@ -240,12 +348,27 @@ def verify_corpus(corpus_dir: str | Path, required: bool = True) -> CorpusReport
+         try:
+             fx = load_fixture(f)
+         except Exception as exc:  # noqa: BLE001
++            # Best-effort duplicate detection: even an unloadable fixture's
++            # declared id (when readable from raw JSON) counts toward
++            # duplicates so an invalid duplicate cannot dodge the check.
++            try:
++                raw_id = json.loads(f.read_text(encoding="utf-8")).get(
++                    "fixture_id")
++                if isinstance(raw_id, str) and raw_id:
++                    seen_ids[raw_id] = seen_ids.get(raw_id, 0) + 1
++            except Exception:  # noqa: BLE001 - truly unreadable: no id to use
++                pass
+             report.results.append(FixtureResult(
+                 fixture_id=f.name, status=Status.INVALID_FIXTURE.value,
+                 expected_status=None, actual_status=None, expected_ending=None,
+                 actual_ending=None, detail=f"load error: {exc}"))
+             continue
+ 
++        # Count the id IMMEDIATELY after a successful load — before schema
++        # and verification-status checks — so a duplicate with one invalid
++        # member is still detected as a mandatory corpus failure.
++        seen_ids[fx.fixture_id] = seen_ids.get(fx.fixture_id, 0) + 1
++
+         schema_errs = validate_schema(fx)
+         if schema_errs:
+             report.results.append(FixtureResult(
+@@ -262,11 +385,12 @@ def verify_corpus(corpus_dir: str | Path, required: bool = True) -> CorpusReport
+                 detail=f"fixture not independently verified: {fx.verification_status}"))
+             continue
+ 
+-        seen_ids[fx.fixture_id] = seen_ids.get(fx.fixture_id, 0) + 1
+         report.results.append(_compare(fx))
+ 
+-    dups = [fid for fid, c in seen_ids.items() if c > 1]
++    dups = sorted(fid for fid, c in seen_ids.items() if c > 1)
+     if dups:
++        # Mandatory corpus failure — recorded as a corpus-level error so
++        # CorpusReport.overall and every corpus-consuming stage fail.
+         report.errors.append(f"duplicate fixture IDs: {dups}")
+ 
+     # Aggregate statuses
+diff --git a/src/crochet_checker/verification/verify.py b/src/crochet_checker/verification/verify.py
+index 04e06a3..72751ce 100644
+--- a/src/crochet_checker/verification/verify.py
++++ b/src/crochet_checker/verification/verify.py
+@@ -32,6 +32,7 @@ import os
+ import platform
+ import subprocess
+ import tempfile
++import traceback
+ from dataclasses import dataclass, field
+ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+@@ -367,10 +368,18 @@ def _stage_independent(run: VerificationRun, corpus_dir: str) -> None:
+ 
+ def _stage_canonical(run: VerificationRun, corpus_dir: str) -> None:
+     report = verify_corpus(corpus_dir, required=True)
++    # Corpus-level errors (duplicate fixture IDs, unreadable corpus, ...) are
++    # mandatory failures in addition to per-fixture results.
++    corpus_error_checks = []
++    for err in report.errors:
++        corpus_error_checks.append(
++            Check("canonical", "corpus_integrity", CHECK_FAIL, err))
+     fails = [r for r in report.results if r.status != Status.VERIFIED_PASS.value]
+-    if not fails:
++    if not fails and not corpus_error_checks:
+         run.add("canonical", "engine_vs_fixture", CHECK_PASS, f"{len(report.results)} fixtures")
+     else:
++        for c in corpus_error_checks:
++            run.checks.append(c)
+         for r in fails:
+             run.add("canonical", r.fixture_id, CHECK_FAIL, r.detail)
+ 
+@@ -1114,7 +1123,9 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
+ 
+ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
+                                 artifacts_dir: Optional[str],
+-                                self_platform: bool = False) -> None:
++                                self_platform: bool = False,
++                                own_artifact_dir: Optional[str] = None,
++                                ) -> None:
+     """Write this platform's artifact and aggregate the required-platform matrix.
+ 
+     Evidence rules (V2, authentic platform evidence):
+@@ -1139,8 +1150,14 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
+ 
+     art_dir = Path(artifacts_dir) if artifacts_dir else (Path(out_dir) / "artifacts")
+     art_dir.mkdir(parents=True, exist_ok=True)
++    # Where THIS run's own artifact is written. By default it joins the
++    # artifacts dir; an aggregate job passes a separate directory so the
++    # freshly generated aggregate output NEVER overwrites a downloaded
++    # matrix artifact (e.g. the original Linux matrix result).
++    own_dir = Path(own_artifact_dir) if own_artifact_dir else art_dir
++    own_dir.mkdir(parents=True, exist_ok=True)
+     own_name = f"platform-{cur}.json"
+-    (art_dir / own_name).write_text(
++    (own_dir / own_name).write_text(
+         json.dumps(artifact, indent=2), encoding="utf-8")
+ 
+     # --- read + validate every artifact on disk -----------------------------
+@@ -1375,33 +1392,62 @@ def _verify_report_consistency(run: VerificationRun, out_dir: str) -> None:
+ 
+ # ---- main ------------------------------------------------------------------
+ 
++def _run_stage(run: VerificationRun, stage_name: str, fn, *args, **kwargs):
++    """Run ONE verification stage failure-safely.
++
++    Any exception (corrupt fixture, unexpected bug, ...) becomes recorded
++    machine evidence — failed stage, exception type, message and traceback —
++    and the gate CONTINUES with the remaining stages so a final machine
++    verdict and reports are always produced. A stage that could not execute
++    is a required check that was not executed: recorded as INCOMPLETE
++    (never as a pass, and it can never improve the verdict).
++    """
++    try:
++        return fn(*args, **kwargs)
++    except Exception as exc:  # noqa: BLE001 - captured as machine evidence
++        tb = traceback.format_exc()
++        run.add("stage_guard", stage_name, CHECK_INCOMPLETE,
++                f"stage {stage_name!r} did not complete: "
++                f"{type(exc).__name__}: {exc}\ntraceback:\n{tb}")
++        return None
++
++
+ def run_gate(corpus_dir: str, out_dir: str, strict: bool = True,
+              artifacts_dir: Optional[str] = None,
+-             self_platform: bool = False) -> VerificationRun:
++             self_platform: bool = False,
++             own_artifact_dir: Optional[str] = None) -> VerificationRun:
+     run = VerificationRun(
+         timestamp=datetime.now(timezone.utc).isoformat(),
+         engine_version=ENGINE_VERSION,
+         axiom_version=AXIOM_VERSION,
+         corpus_dir=corpus_dir,
+     )
+-    # 1. All verification stages.
+-    corpus_results = _stage_corpus(run, corpus_dir)
+-    _stage_axioms(run, corpus_dir)
+-    _stage_independent(run, corpus_dir)
+-    _stage_canonical(run, corpus_dir)
+-    _stage_cross_entry_point(run, corpus_dir)
+-    _stage_production_entry_points(run)
+-    _stage_root_cause(run)
+-    _stage_regression(run)
+-    _stage_timeout(run)
+-    _stage_determinism(run, corpus_dir)
++    # 1. All verification stages — each guarded so one crashing stage can
++    #    never terminate the release process before a final verdict/report.
++    corpus_results = _run_stage(run, "corpus", _stage_corpus, run, corpus_dir)
++    if corpus_results is None:
++        corpus_results = []
++    _run_stage(run, "axioms", _stage_axioms, run, corpus_dir)
++    _run_stage(run, "independent", _stage_independent, run, corpus_dir)
++    _run_stage(run, "canonical", _stage_canonical, run, corpus_dir)
++    _run_stage(run, "cross_entry_point", _stage_cross_entry_point, run,
++               corpus_dir)
++    _run_stage(run, "production_entry_points", _stage_production_entry_points,
++               run)
++    _run_stage(run, "root_cause", _stage_root_cause, run)
++    _run_stage(run, "regression", _stage_regression, run)
++    _run_stage(run, "timeout", _stage_timeout, run)
++    _run_stage(run, "determinism", _stage_determinism, run, corpus_dir)
+     # 2. Release artifact integrity checks.
+-    _stage_release_artifacts(run, out_dir)
++    _run_stage(run, "release_artifacts", _stage_release_artifacts, run,
++               out_dir)
+     # 3. Platform aggregation (writes this platform's artifact; aggregates if siblings present).
+-    _stage_platform_aggregation(run, out_dir, artifacts_dir, self_platform)
++    _run_stage(run, "platform_aggregation", _stage_platform_aggregation, run,
++               out_dir, artifacts_dir, self_platform, own_artifact_dir)
+     # 4. Objective metrics from actual execution.
+-    scores = _compute_metrics(run)
+-    run.metrics = scores.to_dict()
++    scores = _run_stage(run, "metrics", _compute_metrics, run)
++    if scores is not None:
++        run.metrics = scores.to_dict()
+     # 5. Final machine verdict.
+     _determine_verdict(run, self_platform)
+     # 6-8. Write reports, re-read them, and capture reporting exceptions as
+@@ -1446,6 +1492,10 @@ def main(argv: Optional[List[str]] = None) -> int:
+     ap.add_argument("--self-platform", action="store_true",
+                     help="this process is one node of the CI matrix: report only this platform's "
+                          "own verdict (do not require sibling artifacts).")
++    ap.add_argument("--own-artifact-dir", default=None,
++                    help="where THIS run writes its own platform artifact. Use a "
++                         "separate directory in the aggregate job so downloaded "
++                         "matrix artifacts are never overwritten.")
+     args = ap.parse_args(argv)
+ 
+     corpus = args.corpus
+@@ -1453,7 +1503,9 @@ def main(argv: Optional[List[str]] = None) -> int:
+         # resolve relative to repo root (cwd)
+         corpus = os.path.join(os.getcwd(), corpus)
+     run = run_gate(corpus, args.out, strict=args.strict,
+-                   artifacts_dir=args.artifacts_dir, self_platform=args.self_platform)
++                   artifacts_dir=args.artifacts_dir,
++                   self_platform=args.self_platform,
++                   own_artifact_dir=args.own_artifact_dir)
+ 
+     print(f"VERDICT: {run.verdict}")
+     print(f"SCOPE: {run.scope}")
+diff --git a/tests/defect_fixes/__init__.py b/tests/defect_fixes/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/defect_fixes/test_defect_fixes.py b/tests/defect_fixes/test_defect_fixes.py
+new file mode 100644
+index 0000000..eedd65f
+--- /dev/null
++++ b/tests/defect_fixes/test_defect_fixes.py
+@@ -0,0 +1,768 @@
++"""Outstanding-defect regression tests (defect-fix task, 9 areas).
++
++Each test targets ONE defect area and proves the fix with real execution —
++no derived expectations from the production engine, no fabricated results:
++
++1. Release gate is failure-safe: every stage is guarded; a crashing stage
++   is recorded (name/type/message/traceback) as INCOMPLETE, independent
++   stages continue, and a final machine verdict + reports are ALWAYS
++   produced. Verdicts are only the three machine verdicts with
++   FAIL > INCOMPLETE > PASS precedence.
++2. Duplicate fixture IDs are a mandatory corpus failure — including a
++   duplicate whose one member is invalid/unloadable — and the canonical
++   stage fails on corpus-level errors, not just per-fixture results.
++3. Only explicitly recognized controlled parser exceptions (ParseError)
++   may satisfy an expected EXECUTION_ERROR; programming errors
++   (AttributeError/TypeError/KeyError/AssertionError/RuntimeError/
++   ImportError) fail verification, and the expected error classification
++   + source location are validated.
++4. CI aggregate depends on every required job; downloaded matrix
++   artifacts live in their own directory and are never overwritten by the
++   aggregate's own artifact output; expected artifacts must exist and be
++   genuine CI results.
++5. Classification is authoritative in scoring: UNSUPPORTED / AMBIGUITY /
++   UNDERSPECIFIED / NEVER-ASSESSED findings never become confirmed errors
++   via severity; genuine confirmed errors still deduct.
++6. AI diversity counts genuinely attempted calls only (unavailable
++   reviewers, missing adapters and placeholder model IDs excluded) and
++   min_distinct_models is exposed at the application-level API.
++7. PDF quality is connected to the actual PDF review workflow: real PDF →
++   validate + extract + deterministic inspection → combined report with
++   the pdf_publication category; inspection that cannot run yields
++   NOT_ASSESSED + incomplete overall, never a silent pass.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import json
++import shutil
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++from crochet_checker.ai_review.orchestrator import (
++    REVIEWER_ROLES,
++    _independence_report,
++    run_ai_review,
++)
++from crochet_checker.application import review_pattern, review_pdf_pattern
++from crochet_checker.api.client import check_pattern_sync
++from crochet_checker.reporting.scoring import WEIGHTS, score_pattern
++from crochet_checker.verification import corpus as corpus_mod
++from crochet_checker.verification import verify as verify_mod
++from crochet_checker.verification.corpus import _compare, verify_corpus
++from crochet_checker.verification.fixtures import (
++    AXIOM_VERSION,
++    ENGINE_VERSION,
++    Fixture,
++    input_hash,
++    load_fixture,
++)
++from crochet_checker.verification.parser import ParseError
++from crochet_checker.verification.verify import (
++    CHECK_FAIL,
++    CHECK_INCOMPLETE,
++    CHECK_PASS,
++    VerificationRun,
++)
++from crochet_checker.verification.models import FinalVerdict, Status
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++FIXTURES = REPO_ROOT / "tests" / "verification" / "fixtures"
++WORKFLOW = REPO_ROOT / ".github" / "workflows" / "tests.yml"
++
++MACHINE_VERDICTS = {
++    FinalVerdict.MACHINE_VERIFIED_PASS.value,
++    FinalVerdict.MACHINE_VERIFIED_FAIL.value,
++    FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value,
++}
++
++
++# ---------------------------------------------------------------------------
++# helpers
++# ---------------------------------------------------------------------------
++
++def _new_run(corpus_dir: str = "") -> VerificationRun:
++    return VerificationRun(
++        timestamp="2026-01-01T00:00:00+00:00",
++        engine_version=ENGINE_VERSION,
++        axiom_version=AXIOM_VERSION,
++        corpus_dir=corpus_dir,
++    )
++
++
++def _make_corpus(tmp_path: Path, names=("fx_01_basic_ring.json",)) -> Path:
++    corpus = tmp_path / "corpus"
++    corpus.mkdir(parents=True, exist_ok=True)
++    for name in names:
++        shutil.copy(FIXTURES / name, corpus / name)
++    return corpus
++
++
++def _valid_fx() -> Fixture:
++    """A real, parseable fixture input (expected values come from the
++    independently-derived production fixture file, not from any engine run
++    performed here)."""
++    return load_fixture(FIXTURES / "fx_01_basic_ring.json")
++
++
++def _fx_with_expected(expected_status: str, roots: list | None = None) -> Fixture:
++    base = _valid_fx()
++    return Fixture(
++        fixture_id="fx_defect_test",
++        input=base.input,
++        input_hash=input_hash(base.input),
++        engine_version=ENGINE_VERSION,
++        axiom_version=AXIOM_VERSION,
++        fixture_generation_method="defect_test",
++        verification_status=Status.VERIFIED_PASS.value,
++        expected={
++            "status": expected_status,
++            "ending_count": base.expected.get("ending_count"),
++            "per_round_endings": base.expected.get("per_round_endings", []),
++        },
++        expected_operation_trace=list(base.expected_operation_trace),
++        expected_consumption=base.expected_consumption,
++        expected_production=base.expected_production,
++        expected_root_cause_relationships=list(roots or []),
++    )
++
++
++def _raise_with(exc_cls):
++    def _boom(*_args, **_kwargs):
++        raise exc_cls("simulated defect-test exception")
++    return _boom
++
++
++class _FakeAdapter:
++    def __init__(self):
++        self.calls = 0
++
++    async def generate(self, system_prompt: str, user_prompt: str):
++        self.calls += 1
++        payload = json.dumps({
++            "summary": "Reviewed the written instruction.",
++            "coverage": [],
++            "findings": [],
++            "assessments": [],
++            "open_questions": [],
++        })
++        return SimpleNamespace(text=payload, reported_model=None)
++
++
++def _provider(pid: str, model: str):
++    return SimpleNamespace(provider_id=pid, model=model)
++
++
++# ===========================================================================
++# Defect 1 — release gate failure-safe
++# ===========================================================================
++
++def test_gate_survives_corrupt_fixture_and_always_writes_final_report(tmp_path):
++    """A corrupt fixture must not terminate the release before a final
++    report: the gate returns normally, records a machine verdict from the
++    three allowed values, and writes JSON + Markdown reports that agree."""
++    corpus = _make_corpus(tmp_path)
++    (corpus / "corrupt.json").write_text("{not valid json", encoding="utf-8")
++
++    run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
++
++    assert run.verdict in MACHINE_VERDICTS
++    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value, (
++        "a corrupt fixture can never yield a release PASS")
++    # final reports exist and carry the same verdict
++    data = json.loads((tmp_path / "out" / "verification.json").read_text(
++        encoding="utf-8"))
++    assert data["verdict"] == run.verdict
++    md = (tmp_path / "out" / "ENGINE_FINAL_MACHINE_VERIFICATION_REPORT.md"
++          ).read_text(encoding="utf-8")
++    assert run.verdict in md
++    # the corrupt fixture itself is recorded, not swallowed
++    assert any(c.name == "corrupt.json" and c.status in (CHECK_FAIL,)
++               for c in run.checks)
++
++
++def test_stage_exception_recorded_and_independent_stages_continue(tmp_path,
++                                                                  monkeypatch):
++    """An unexpected exception in ANY stage becomes recorded machine
++    evidence (stage, type, message, traceback) and the remaining stages
++    still run; the final verdict is never PASS with an incomplete stage."""
++    corpus = _make_corpus(tmp_path)
++
++    def _boom(run, *_args, **_kwargs):
++        raise RuntimeError("simulated stage crash")
++
++    ran_after: list[str] = []
++    original_timeout = verify_mod._stage_timeout
++
++    def _spy(run, *_args, **_kwargs):
++        ran_after.append("timeout")
++        return original_timeout(run, *_args, **_kwargs)
++
++    monkeypatch.setattr(verify_mod, "_stage_regression", _boom)
++    monkeypatch.setattr(verify_mod, "_stage_timeout", _spy)
++
++    run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
++
++    guards = [c for c in run.checks
++              if c.category == "stage_guard" and c.name == "regression"]
++    assert guards, "the crashed stage must be recorded"
++    guard = guards[0]
++    assert guard.status == CHECK_INCOMPLETE
++    assert "RuntimeError" in guard.detail
++    assert "simulated stage crash" in guard.detail
++    assert "traceback:" in guard.detail
++    assert "Traceback (most recent call last)" in guard.detail
++    # stages after the crashed one still executed
++    assert ran_after == ["timeout"]
++    # never PASS while a required stage did not execute
++    assert run.verdict in MACHINE_VERDICTS
++    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value
++    # final reports still produced
++    assert (tmp_path / "out" / "verification.json").exists()
++    data = json.loads((tmp_path / "out" / "verification.json").read_text(
++        encoding="utf-8"))
++    assert data["verdict"] == run.verdict
++
++
++def test_verdict_precedence_fail_over_incomplete_over_pass():
++    """Verdicts are only the three machine verdicts and precedence is
++    FAIL > INCOMPLETE > PASS — no human approval/adjudication exists."""
++    # FAIL wins over INCOMPLETE
++    run = _new_run()
++    run.add("t", "a", CHECK_FAIL, "boom")
++    run.add("t", "b", CHECK_INCOMPLETE, "missing")
++    verify_mod._determine_verdict(run, self_platform=False)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++
++    # INCOMPLETE when no failure but a required check did not execute
++    run = _new_run()
++    run.add("t", "a", CHECK_PASS, "ok")
++    run.add("t", "b", CHECK_INCOMPLETE, "missing")
++    verify_mod._determine_verdict(run, self_platform=False)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++
++    # PASS only when every check passed AND all platforms verified
++    run = _new_run()
++    run.add("t", "a", CHECK_PASS, "ok")
++    run.platform_status = {"linux": "VERIFIED_PASS",
++                           "windows": "VERIFIED_PASS",
++                           "macos": "VERIFIED_PASS"}
++    verify_mod._determine_verdict(run, self_platform=False)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_PASS.value
++
++    # all checks pass but the platform matrix is incomplete -> INCOMPLETE
++    run = _new_run()
++    run.add("t", "a", CHECK_PASS, "ok")
++    verify_mod._determine_verdict(run, self_platform=False)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++
++    assert MACHINE_VERDICTS == {
++        "MACHINE_VERIFIED_PASS", "MACHINE_VERIFIED_FAIL",
++        "MACHINE_VERIFICATION_INCOMPLETE"}
++
++
++# ===========================================================================
++# Defect 2 — duplicate fixture IDs are a mandatory corpus failure
++# ===========================================================================
++
++def test_duplicate_fixture_ids_are_mandatory_corpus_failure(tmp_path):
++    corpus = _make_corpus(tmp_path)                       # fx_01 ...
++    shutil.copy(corpus / "fx_01_basic_ring.json",
++                corpus / "duplicate.json")                # ... twice
++
++    report = verify_corpus(str(corpus), required=True)
++
++    assert any("duplicate fixture IDs" in e for e in report.errors), (
++        report.errors)
++    # every individual fixture may pass — the corpus-level error still
++    # forces the overall verdict to FAIL
++    assert all(r.status == Status.VERIFIED_PASS.value
++               for r in report.results)
++    assert report.overall == Status.VERIFIED_FAIL.value
++
++
++def test_duplicate_with_one_invalid_member_is_still_detected(tmp_path):
++    """One VALID copy plus one INVALID member (fails verification status)
++    with the same ID: the duplicate must still be caught — the ID counts
++    immediately after load, before validity checks."""
++    corpus = _make_corpus(tmp_path)
++    invalid = json.loads((corpus / "fx_01_basic_ring.json").read_text(
++        encoding="utf-8"))
++    invalid["verification_status"] = "NOT_VERIFIED"
++    (corpus / "invalid_duplicate.json").write_text(
++        json.dumps(invalid), encoding="utf-8")
++
++    report = verify_corpus(str(corpus), required=True)
++
++    assert any("duplicate fixture IDs" in e for e in report.errors), (
++        report.errors)
++    assert any(r.status == Status.NOT_VERIFIED.value
++               for r in report.results), "invalid member is also reported"
++    assert report.overall == Status.VERIFIED_FAIL.value
++
++
++def test_duplicate_with_unloadable_member_is_still_detected(tmp_path):
++    """One VALID copy plus one UNLOADABLE member declaring the same
++    fixture_id (readable raw JSON): the duplicate must still be caught —
++    best-effort raw-ID counting on load failure."""
++    corpus = _make_corpus(tmp_path)
++    (corpus / "broken_duplicate.json").write_text(
++        json.dumps({"fixture_id": "fx_01_basic_ring",
++                    "this": "cannot load"}), encoding="utf-8")
++
++    report = verify_corpus(str(corpus), required=True)
++
++    assert any("duplicate fixture IDs" in e for e in report.errors), (
++        report.errors)
++    assert any(r.status == Status.INVALID_FIXTURE.value
++               for r in report.results), "unloadable member is also reported"
++    assert report.overall == Status.VERIFIED_FAIL.value
++
++
++def test_canonical_stage_fails_on_corpus_level_errors(tmp_path):
++    """_stage_canonical checks individual results AND corpus-level errors."""
++    corpus = _make_corpus(tmp_path)
++    shutil.copy(corpus / "fx_01_basic_ring.json",
++                corpus / "duplicate.json")
++
++    run = _new_run(str(corpus))
++    verify_mod._stage_canonical(run, str(corpus))
++
++    integrity = [c for c in run.checks
++                 if c.category == "canonical"
++                 and c.name == "corpus_integrity"]
++    assert integrity, "corpus-level errors must reach the canonical stage"
++    assert integrity[0].status == CHECK_FAIL
++    assert "duplicate fixture IDs" in integrity[0].detail
++    # and the stage does not claim an overall pass
++    assert not any(c.name == "engine_vs_fixture" and c.status == CHECK_PASS
++                   for c in run.checks)
++
++
++# ===========================================================================
++# Defect 3 — controlled parser exceptions only; classification validated
++# ===========================================================================
++
++@pytest.mark.parametrize("exc_cls", [
++    AttributeError, TypeError, KeyError, AssertionError, RuntimeError,
++    ImportError,
++])
++def test_programming_errors_fail_verification(monkeypatch, exc_cls):
++    """A programming error can never satisfy an expected EXECUTION_ERROR."""
++    fx = _fx_with_expected(Status.EXECUTION_ERROR.value,
++                           roots=[{"rule": "A7.parse.round_bounds",
++                                   "location": "R1"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_with(exc_cls))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert result.actual_status == f"UNEXPECTED_{exc_cls.__name__.upper()}"
++    assert exc_cls.__name__ in result.detail
++    assert "programming error" in result.detail
++
++
++def test_controlled_parse_error_passes_only_with_validated_classification(
++        monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "R1"}])
++
++    def _raise_parse(*_a, **_k):
++        raise ParseError("malformed input at R1")
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_parse)
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_PASS.value
++    assert result.actual_status == Status.EXECUTION_ERROR.value
++    assert "stage=parse" in result.detail
++    assert "ParseError" in result.detail
++
++
++def test_parse_error_with_no_declared_roots_still_validates_classification(
++        monkeypatch):
++    """Production fixtures fx_63/fx_64 expect EXECUTION_ERROR with NO
++    declared root causes: the classification is validated directly —
++    expected status matched by a recognized controlled parser exception
++    (inherently parse-stage) — and the fixture passes."""
++    fx = _fx_with_expected(Status.EXECUTION_ERROR.value, roots=[])
++
++    def _raise_parse(*_a, **_k):
++        raise ParseError("unexpected end of pattern")
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_parse)
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_PASS.value
++    assert result.actual_status == Status.EXECUTION_ERROR.value
++    assert "classification=EXECUTION_ERROR matched" in result.detail
++    assert "stage=parse" in result.detail
++
++
++def test_parse_error_without_parse_stage_root_fails(monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A12.ambiguity.unclear_gauge", "location": "R1"}])
++
++    def _raise_parse(*_a, **_k):
++        raise ParseError("malformed input at R1")
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_parse)
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "classification not validated" in result.detail
++
++
++def test_parse_error_location_mismatch_fails(monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "R1"}])
++
++    def _raise_parse(*_a, **_k):
++        raise ParseError("malformed input at R2")   # declared R1, raised R2
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_parse)
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "location mismatch" in result.detail
++
++
++def test_parse_error_when_pass_expected_fails(monkeypatch):
++    fx = _fx_with_expected(Status.VERIFIED_PASS.value)
++
++    def _raise_parse(*_a, **_k):
++        raise ParseError("malformed input at R1")
++    monkeypatch.setattr(corpus_mod, "execute_pattern", _raise_parse)
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "engine rejected input" in result.detail
++
++
++# ===========================================================================
++# Defect 4 — CI aggregation wiring + own-artifact separation
++# ===========================================================================
++
++def test_aggregate_workflow_needs_every_required_job_and_separates_dirs():
++    text = WORKFLOW.read_text(encoding="utf-8")
++    agg = text[text.index("machine-verification-aggregate:"):]
++    # depends on EVERY required test + platform job
++    assert ("needs:\n"
++            "      - test\n"
++            "      - test-windows-engine-consistency\n"
++            "      - machine-verification") in agg
++    # downloaded artifacts held separately from aggregate output
++    assert "path: ci-artifacts" in agg
++    assert "--artifacts-dir ci-artifacts" in agg
++    assert "--own-artifact-dir aggregate-out" in agg
++    assert "path: results" not in agg, (
++        "downloads must not land in a directory the gate writes into")
++    # explicit existence + genuineness verification before aggregation
++    assert ("Verify all expected platform artifacts exist and are genuine "
++            "CI results") in agg
++    assert 'execution_context' in agg and 'run_id' in agg
++
++
++def test_own_artifact_dir_never_overwrites_downloaded_artifact(tmp_path):
++    art = tmp_path / "ci-artifacts"
++    art.mkdir()
++    sentinel = art / "platform-linux.json"
++    original = json.dumps({"sentinel": True, "platform": "linux"})
++    sentinel.write_text(original, encoding="utf-8")
++
++    run = _new_run()
++    verify_mod._stage_platform_aggregation(
++        run, str(tmp_path / "reports"), str(art),
++        self_platform=False, own_artifact_dir=str(tmp_path / "aggregate-out"))
++
++    # the downloaded matrix artifact is untouched ...
++    assert sentinel.read_text(encoding="utf-8") == original
++    # ... while the aggregate's own artifact went to its own directory
++    own = tmp_path / "aggregate-out" / "platform-linux.json"
++    assert own.exists()
++    own_data = json.loads(own.read_text(encoding="utf-8"))
++    assert own_data.get("platform") == "linux"
++    assert own_data.get("schema_version") == 2
++    assert "sentinel" not in own_data
++
++
++# ===========================================================================
++# Defect 5 — classification authoritative in scoring
++# ===========================================================================
++
++@pytest.mark.parametrize("classification", [
++    "UNSUPPORTED", "AMBIGUITY", "AMBIGUOUS", "UNDERSPECIFIED", "NOT_ASSESSED",
++])
++def test_non_error_classifications_never_get_confirmed_error_deduction(
++        classification):
++    finding = SimpleNamespace(
++        code="T1", message="test finding", severity="error",
++        category="stitch_arithmetic", classification=classification,
++        line_number=0, round_or_row="",
++    )
++    score = score_pattern([finding],
++                          assessed_categories=["stitch_arithmetic"],
++                          engine_status="VERIFIED_PASS")
++
++    assert score.severity_cap_applied == "none"
++    assert score.category_scores["stitch_arithmetic"] == (
++        WEIGHTS["stitch_arithmetic"]), (
++        "severity=error must not deduct when classification forbids it")
++    assert not any("confirmed error" in d for d in score.deductions)
++
++
++def test_genuine_confirmed_errors_still_deduct_and_cap():
++    finding = SimpleNamespace(
++        code="T2", message="real defect", severity="error",
++        category="stitch_arithmetic", classification="CONFIRMED_ERROR",
++        line_number=1, round_or_row="R1",
++    )
++    score = score_pattern([finding],
++                          assessed_categories=["stitch_arithmetic"],
++                          engine_status="VERIFIED_PASS")
++
++    # a genuine confirmed error always applies a severity cap (critical for
++    # stitch arithmetic, ordinary error elsewhere) and never yields PASS
++    assert score.severity_cap_applied in {"error", "critical_error"}
++    assert score.category_scores["stitch_arithmetic"] < (
++        WEIGHTS["stitch_arithmetic"])
++    assert score.verdict in {"FAIL", "NEEDS_REVISION"}
++
++
++def test_severity_fallback_preserved_without_classification():
++    """Findings with no explicit classification keep the historical
++    severity behaviour (genuine confirmed errors are not lost)."""
++    finding = SimpleNamespace(
++        code="T3", message="legacy error", severity="error",
++        category="materials", classification="",
++        line_number=0, round_or_row="",
++    )
++    score = score_pattern([finding],
++                          assessed_categories=["materials"],
++                          engine_status="VERIFIED_PASS")
++    assert score.severity_cap_applied == "error"
++
++
++# ===========================================================================
++# Defect 6 — AI diversity counts attempted execution only
++# ===========================================================================
++
++def test_diversity_counts_attempted_execution_only():
++    """Unavailable reviewers (missing adapter) never executed: they are
++    excluded from distinct providers/models and counted separately."""
++    roles = {}
++    for i, role in enumerate(REVIEWER_ROLES):
++        if i % 2 == 0:
++            roles[role] = {"role": role, "status": "completed",
++                           "provider_id": "p1", "model": "model-x",
++                           "input_hash": "h" * 64,
++                           "result_hash": "r" * 64, "error": None}
++        else:
++            roles[role] = {"role": role, "status": "unavailable",
++                           "provider_id": "p2", "model": "model-y",
++                           "input_hash": None, "result_hash": None,
++                           "error": "no adapter available for provider"}
++
++    ind = _independence_report(roles, None)
++
++    assert ind["reviewers_configured"] == len(REVIEWER_ROLES)
++    assert ind["reviewers_attempted"] == 5
++    assert ind["reviewers_successful"] == 5
++    assert ind["reviewers_unavailable"] == 5
++    assert ind["reviewers_missing"] == 0
++    # diversity reflects EXECUTION: model-y never ran
++    assert ind["distinct_model_count"] == 1
++    assert ind["distinct_model_ids"] == ["model-x"]
++    assert ind["distinct_provider_count"] == 1
++    assert ind["total_role_executions"] == 5
++    assert ind["roles_executed"] == 5
++    # hashes exist only for genuinely attempted roles
++    assert len(ind["individual_input_hashes"]) == 5
++    assert len(ind["individual_result_hashes"]) == 5
++    assert "5 role execution(s)" in ind["statement"]
++
++
++def test_placeholder_model_ids_never_count_as_diversity():
++    roles = {}
++    for i, role in enumerate(REVIEWER_ROLES):
++        placeholder = (i % 2 == 0)
++        roles[role] = {
++            "role": role, "status": "completed",
++            "provider_id": "p-placeholder" if placeholder else "p-real",
++            "model": "unknown-model" if placeholder else "model-real",
++            "input_hash": "h" * 64, "result_hash": "r" * 64, "error": None,
++        }
++
++    ind = _independence_report(roles, None)
++
++    # both providers executed, but placeholder identities are not diversity
++    assert ind["reviewers_attempted"] == len(REVIEWER_ROLES)
++    assert ind["distinct_model_count"] == 1
++    assert ind["distinct_model_ids"] == ["model-real"]
++    assert ind["distinct_provider_count"] == 1
++    assert ind["distinct_provider_ids"] == ["p-real"]
++    assert ind["distinct_provider_model_pairs"] == ["p-real::model-real"]
++
++
++def test_full_run_excludes_unavailable_reviewers_from_diversity():
++    """Integration: one provider with a real adapter, one without — the
++    unavailable half never executed and never inflates diversity."""
++    result = asyncio.run(run_ai_review(
++        "Round 1: 6 sc into magic ring (6)",
++        providers=[_provider("p1", "model-x"), _provider("p2", "model-y")],
++        adapters={"p1": _FakeAdapter()},   # p2 has no adapter
++    ))
++    ind = result["independence"]
++
++    assert ind["reviewers_attempted"] == 5
++    assert ind["reviewers_unavailable"] == 5
++    assert ind["distinct_model_count"] == 1
++    assert ind["distinct_model_ids"] == ["model-x"]
++    assert ind["total_role_executions"] == 5
++    assert len(ind["individual_input_hashes"]) == 5
++    assert "never multiple independent AI systems" in ind["statement"]
++
++
++def test_min_distinct_models_diversity_requirement_recorded():
++    result = asyncio.run(run_ai_review(
++        "Round 1: 6 sc into magic ring (6)",
++        providers=[_provider("p1", "model-x")],
++        adapters={"p1": _FakeAdapter()},
++        min_distinct_models=2,
++    ))
++    ind = result["independence"]
++    req = ind["diversity_requirement"]
++    assert req["enforced"] is True
++    assert req["min_distinct_models"] == 2
++    assert req["actual_distinct_models"] == 1
++    assert req["result"] == "INSUFFICIENT_DIVERSITY"
++    assert "DIVERSITY REQUIREMENT NOT MET" in ind["statement"]
++
++
++def test_min_distinct_models_exposed_at_application_api():
++    # application-level API (async): explicit argument is forwarded and echoed
++    res = asyncio.run(review_pattern(
++        "Round 1: 6 sc into magic ring (6)",
++        pid="div-api", run_ai=True, min_distinct_models=2))
++    assert res["min_distinct_models"] == 2
++    independence = res["ai_review"]["independence"]
++    assert independence["diversity_requirement"]["min_distinct_models"] == 2
++    assert independence["diversity_requirement"]["result"] == (
++        "INSUFFICIENT_DIVERSITY")
++
++    # sync API client passes it through
++    res2 = check_pattern_sync(
++        "Round 1: 6 sc into magic ring (6)",
++        pid="div-api-2", min_distinct_models=3)
++    assert res2["min_distinct_models"] == 3
++
++    # default: not configured, explicitly reported as such
++    res3 = check_pattern_sync("Round 1: 6 sc into magic ring (6)",
++                              pid="div-api-3")
++    assert res3["min_distinct_models"] is None
++
++
++# ===========================================================================
++# Defect 7 — PDF quality connected to the actual review workflow
++# ===========================================================================
++
++def _pdf_bytes(fontsize: float = 10.0) -> bytes:
++    import fitz
++    doc = fitz.open()
++    page = doc.new_page()
++    page.insert_text((72, 72),
++                     "Round 1: 6 sc into magic ring (6)",
++                     fontsize=fontsize)
++    data = doc.tobytes()
++    doc.close()
++    return data
++
++
++def test_review_pdf_pattern_runs_quality_pipeline_on_real_pdf():
++    pdf = _pdf_bytes(fontsize=5)   # 5pt < MIN_FONT_PT=7 -> quality FAIL
++
++    res = asyncio.run(review_pdf_pattern(pdf, pid="pdf-real"))
++
++    quality = res["pdf_quality"]
++    assert quality["extraction_status"] == "success"
++    assert quality["inspection_ran"] is True
++    assert quality["quality_assessment"] == "ASSESSED"
++    assert quality["report"] is not None and quality["report"]["checks"]
++    # the category participates in the combined score
++    score = res["pattern_score"]
++    assert score["category_assessed"]["pdf_publication"] is True
++    assert "pdf_publication" not in score["unassessed_categories"]
++    # deterministic checker found the tiny font -> normalized finding in
++    # the pdf_publication bucket of the COMBINED report
++    assert quality["quality_status"] == "FAIL"
++    assert quality["finding_count"] >= 1
++    pdf_findings = [f for f in res["findings"]
++                    if str(f.get("rule_id", "")).startswith("PDF-")]
++    assert pdf_findings, "quality failures must appear as findings"
++    assert all(f["category"] == "pdf_publication" for f in pdf_findings)
++    assert score["category_scores"]["pdf_publication"] < (
++        WEIGHTS["pdf_publication"]), "quality findings must deduct"
++    # combined reports were rebuilt over the merged findings
++    assert res["json_report"]["pattern_id"] == "pdf-real"
++
++
++def test_review_pdf_pattern_rejects_non_pdf_input():
++    with pytest.raises(ValueError):
++        asyncio.run(review_pdf_pattern(b"definitely not a pdf"))
++    with pytest.raises(ValueError):
++        asyncio.run(review_pdf_pattern(b""))
++    with pytest.raises(ValueError):
++        asyncio.run(review_pdf_pattern("I am not bytes"))
++
++
++def test_review_pdf_pattern_inspection_failure_is_not_assessed_not_pass(
++        monkeypatch):
++    """If the deterministic inspection cannot run, the pdf_publication
++    category stays NOT_ASSESSED and the overall verdict is incomplete —
++    never a silent pass."""
++    import crochet_checker.pdf.quality as quality_mod
++
++    def _unavailable(_pdf):
++        raise RuntimeError("PDF backend unavailable (simulated)")
++
++    monkeypatch.setattr(quality_mod, "inspect_pdf_quality", _unavailable)
++
++    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-no-backend"))
++
++    quality = res["pdf_quality"]
++    assert quality["inspection_ran"] is False
++    assert quality["quality_assessment"] == "NOT_ASSESSED"
++    assert "RuntimeError" in quality["inspection_error"]
++    score = res["pattern_score"]
++    assert score["category_assessed"]["pdf_publication"] is False
++    assert "pdf_publication" in score["unassessed_categories"]
++    assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}, (
++        "unassessed publication quality can never produce a complete PASS")
++    assert "never publication proof" in quality["note"]
++
++
++def test_review_pdf_pattern_reports_extraction_failure(tmp_path, monkeypatch):
++    """An extraction failure is reported in the workflow result, never
++    silently converted into a pass."""
++    import crochet_checker.pdf.extraction as extraction_mod
++    from crochet_checker.pdf.extraction import ExtractionResult
++
++    def _fail(_data):
++        return ExtractionResult(status="failed", error="simulated failure")
++
++    monkeypatch.setattr(extraction_mod, "extract_text", _fail)
++
++    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-no-text"))
++
++    quality = res["pdf_quality"]
++    assert quality["extraction_status"] == "failed"
++    assert quality["extraction_error"] == "simulated failure"
++    # the review completed and recorded the failure honestly
++    assert res["pattern_id"] == "pdf-no-text"
+diff --git a/tests/integration/test_application.py b/tests/integration/test_application.py
+index 7f8fa9e..8f3bcd8 100644
+--- a/tests/integration/test_application.py
++++ b/tests/integration/test_application.py
+@@ -98,6 +98,13 @@ def test_review_classified_issue_deducted_once():
+     # Expected deduction computed FROM THE CANONICAL RECORDS (each record
+     # counted exactly once), mirroring the scoring rules:
+     def _confirmed(f):
++        # Classification is authoritative (defect fix): UNSUPPORTED /
++        # AMBIGUITY / AMBIGUOUS / UNDERSPECIFIED / NOT_ASSESSED findings
++        # are never confirmed errors, regardless of severity.
++        if f["classification"] in ("UNSUPPORTED", "AMBIGUITY",
++                                   "AMBIGUOUS", "UNDERSPECIFIED",
++                                   "NOT_ASSESSED"):
++            return False
+         return f["classification"] == "CONFIRMED_ERROR" or f["severity"] == "error"
+     bucket = [f for f in result["findings"]
+               if f["category"] == "instruction_clarity"
