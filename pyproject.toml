@@ -21,7 +21,7 @@ build = [
     "PyMuPDF>=1.23",
     "imageio-ffmpeg>=0.4.9",
 ]
-dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "PyMuPDF>=1.23"]
 
 [project.scripts]
 crochet-check = "crochet_checker.cli:main"
