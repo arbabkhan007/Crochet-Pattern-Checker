@@ -1,0 +1,10 @@
+{
+  "fixture_id": "amb_05_contradiction",
+  "input": "Total of 24 stitches. Work until you have a total of 30 stitches.",
+  "input_hash": "sha256:42c72a070e0bd1abf73b9088a1957658a605dbc4e1e33fe0b5568250c301f79c",
+  "fixture_generation_method": "hand_authored",
+  "expected_classifications": [
+    "CONTRADICTION"
+  ],
+  "note": "Two different totals stated for the same quantity is a contradiction."
+}

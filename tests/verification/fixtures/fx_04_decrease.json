@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_04_decrease",
+  "input": "R1: mr 12\nR2: (sc, dec) *4",
+  "input_hash": "sha256:f4418d88d8618aac47531388b549d6a11b82ec974e1d5d57e8501375a2f84dd7",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 12,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 12,
+      "ending": 8,
+      "consume_total": 12
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 8,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 8,
+    "per_round_endings": [
+      12,
+      8
+    ]
+  }
+}

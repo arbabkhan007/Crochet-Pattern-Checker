@@ -27,3 +27,165 @@ jobs:
           crochet-check explain examples/amigurumi.txt
           crochet-check pdf examples/amigurumi.txt --designer CI -o /tmp/test.pdf
           file /tmp/test.pdf
+
+  test-windows-engine-consistency:
+    name: Engine consistency (Windows, spawn)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run engine-consistency corpus tests on the Windows spawn path
+        run: python -m pytest -q tests/validation/test_engine_consistency_corpus.py -p no:cacheprovider --tb=short
+
+  machine-verification:
+    name: Machine verification gate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run strict self-platform machine-verification (emits CI artifact)
+        run: python -m crochet_pattern_checker.verify --strict --self-platform --artifacts-dir results --corpus tests/verification/fixtures --out reports/engine_verification
+      - name: Publish this platform's result to the job summary
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, platform
+          p = "results/platform-%s.json" % ("macos" if platform.system()=="Darwin" else platform.system().lower())
+          d = json.load(open(p))
+          s = d["test_results"]["summary"]
+          print("### Machine verification: %s" % d["platform"])
+          print("- platform verdict: **%s**" % d["platform_verdict"])
+          print("- detected OS: %s (%s)" % (d["detected_os"]["system"], d["detected_os"]["release"]))
+          print("- runner: %s | CI run `%s` job `%s`" % (
+              d["runner"]["identity"], d["ci"]["run_id"], d["ci"]["job_id"]))
+          print("- commit: `%s`" % d["source_revision"])
+          print("- checks: %s passed / %s failed / %s incomplete (of %s)" % (
+              s["passed"], s["failed"], s["incomplete"], s["total"]))
+          print("- scope: single platform only; release verdict is decided by the aggregate job")
+          PY
+      - name: Upload platform artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-${{ matrix.os }}
+          path: results/platform-*.json
+          if-no-files-found: error
+
+  machine-verification-aggregate:
+    name: Machine verification aggregate (cross-platform)
+    runs-on: ubuntu-latest
+    # The aggregate gate depends on EVERY required test + platform job: a
+    # failing or absent required job blocks the release aggregate.
+    needs:
+      - test
+      - test-windows-engine-consistency
+      - machine-verification
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      # Downloaded matrix artifacts are INPUTS held in their own directory,
+      # strictly separate from the aggregate job's own output directories
+      # (reports/, aggregate-out/). The Linux aggregate run writes its own
+      # fresh artifact to aggregate-out/ — the original Linux matrix
+      # artifact in ci-artifacts/ is never overwritten.
+      - name: Download platform artifacts from all OS jobs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: platform-*
+          merge-multiple: true
+          path: ci-artifacts
+      - name: Verify all expected platform artifacts exist and are genuine CI results
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          expected = ("linux", "windows", "macos")
+          problems = []
+          for label in expected:
+              path = os.path.join("ci-artifacts", f"platform-{label}.json")
+              if not os.path.isfile(path):
+                  problems.append(f"missing artifact: {path}")
+                  continue
+              try:
+                  with open(path, encoding="utf-8") as fh:
+                      data = json.load(fh)
+              except Exception as exc:
+                  problems.append(f"{path}: unparseable JSON: {exc}")
+                  continue
+              if not isinstance(data, dict):
+                  problems.append(f"{path}: not a JSON object")
+                  continue
+              if data.get("platform") != label:
+                  problems.append(
+                      f"{path}: platform label {data.get('platform')!r} "
+                      f"does not match expected {label!r}")
+              if data.get("execution_context") != "ci":
+                  problems.append(
+                      f"{path}: execution_context "
+                      f"{data.get('execution_context')!r} — not a genuine "
+                      "CI result")
+              ci = data.get("ci") or {}
+              if not str(ci.get("run_id") or "").strip():
+                  problems.append(f"{path}: missing CI run id")
+              if not str(ci.get("job_id") or "").strip():
+                  problems.append(f"{path}: missing CI job id")
+              runner = data.get("runner") or {}
+              if not str(runner.get("identity") or "").strip():
+                  problems.append(f"{path}: missing runner identity")
+          if problems:
+              print("ARTIFACT VERIFICATION FAILED (no aggregate PASS possible):")
+              for p in problems:
+                  print(" -", p)
+              sys.exit(1)
+          print("All3 platform artifacts present, label-matched and CI-genuine.")
+          PY
+      - name: Aggregate actual artifacts and apply final cross-platform verdict
+        run: |
+          python -m crochet_pattern_checker.verify --strict --artifacts-dir ci-artifacts --own-artifact-dir aggregate-out --corpus tests/verification/fixtures --out reports/engine_verification
+          python - <<'PY'
+          import json
+          d = json.load(open("reports/engine_verification/verification.json"))
+          print("FINAL VERDICT:", d["verdict"])
+          print("SCOPE:", d.get("scope", ""))
+          assert d["verdict"] == "MACHINE_VERIFIED_PASS", d["verdict"]
+          # A release PASS must be cross-platform scoped, never self-platform.
+          assert "cross-platform release scope" in d.get("scope", ""), d.get("scope")
+          with open("reports/engine_verification/ENGINE_FINAL_MACHINE_VERIFICATION_REPORT.md") as fh:
+              md = fh.read()
+          assert d["verdict"] in md and d["scope"] in md, "JSON/MD verdict or scope mismatch"
+          print("Cross-platform aggregate gate: PASS")
+          PY
+      - name: Publish aggregate verdict to the job summary
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          d = json.load(open("reports/engine_verification/verification.json"))
+          print("### Cross-platform machine-verification aggregate")
+          print("- verdict: **%s**" % d["verdict"])
+          print("- scope: %s" % d.get("scope", ""))
+          print("- platform matrix: %s" % d.get("platform_status", {}))
+          PY

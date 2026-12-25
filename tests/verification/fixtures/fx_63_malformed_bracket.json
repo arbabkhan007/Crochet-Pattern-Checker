@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_63_malformed_bracket",
+  "input": "R1: mr 6\nR2: (sc*2",
+  "input_hash": "sha256:2fc95acaff7ddb119f49a17899759e730810ae63dd7b395b42068d66089999bd",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_derived_crochet_semantics_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 0,
+      "consume_total": 0
+    }
+  ],
+  "expected_consumption": 0,
+  "expected_production": 0,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "EXECUTION_ERROR",
+    "ending_count": 0,
+    "per_round_endings": [
+      6,
+      0
+    ]
+  }
+}

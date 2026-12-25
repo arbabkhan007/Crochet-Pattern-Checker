@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_11_color",
+  "input": "R1: mr 6\nR2: cc, sc *5",
+  "input_hash": "sha256:2a70cc1a6b4e09ddb9e9e64d6ea7f94cedb36b5c34a17ac472dd29e09ddeb27f",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 6,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 6,
+    "per_round_endings": [
+      6,
+      6
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "fixture_id": "amb_01_alternative_wording",
+  "input": "Attach the head to the body with 6 stitches or as desired.",
+  "input_hash": "sha256:78a67184e6f8a66ce340653eaa934c2ee452a89378dfcae15705aacc28807d93",
+  "fixture_generation_method": "hand_authored",
+  "expected_classifications": [
+    "AMBIGUOUS",
+    "UNDERSPECIFIED"
+  ],
+  "note": "Alternative wording must be recorded as ambiguous/underspecified, never as a confirmed error."
+}

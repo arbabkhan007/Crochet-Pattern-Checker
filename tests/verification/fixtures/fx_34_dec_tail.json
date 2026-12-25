@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_34_dec_tail",
+  "input": "R1: mr 12\nR2: sc*10, dec",
+  "input_hash": "sha256:5afece3e8c83502a5f9b1c3d3604a372316cc7d9dc4ce47fdab0ba7fa7bab38e",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 12,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 12,
+      "ending": 11,
+      "consume_total": 12
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 11,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 11,
+    "per_round_endings": [
+      12,
+      11
+    ]
+  }
+}

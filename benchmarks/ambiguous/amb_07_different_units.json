@@ -1,0 +1,11 @@
+{
+  "fixture_id": "amb_07_different_units",
+  "input": "The yarn requirement is a total of 200 g. Work a total of 30 rounds.",
+  "input_hash": "sha256:321637df75885c7a3d94611333100eedf6fa1320ddf022e94a52c4907595258a",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "expected_classifications": [],
+  "forbidden_classifications": [
+    "CONTRADICTION"
+  ],
+  "note": "FP regression: different quantity identities (grams vs rounds) are not a contradiction."
+}

@@ -1,0 +1,34 @@
+{
+  "fixture_id": "fx_37_inc_edges",
+  "input": "R1: mr 6\nR2: inc, sc*4, inc",
+  "input_hash": "sha256:8638e7f12caaf1c9e246efbdf89314e184996b7d317755f7bcbaaee6a2d2cff8",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 8,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 8,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 8,
+    "per_round_endings": [
+      6,
+      8
+    ]
+  }
+}

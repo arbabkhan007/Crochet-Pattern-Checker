@@ -51,9 +51,19 @@ def check(pattern_file, strict, output_json, verbose):
     from crochet_checker.utils import read_pattern_file
 
     text = read_pattern_file(pattern_file)
+    # Canonical deterministic engine (spec §16): every production entry point
+    # runs the SAME authoritative engine and exposes its COMPLETE normalized
+    # output. The legacy validation report below remains for compatibility.
+    from crochet_checker.verification.engine import verify_text as _verify_text
+
+    canonical = _verify_text(text, pid=Path(pattern_file).stem or "pattern")
     if not output_json:
         console.print("\n[bold]Crochet Pattern Checker[/bold] v1.0.0")
         console.print(f"Checking: [cyan]{Path(pattern_file).name}[/cyan]\n")
+        console.print(
+            f"[bold]Canonical engine:[/bold] {canonical.status} "
+            f"(ending count {canonical.ending_count})"
+        )
     pattern = CrochetParser().parse(text)
     if not output_json:
         console.print(f"[bold]Construction:[/bold] {pattern.construction.value}")
@@ -86,6 +96,9 @@ def check(pattern_file, strict, output_json, verbose):
         payload["not_checked"] = notes
         payload["not_a_purchase"] = purchase_blockers()
         payload["not_run"] = skipped_line()
+        # Complete normalized canonical-engine output for cross-entry-point
+        # parity (compared byte-for-byte by verification/entry_points.py).
+        payload["canonical_engine"] = canonical.to_dict()
         click.echo(json.dumps(_json_ready(payload), indent=2, default=str))
         if not report.valid or report.errors:
             sys.exit(1)

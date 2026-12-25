@@ -1,0 +1,41 @@
+{
+  "fixture_id": "fx_41_spiral_inc",
+  "input": "R1: mr 6\nR2: sc*6\nR3: (sc, inc)*3",
+  "input_hash": "sha256:af8d2bc1de1484f4fce3696399552e14ff28d409782364e14263b8ce0d3b9311",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "independent_reference_verifier_v1",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 6,
+      "consume_total": 6
+    },
+    {
+      "rid": "R3",
+      "start": 6,
+      "ending": 9,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 9,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 9,
+    "per_round_endings": [
+      6,
+      6,
+      9
+    ]
+  }
+}

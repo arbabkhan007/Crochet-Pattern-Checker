@@ -1,6 +1,14 @@
-"""PDF generation package for crochet patterns."""
+"""PDF generation + real page-quality inspection package."""
 
 from .generator import TEMPLATES, PDFConfig, PDFGenerator, generate_pdf_html
+from .quality import (
+    PdfQualityReport,
+    QualityCheck,
+    assessed_categories_for,
+    inspect_pdf_quality,
+    quality_findings,
+    should_assess_pdf_publication,
+)
 
 
 def generate_pdf(pattern, output_path: str, format: str = "modern") -> str:
@@ -21,4 +29,11 @@ __all__ = [
     "PDFGenerator",
     "generate_pdf",
     "generate_pdf_html",
+    # Real page-quality inspection (separate from extraction)
+    "PdfQualityReport",
+    "QualityCheck",
+    "inspect_pdf_quality",
+    "should_assess_pdf_publication",
+    "quality_findings",
+    "assessed_categories_for",
 ]

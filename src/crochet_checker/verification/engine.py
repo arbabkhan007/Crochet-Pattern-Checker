@@ -1,0 +1,416 @@
+"""Canonical deterministic stitch-count engine.
+
+This is the SINGLE authoritative execution model for deterministic stitch-count
+validation (spec section 3). It consumes a parsed :class:`Pattern`, executes the
+authoritative operation semantics from :mod:`operations`, propagates counts
+round-to-round using the *actual* ending count (never a declared count after a
+mismatch -- Axiom A7), records a fully traceable step trace, evaluates the
+executable axioms A1-A12, and emits machine findings with root-cause identifiers.
+
+Legacy/other engines in the repository may remain as compatibility adapters but
+must not independently determine production stitch-count verdicts; this module is
+the authority. Production entry points that are not yet wired to it are reported
+explicitly as unverified (never claimed unified).
+"""
+
+from __future__ import annotations
+
+from typing import List, Optional
+
+from .models import (
+    ENGINE_VERSION,
+    AxiomResult,
+    AxiomStatus,
+    EngineTrace,
+    Finding,
+    Status,
+    TraceStep,
+)
+from .operations import get_operation, OpClass
+from .parser import ParseError, Pattern, Round, Step, parse_pattern
+
+
+# Operations that, at the very start of round 1, establish the working set
+# (a magic ring or foundation chain) rather than consuming it.
+_FOUNDATION_OPS = {"mr", "ch"}
+
+
+class EngineError(Exception):
+    """Raised only for irrecoverable engine faults (never masked as success)."""
+
+
+def _step_semantics(step: Step, is_foundation: bool):
+    """Return (consume, produce, unsupported, error_msg) for a step."""
+    spec = get_operation(step.name)
+    if spec is None:
+        return (0, 0, True, f"unsupported operation: {step.name!r}")
+    if is_foundation:
+        if step.name == "mr":
+            n = step.args.get("n", 0)
+            if n < 1:
+                return (0, 0, False, "magic ring must produce >= 1 stitch")
+            return (0, n, False, "")
+        if step.name == "ch":
+            n = step.args.get("n", 1)
+            if n < 1:
+                return (0, 0, False, "foundation chain must produce >= 1 stitch")
+            return (0, n, False, "")
+    if step.name == "skip":
+        n = step.args.get("n", 1)
+        if n < 1:
+            return (0, 0, False, "skip must skip a positive number of stitches")
+        return (n, 0, False, "")
+    if step.name == "ch":
+        if is_foundation:
+            n = step.args.get("n", 1)
+            if n < 1:
+                return (0, 0, False, "foundation chain must produce >= 1 stitch")
+            return (0, n, False, "")
+        # A non-foundation chain stitch counts as a worked stitch: consumes one,
+        # produces one (e.g. a turning chain that counts as the first stitch).
+        return (1, 1, False, "")
+    if step.name == "multi_into":
+        k = step.args.get("produce", 1)
+        if k < 1:
+            return (0, 0, False, "multi_into must produce >= 1 stitch")
+        return (1, k, False, "")
+    if step.name == "multi_across":
+        m = step.args.get("consume", 1)
+        k = step.args.get("produce", m)
+        if m < 1 or k < 1:
+            return (0, 0, False, "multi_across requires consume>=1 and produce>=1")
+        return (m, k, False, "")
+    if step.name == "rem":
+        # assertion only; consume/produce are resolved by the caller
+        return (0, 0, False, "")
+    return (spec.consume, spec.produce, False, "")
+
+
+def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> EngineTrace:
+    findings: List[Finding] = []
+    all_steps: List[TraceStep] = []
+    round_summaries: List[dict] = []
+    prev_ending = 0
+    fid = 0
+    deficient: set = set()  # round ids that have produced an error finding (root-cause sources)
+
+    for ri, rnd in enumerate(pattern.rounds):
+        is_first = ri == 0
+        available = 0 if is_first else prev_ending
+        start_available = available
+        produced = 0
+        round_steps: List[TraceStep] = []
+        parsed_count = len(rnd.steps)
+        consume_total = 0
+        underflow = False
+        unsupported_in_round = False
+
+        for i, step in enumerate(rnd.steps):
+            is_foundation = is_first and i == 0 and step.name in _FOUNDATION_OPS
+            consume, produce, unsupported, err = _step_semantics(step, is_foundation)
+            source = f"{rnd.rid}:op{i}"
+            status = "OK"
+            root_ids: List[str] = []
+
+            if unsupported:
+                unsupported_in_round = True
+                status = "UNSUPPORTED"
+                fid += 1
+                deficient.add(rnd.rid)
+                findings.append(Finding(
+                    finding_id=f"F{fid:03d}", source_location=source, rule_id="A9-unsupported",
+                    severity="error",
+                    message=f"Operation {step.name!r} is not a supported stitch operation; "
+                            f"validation must not pass it silently.",
+                    expected="UNSUPPORTED", actual="UNSUPPORTED",
+                    root_cause_ids=[rnd.rid],
+                ))
+                ts = TraceStep(index=len(all_steps), source_location=source, operation=step.name,
+                               consume=0, produce=0, net=0,
+                               available_before=available, available_after=available,
+                               status="UNSUPPORTED", root_cause_ids=[rnd.rid])
+                round_steps.append(ts)
+                all_steps.append(ts)
+                continue
+
+            if step.name == "rem":
+                n = step.args.get("n", 0)
+                if available != n:
+                    underflow = True
+                    fid += 1
+                    findings.append(Finding(
+                        finding_id=f"F{fid:03d}", source_location=source, rule_id="A5-remaining",
+                        severity="error",
+                        message=f"Remaining-stitch assertion failed: available={available}, declared remaining={n}.",
+                        expected=n, actual=available, root_cause_ids=[rnd.rid],
+                    ))
+                    deficient.add(rnd.rid)
+                    status = "ERROR"
+                ts = TraceStep(index=len(all_steps), source_location=source, operation="rem",
+                               consume=0, produce=0, net=0,
+                               available_before=available, available_after=available,
+                               status=status, root_cause_ids=[rnd.rid])
+                round_steps.append(ts)
+                all_steps.append(ts)
+                continue
+
+            # Execution-failure guard (Axiom A11): never silently proceed past underflow.
+            actual_consume = consume
+            actual_produce = produce
+            if available < consume:
+                underflow = True
+                actual_consume = available
+                actual_produce = 0
+                available = 0
+                fid += 1
+                # Root cause: any upstream round that is itself deficient (under-produced
+                # or mismatched) is a source of this shortage; cite them explicitly.
+                upstream_roots = [rid for rid in deficient if rid != rnd.rid]
+                root_cause_ids = upstream_roots + [rnd.rid]
+                deficient.add(rnd.rid)
+                findings.append(Finding(
+                    finding_id=f"F{fid:03d}", source_location=source, rule_id="A1-conservation",
+                    severity="error",
+                    message=f"Stitch underflow at {source}: operation {step.name!r} requires "
+                            f"{consume} stitches but only {available + actual_consume} were available.",
+                    expected=consume, actual=available + actual_consume, root_cause_ids=root_cause_ids,
+                ))
+                status = "ERROR"
+            else:
+                available -= consume
+                produced += produce
+
+            consume_total += actual_consume
+            net = actual_produce - actual_consume
+            ts = TraceStep(index=len(all_steps), source_location=source, operation=step.name,
+                           consume=actual_consume, produce=actual_produce, net=net,
+                           available_before=(available + actual_consume),
+                           available_after=available, status=status,
+                           intended_consume=consume, intended_produce=produce,
+                           root_cause_ids=[rnd.rid])
+            round_steps.append(ts)
+            all_steps.append(ts)
+
+        ending = produced
+        # Axiom A5 (round closure) for joined/spiral: all working stitches consumed.
+        # The foundation round (first round, which establishes the working set) is
+        # exempt: its stitches are established and consumed by subsequent rounds.
+        if is_first:
+            closure_ok = True
+        elif unsupported_in_round:
+            # Cannot verify closure for a round containing unsupported operations.
+            closure_ok = True
+        else:
+            closure_ok = (available == 0) if rnd.kind in ("joined", "spiral") else True
+        # Axiom A6 (declared consistency)
+        declared_ok = True
+        if rnd.declared_end is not None:
+            declared_ok = (ending == rnd.declared_end)
+
+        if not closure_ok:
+            fid += 1
+            deficient.add(rnd.rid)
+            findings.append(Finding(
+                finding_id=f"F{fid:03d}", source_location=rnd.rid, rule_id="A5-round-closure",
+                severity="error",
+                message=f"Round {rnd.rid} ({rnd.kind}) ended with {available} unworked stitches; "
+                        f"a closed round must consume all available stitches.",
+                expected=0, actual=available, root_cause_ids=[rnd.rid],
+            ))
+        if not declared_ok:
+            fid += 1
+            deficient.add(rnd.rid)
+            findings.append(Finding(
+                finding_id=f"F{fid:03d}", source_location=rnd.rid, rule_id="A6-declared",
+                severity="error",
+                message=f"Round {rnd.rid} declared ending count {rnd.declared_end} but actual "
+                        f"calculated ending count is {ending}.",
+                expected=rnd.declared_end, actual=ending, root_cause_ids=[rnd.rid],
+            ))
+
+        round_summaries.append({
+            "rid": rnd.rid, "kind": rnd.kind, "start": start_available,
+            "ending": ending, "declared": rnd.declared_end,
+            "parsed": parsed_count, "executed": len(round_steps),
+            "consume_total": consume_total, "closure_ok": closure_ok,
+            "declared_ok": declared_ok, "underflow": underflow,
+            "unsupported": unsupported_in_round,
+        })
+        prev_ending = ending  # Axiom A7: downstream uses ACTUAL ending, not declared.
+
+    trace = EngineTrace(
+        pattern_id=pattern.pid, starting_count=round_summaries[0]["start"] if round_summaries else 0,
+        ending_count=prev_ending, steps=all_steps, findings=findings,
+        engine_version=engine_version,
+    )
+    # Set a base status (from findings/underflow/unsupported only) BEFORE evaluating
+    # axioms, so axioms such as A11 can read a meaningful status instead of the default.
+    trace.status = _base_status(trace, round_summaries)
+    trace.axioms = _evaluate_axioms(trace, round_summaries, pattern)
+    trace.status = _derive_status(trace, round_summaries)
+    return trace
+
+
+def _base_status(trace: EngineTrace, summaries: List[dict]) -> str:
+    """Status derived from execution evidence only (no axioms yet)."""
+    if any(s.get("unsupported") for s in summaries):
+        return Status.UNSUPPORTED.value
+    if any(s.get("underflow") for s in summaries) or any(
+        f.severity == "error" for f in trace.findings
+    ):
+        return Status.EXECUTION_ERROR.value
+    return Status.VERIFIED_PASS.value
+
+
+def _derive_status(trace: EngineTrace, summaries: List[dict]) -> str:
+    base = _base_status(trace, summaries)
+    if base != Status.VERIFIED_PASS.value:
+        # Execution failure: a base error that also violates an axiom is reported as
+        # VERIFIED_FAIL; otherwise keep the base status (e.g. UNSUPPORTED).
+        if base == Status.EXECUTION_ERROR.value and any(
+            a.status == AxiomStatus.FAIL.value for a in trace.axioms
+        ):
+            return Status.VERIFIED_FAIL.value
+        return base
+    if any(a.status == AxiomStatus.FAIL.value for a in trace.axioms):
+        return Status.VERIFIED_FAIL.value
+    return Status.VERIFIED_PASS.value
+
+
+def _evaluate_axioms(trace: EngineTrace, summaries: List[dict], pattern: Pattern) -> List[AxiomResult]:
+    results: List[AxiomResult] = []
+    av = ENGINE_VERSION
+
+    def add(aid, status, evidence="", **kw):
+        results.append(AxiomResult(axiom_id=aid, axiom_version="1.0.0", status=status,
+                                    evidence=evidence, engine_version=av, **kw))
+
+    # A1 — Stitch conservation with explicitly separated quantities (spec A1):
+    #   remaining_input_before : unworked stitches available before the operation
+    #   consumed_input        : stitches the operation consumes
+    #   produced_output       : stitches the operation produces (sum of op outputs)
+    #   remaining_input_after : remaining_input_before - consumed_input
+    #   next_round_working_count = produced_output  (never remaining_after + produced)
+    # Because we assert remaining_after == remaining_before - consumed, a produced
+    # stitch can never be folded back into the unconsumed pool; production is kept
+    # separate as next_round_working_count in the trace and corpus comparison.
+    bad = []
+    for s in trace.steps:
+        if s.status == "UNSUPPORTED":
+            continue
+        remaining_input_before = s.available_before
+        consumed_input = s.consume
+        produced_output = s.produce
+        remaining_input_after = s.available_after
+        if s.intended_consume != consumed_input or s.intended_produce != produced_output:
+            bad.append((s.source_location, "operation_not_applied_as_specified"))
+            continue
+        if remaining_input_after != remaining_input_before - consumed_input:
+            bad.append((s.source_location, "remaining_input_not_conserved"))
+    add("A1", AxiomStatus.PASS.value if not bad else AxiomStatus.FAIL.value,
+        f"{len(trace.steps)} steps checked; {len(bad)} violate A1 conservation.",
+        calculated_state={"violations": bad}, actual_state={"steps": len(trace.steps)})
+
+    # A2 — Increase semantics (net +1).
+    inc = [s for s in trace.steps if s.operation == "inc"]
+    bad_inc = [s.source_location for s in inc if s.net != 1]
+    add("A2", (AxiomStatus.NOT_APPLICABLE.value if not inc else
+               (AxiomStatus.PASS.value if not bad_inc else AxiomStatus.FAIL.value)),
+        f"{len(inc)} increase steps; net must be +1.",
+        calculated_state={"bad": bad_inc})
+
+    # A3 — Decrease semantics (net -1).
+    dec = [s for s in trace.steps if s.operation in ("dec", "invdec")]
+    bad_dec = [s.source_location for s in dec if s.net != -1]
+    add("A3", (AxiomStatus.NOT_APPLICABLE.value if not dec else
+               (AxiomStatus.PASS.value if not bad_dec else AxiomStatus.FAIL.value)),
+        f"{len(dec)} decrease steps; net must be -1.",
+        calculated_state={"bad": bad_dec})
+
+    # A4 — Repeat semantics: no step dropped during expansion/execution.
+    dropped = [s["rid"] for s in summaries if s["parsed"] != s["executed"]]
+    add("A4", AxiomStatus.PASS.value if not dropped else AxiomStatus.FAIL.value,
+        "Parser expands repeats/groups fully; every parsed step is executed.",
+        calculated_state={"dropped_rounds": dropped},
+        input_state={"parsed": sum(s["parsed"] for s in summaries)},
+        actual_state={"executed": sum(s["executed"] for s in summaries)})
+
+    # A5 — Round closure for joined/spiral.
+    closed = [s for s in summaries if s["kind"] in ("joined", "spiral")]
+    bad_close = [s["rid"] for s in closed if not s["closure_ok"]]
+    add("A5", (AxiomStatus.NOT_APPLICABLE.value if not closed else
+               (AxiomStatus.PASS.value if not bad_close else AxiomStatus.FAIL.value)),
+        "Closed rounds must consume all available stitches.",
+        calculated_state={"bad": bad_close})
+
+    # A6 — Declared count consistency.
+    decl = [s for s in summaries if s["declared"] is not None]
+    bad_decl = [s["rid"] for s in decl if not s["declared_ok"]]
+    add("A6", (AxiomStatus.NOT_APPLICABLE.value if not decl else
+               (AxiomStatus.PASS.value if not bad_decl else AxiomStatus.FAIL.value)),
+        "Declared ending count must equal calculated ending count.",
+        calculated_state={"bad": bad_decl})
+
+    # A7 — Dependency integrity: downstream round starts from ACTUAL prior ending.
+    dep_ok = True
+    for i in range(1, len(summaries)):
+        if summaries[i]["start"] != summaries[i - 1]["ending"]:
+            dep_ok = False
+            break
+    add("A7", AxiomStatus.PASS.value if dep_ok else AxiomStatus.FAIL.value,
+        "Each downstream round receives the actual ending count of its predecessor.",
+        input_state={"starts": [s["start"] for s in summaries]},
+        expected_state={"from_actual": [s["ending"] for s in summaries[:-1]]})
+
+    # A8 — Root-cause integrity: derived mismatches carry upstream root ids.
+    mismatch_findings = [f for f in trace.findings if "mismatch" in f.rule_id or "declared" in f.rule_id
+                         or "closure" in f.rule_id]
+    bad_rc = [f.finding_id for f in mismatch_findings if not f.root_cause_ids]
+    add("A8", AxiomStatus.PASS.value if not bad_rc else AxiomStatus.FAIL.value,
+        "Derived errors retain upstream root-cause identifiers.",
+        calculated_state={"missing_root_cause": bad_rc})
+
+    # A9 — Unsupported-operation safety.
+    unsupp = [s.source_location for s in trace.steps if s.status == "UNSUPPORTED"]
+    if unsupp:
+        add("A9", AxiomStatus.PASS.value,
+            f"{len(unsupp)} unsupported operations correctly reported, not passed.",
+            calculated_state={"unsupported": unsupp})
+    else:
+        add("A9", AxiomStatus.NOT_APPLICABLE.value, "No unsupported operations encountered.")
+
+    # A10 — Determinism: verified by the determinism module; recorded here as deferred.
+    add("A10", AxiomStatus.NOT_VERIFIED.value,
+        "Determinism verified by crochet_checker.verification.determinism (run twice, compare).")
+
+    # A11 — No false success on execution failure.
+    has_error = any(s.get("underflow") for s in summaries) or any(
+        f.severity == "error" for f in trace.findings)
+    no_false = (not has_error) or (trace.status != Status.VERIFIED_PASS.value)
+    add("A11", AxiomStatus.PASS.value if no_false else AxiomStatus.FAIL.value,
+        "Execution failures are never represented as a successful clean pattern.",
+        actual_state={"status": trace.status, "has_error": has_error})
+
+    # A12 — Source traceability.
+    bad_trace = [f.finding_id for f in trace.findings
+                 if not f.source_location or not f.rule_id or not f.message]
+    add("A12", AxiomStatus.PASS.value if not bad_trace else AxiomStatus.FAIL.value,
+        "Every finding carries source location, rule id, evidence, and a reproducible calculation.",
+        calculated_state={"incomplete": bad_trace})
+
+    return results
+
+
+def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
+    """Parse and execute a pattern from DSL text."""
+    try:
+        pattern = parse_pattern(text, pid=pid)
+    except ParseError as exc:
+        # Axiom A11: parser failure must not become a false success.
+        return EngineTrace(
+            pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
+            findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
+                              severity="error", message=f"Parse failure: {exc}",
+                              root_cause_ids=[pid])],
+        )
+    return execute_pattern(pattern)

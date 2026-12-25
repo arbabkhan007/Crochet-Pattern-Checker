@@ -1,0 +1,13 @@
+{
+  "fixture_id": "amb_08_approximate_total",
+  "input": "Approximately a total of 24 stitches. Work until a total of 30 stitches.",
+  "input_hash": "sha256:9b6088427407f0790b470150c600099aa1a9c8dc0de0af387f6bca195bf3280a",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "expected_classifications": [
+    "AMBIGUOUS"
+  ],
+  "forbidden_classifications": [
+    "CONTRADICTION"
+  ],
+  "note": "FP regression: approximate statements stay AMBIGUOUS, never mathematical errors."
+}

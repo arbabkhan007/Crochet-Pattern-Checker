@@ -1,0 +1,59 @@
+{
+  "fixture_id": "pos_04_decrease_group",
+  "input": "R1: mr 12\nR2: (sc, dec) *4",
+  "input_hash": "sha256:f4418d88d8618aac47531388b549d6a11b82ec974e1d5d57e8501375a2f84dd7",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 12,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 12,
+      "ending": 8,
+      "consume_total": 12
+    }
+  ],
+  "expected_consumption": 12,
+  "expected_production": 8,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 8,
+    "per_round_endings": [
+      12,
+      8
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 12,
+        "remaining_input_after": 0,
+        "available_for_next_round": 12,
+        "ending": 12,
+        "note": "mr 12"
+      },
+      {
+        "rid": "R2",
+        "available": 12,
+        "consumed": 12,
+        "produced": 8,
+        "remaining_input_after": 0,
+        "available_for_next_round": 8,
+        "ending": 8,
+        "note": "per repeat: sc (c1,p1) + dec (c2,p1) = c3,p2; x4 = consume 12, produce 8; 12 available = 12 consumed"
+      }
+    ],
+    "status": "PASS: repeat math 4x(c3,p2)=(c12,p8), input exactly sufficient"
+  }
+}

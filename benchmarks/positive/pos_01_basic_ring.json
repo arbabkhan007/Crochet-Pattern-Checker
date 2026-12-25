@@ -1,0 +1,59 @@
+{
+  "fixture_id": "pos_01_basic_ring",
+  "input": "R1: mr 8\nR2: sc *8",
+  "input_hash": "sha256:8ae5134e14754dd7fbf3e44ac92134a3d40f1e37d1a73dc7ce1b307cabb7ad42",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 8,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 8,
+      "ending": 8,
+      "consume_total": 8
+    }
+  ],
+  "expected_consumption": 8,
+  "expected_production": 8,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 8,
+    "per_round_endings": [
+      8,
+      8
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 8,
+        "remaining_input_after": 0,
+        "available_for_next_round": 8,
+        "ending": 8,
+        "note": "mr 8 creates 8 stitches from nothing"
+      },
+      {
+        "rid": "R2",
+        "available": 8,
+        "consumed": 8,
+        "produced": 8,
+        "remaining_input_after": 0,
+        "available_for_next_round": 8,
+        "ending": 8,
+        "note": "8 sc consume 8 of 8 available, produce 8"
+      }
+    ],
+    "status": "PASS: every round consumes exactly what is available and closes with 0 remaining"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "fixture_id": "amb_02_approximate",
+  "input": "Crochet approximately 10 rounds until the piece measures about 15 cm.",
+  "input_hash": "sha256:2ac169b07608d516481cbbe035ec4df1340c19de8b1b8052c09c11f7c9f80357",
+  "fixture_generation_method": "hand_authored",
+  "expected_classifications": [
+    "AMBIGUOUS"
+  ],
+  "note": "Approximate quantities must be recorded as ambiguous, not converted into errors."
+}

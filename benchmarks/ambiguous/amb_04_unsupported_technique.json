@@ -1,0 +1,10 @@
+{
+  "fixture_id": "amb_04_unsupported_technique",
+  "input": "Work the yoke in Tunisian crochet.",
+  "input_hash": "sha256:15c37eb6f90ba849f44699f90801c7e5e6fe9b23f8406ce97e93eb51b4d957ba",
+  "fixture_generation_method": "hand_authored",
+  "expected_classifications": [
+    "UNSUPPORTED"
+  ],
+  "note": "Unsupported technique must be classified UNSUPPORTED \u2014 never passed as verified, never a confirmed error."
+}

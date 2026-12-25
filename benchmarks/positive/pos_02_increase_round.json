@@ -1,0 +1,59 @@
+{
+  "fixture_id": "pos_02_increase_round",
+  "input": "R1: mr 6\nR2: inc *6",
+  "input_hash": "sha256:45cff7236b8e563255854a7149a144fe8b31b97174d05c067f495cee873c380e",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "fixture_generation_method": "hand_authored_paper_derivation_v2",
+  "verification_status": "VERIFIED_PASS",
+  "expected_operation_trace": [
+    {
+      "rid": "R1",
+      "start": 0,
+      "ending": 6,
+      "consume_total": 0
+    },
+    {
+      "rid": "R2",
+      "start": 6,
+      "ending": 12,
+      "consume_total": 6
+    }
+  ],
+  "expected_consumption": 6,
+  "expected_production": 12,
+  "expected_root_cause_relationships": [],
+  "expected": {
+    "status": "VERIFIED_PASS",
+    "ending_count": 12,
+    "per_round_endings": [
+      6,
+      12
+    ]
+  },
+  "hand_derivation": {
+    "rounds": [
+      {
+        "rid": "R1",
+        "available": 0,
+        "consumed": 0,
+        "produced": 6,
+        "remaining_input_after": 0,
+        "available_for_next_round": 6,
+        "ending": 6,
+        "note": "mr 6"
+      },
+      {
+        "rid": "R2",
+        "available": 6,
+        "consumed": 6,
+        "produced": 12,
+        "remaining_input_after": 0,
+        "available_for_next_round": 12,
+        "ending": 12,
+        "note": "inc consumes 1, produces 2; 6 inc = consume 6, produce 12"
+      }
+    ],
+    "status": "PASS: 6 input available, 6 consumed, 12 produced"
+  }
+}
