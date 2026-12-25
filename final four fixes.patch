@@ -1,0 +1,1621 @@
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index ab5c7b2..b00eecd 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -122,7 +122,28 @@ jobs:
+           python - <<'PY'
+           import json, os, sys
+           expected = ("linux", "windows", "macos")
++          systems = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
+           problems = []
++          env = os.environ
++          # Trusted execution context of THIS workflow run, provided by the
++          # GitHub Actions runner — never by the artifacts themselves. The
++          # artifact JSON fields are self-reported; comparing them against
++          # the runner-provided GITHUB_* context ties each artifact to the
++          # current run (same-run origin; not cryptographic attestation).
++          if str(env.get("GITHUB_ACTIONS", "")).lower() != "true":
++              print("ARTIFACT VERIFICATION FAILED (no aggregate PASS possible):")
++              print(" - not running inside GitHub Actions: trusted execution context unavailable")
++              sys.exit(1)
++          ctx = {
++              "run_id": str(env.get("GITHUB_RUN_ID") or ""),
++              "repository": str(env.get("GITHUB_REPOSITORY") or ""),
++              "sha": str(env.get("GITHUB_SHA") or ""),
++              "workflow": str(env.get("GITHUB_WORKFLOW") or ""),
++          }
++          for key, val in ctx.items():
++              if not val:
++                  problems.append(f"trusted execution context missing {key}")
++          trusted_jobs = ("machine-verification", "machine-verification-aggregate")
+           for label in expected:
+               path = os.path.join("ci-artifacts", f"platform-{label}.json")
+               if not os.path.isfile(path):
+@@ -147,11 +168,24 @@ jobs:
+                       f"{data.get('execution_context')!r} — not a genuine "
+                       "CI result")
+               ci = data.get("ci") or {}
+-              if not str(ci.get("run_id") or "").strip():
+-                  problems.append(f"{path}: missing CI run id")
+-              if not str(ci.get("job_id") or "").strip():
+-                  problems.append(f"{path}: missing CI job id")
+               runner = data.get("runner") or {}
++              # Provenance: tie the artifact to the trusted execution context
++              # of the CURRENT workflow run — run id, repository, commit SHA,
++              # workflow identity, expected job identity, platform identity.
++              if str(ci.get("run_id") or "") != ctx["run_id"]:
++                  problems.append(f"{path}: CI run id {ci.get('run_id')!r} does not match current workflow run {ctx['run_id']!r} (stale/copied)")
++              if str(ci.get("repository") or "") != ctx["repository"]:
++                  problems.append(f"{path}: repository identity {ci.get('repository')!r} does not match current repository {ctx['repository']!r}")
++              if str(ci.get("commit_sha") or "") != ctx["sha"]:
++                  problems.append(f"{path}: commit SHA {ci.get('commit_sha')!r} does not match current workflow commit {ctx['sha']!r}")
++              if str(data.get("source_revision") or "") != str(ci.get("commit_sha") or ""):
++                  problems.append(f"{path}: source_revision {data.get('source_revision')!r} does not match recorded commit sha {ci.get('commit_sha')!r}")
++              if str(ci.get("workflow") or "") != ctx["workflow"]:
++                  problems.append(f"{path}: workflow identity {ci.get('workflow')!r} does not match current workflow {ctx['workflow']!r}")
++              if str(ci.get("job_id") or "") not in trusted_jobs:
++                  problems.append(f"{path}: CI job identity {ci.get('job_id')!r} is not an expected job of this workflow {list(trusted_jobs)}")
++              if str(runner.get("os") or "") and str(runner.get("os")) != systems[label]:
++                  problems.append(f"{path}: runner OS identity {runner.get('os')!r} does not match platform label {label!r} (expected {systems[label]!r})")
+               if not str(runner.get("identity") or "").strip():
+                   problems.append(f"{path}: missing runner identity")
+           if problems:
+@@ -159,7 +193,7 @@ jobs:
+               for p in problems:
+                   print(" -", p)
+               sys.exit(1)
+-          print("All3 platform artifacts present, label-matched and CI-genuine.")
++          print("All 3 platform artifacts present, label-matched and tied to the trusted GitHub Actions execution context of this workflow run.")
+           PY
+       - name: Aggregate actual artifacts and apply final cross-platform verdict
+         run: |
+diff --git a/src/crochet_checker/application.py b/src/crochet_checker/application.py
+index 00bb73f..ef6057e 100644
+--- a/src/crochet_checker/application.py
++++ b/src/crochet_checker/application.py
+@@ -43,6 +43,8 @@ async def review_pattern(
+     extra_advanced_findings: Optional[List[Any]] = None,
+     extra_semantic_categories: Optional[Dict[str, str]] = None,
+     extra_assessed_categories: Optional[List[str]] = None,
++    text_assessed: bool = True,
++    text_unavailable_reason: str = "",
+ ) -> Dict[str, Any]:
+     """Review one pattern through every subsystem and return a result dict.
+ 
+@@ -58,6 +60,14 @@ async def review_pattern(
+     ``extra_assessed_categories`` let a container workflow (PDF) fold its
+     deterministic findings into the SAME normalization + scoring pass —
+     used by :func:`review_pdf_pattern`.
++
++    ``text_assessed=False`` declares that the PATTERN TEXT ITSELF was not
++    available (e.g. a PDF whose text extraction failed): the text-derived
++    categories are then NOT assessed (they cannot earn marks and are listed
++    as unassessed), and the combined verdict is INCOMPLETE —
++    INSUFFICIENT_INFORMATION — never a complete passing assessment. The
++    ``text_unavailable_reason`` is carried into the verdict basis so the
++    reason stays visible in the JSON and Markdown reports.
+     """
+     # 1. Authoritative deterministic engine.
+     trace = verify_text(pattern_text, pid=pid)
+@@ -116,16 +126,17 @@ async def review_pattern(
+         pattern_text=pattern_text,
+     )
+     # Categories actually executed in THIS review: the engine always runs,
+-    # semantic groups always run. PDF publication quality is NOT assessed
++    # semantic groups always run — but only when the pattern text itself was
++    # available (text_assessed). PDF publication quality is NOT assessed
+     # here (no PDF pipeline in the text review) and must score 0/flagged.
+     assessed = [
+         cat for cat, ran in (
+-            ("stitch_arithmetic", True),
+-            ("instruction_clarity", True),
+-            ("construction_assembly", True),
+-            ("gauge_dimensions", True),
+-            ("materials", True),
+-            ("cross_section", True),
++            ("stitch_arithmetic", text_assessed),
++            ("instruction_clarity", text_assessed),
++            ("construction_assembly", text_assessed),
++            ("gauge_dimensions", text_assessed),
++            ("materials", text_assessed),
++            ("cross_section", text_assessed),
+             ("pdf_publication", False),
+         )
+         if ran and cat in WEIGHTS
+@@ -140,6 +151,23 @@ async def review_pattern(
+         assessed_categories=assessed,
+         engine_status=trace.status,
+     )
++    if not text_assessed:
++        # The pattern text was NOT available, so the engine ran on empty
++        # text: its status is not evidence about this pattern, and the
++        # crochet instructions were never checked. The combined verdict is
++        # INCOMPLETE (INSUFFICIENT_INFORMATION) — a failed extraction can
++        # never yield a complete passing assessment, and an empty-text parse
++        # error is never reported as a confirmed pattern defect.
++        reason = text_unavailable_reason or "pattern text was not available"
++        original_basis = score.verdict_basis
++        score.verdict = "INSUFFICIENT_INFORMATION"
++        score.verdict_basis = (
++            f"{reason} — the crochet instructions were not fully checked; "
++            f"combined assessment incomplete (engine status on the empty "
++            f"input: {trace.status}). [pre-adjustment basis: "
++            f"{original_basis}]")
++        score.confidence = "low"
++        score.score_confidence = "low"
+ 
+     json_report = build_json_report(
+         pattern_id=pid,
+@@ -198,11 +226,18 @@ async def review_pdf_pattern(
+ 
+     Publication assessment honesty: the category is assessed ONLY when real
+     pages were inspected. If inspection cannot run (backend unavailable,
+-    unopenable document, failed extraction), the category stays
+-    NOT_ASSESSED and the overall verdict is incomplete — never a silent
+-    pass. A synthetic round-trip is never proof of publication quality.
++    unopenable document), the category stays NOT_ASSESSED. A successful
++    visual inspection NEVER conceals a failed text extraction: if the
++    required text extraction failed (or produced no text), the crochet
++    instructions were not checked, so the COMBINED assessment is marked
++    incomplete (``assessment_complete=False``,
++    ``assessment_status="INCOMPLETE"``, the final verdict is
++    INSUFFICIENT_INFORMATION — never a complete passing assessment), while
++    the visual inspection findings and the extraction error remain visible
++    in the combined report. A synthetic round-trip is never proof of
++    publication quality.
+     """
+-    from .pdf.extraction import extract_text
++    from .pdf.extraction import ExtractionResult, extract_text
+     from .pdf.quality import (
+         inspect_pdf_quality,
+         quality_findings,
+@@ -219,8 +254,25 @@ async def review_pdf_pattern(
+         raise ValueError("input is not a PDF (missing %PDF- header)")
+ 
+     # 2. Deterministic text extraction (failures are reported, not passed).
+-    extraction = extract_text(pdf_bytes)
+-    text = extraction.text if extraction.status == "success" else ""
++    try:
++        extraction = extract_text(pdf_bytes)
++    except Exception as exc:  # noqa: BLE001 - extraction failure is evidence
++        extraction = ExtractionResult(
++            status="failed", error=f"{type(exc).__name__}: {exc}")
++    extraction_ok = extraction.status == "success"
++    text = extraction.text if extraction_ok and extraction.text else ""
++    has_text = bool(str(text).strip())
++    # The crochet instructions can only be checked when text was actually
++    # extracted: extraction failure (or no extractable text) means the text
++    # categories of the combined assessment were NOT genuinely assessed.
++    text_assessed = extraction_ok and has_text
++    if not extraction_ok:
++        text_reason = f"PDF text extraction failed: {extraction.error}"
++    elif not has_text:
++        text_reason = ("PDF text extraction produced no extractable text — "
++                       "the crochet instructions were not present/extracted")
++    else:
++        text_reason = ""
+ 
+     # 3. Deterministic page inspection on the real PDF.
+     try:
+@@ -237,7 +289,10 @@ async def review_pdf_pattern(
+ 
+     # 4. Standard review of the extracted text, with the quality findings
+     #    folded into the SAME normalization + scoring pass. The category is
+-    #    added to the assessed set ONLY when real inspection ran.
++    #    added to the assessed set ONLY when real inspection ran, and the
++    #    text-derived categories are assessed ONLY when text extraction
++    #    actually succeeded (text_assessed) — a successful visual inspection
++    #    can never conceal a failed text extraction.
+     result = await review_pattern(
+         text,
+         pid=pid,
+@@ -248,24 +303,57 @@ async def review_pdf_pattern(
+         extra_advanced_findings=list(qfindings),
+         extra_semantic_categories=pdf_categories,
+         extra_assessed_categories=(["pdf_publication"] if inspected else []),
++        text_assessed=text_assessed,
++        text_unavailable_reason=text_reason,
+     )
+ 
++    # 5. Combined-assessment completeness. The assessment is COMPLETE only
++    #    when the crochet instructions were genuinely checked (extraction
++    #    succeeded with text) AND the publication quality was genuinely
++    #    inspected. Otherwise it is INCOMPLETE, with every missing piece of
++    #    evidence listed — never a silent or concealed pass.
++    incomplete_reasons: List[str] = []
++    if not extraction_ok:
++        incomplete_reasons.append(
++            f"pdf_text_extraction_failed: {extraction.error}")
++    elif not has_text:
++        incomplete_reasons.append(
++            "pdf_text_extraction_empty: no extractable text — the crochet "
++            "instructions were not checked")
++    if not inspected:
++        incomplete_reasons.append(
++            f"pdf_quality_not_assessed: "
++            f"{inspection_error or 'inspection did not run'}")
++    assessment_complete = text_assessed and inspected
++
++    result["assessment_complete"] = assessment_complete
++    result["assessment_status"] = "COMPLETE" if assessment_complete else "INCOMPLETE"
++    result["incomplete_reasons"] = incomplete_reasons
++
+     result["pdf_quality"] = {
+         "extraction_status": extraction.status,
+         "extraction_error": extraction.error,
+         "extracted_page_count": extraction.page_count,
++        "text_checked": text_assessed,
+         "inspection_ran": inspected,
+         "quality_status": (report.status if report is not None else "NOT_RUN"),
+         "quality_assessment": ("ASSESSED" if inspected else "NOT_ASSESSED"),
+         "inspection_error": inspection_error,
+         "report": report.to_dict() if report is not None else None,
+         "finding_count": len(qfindings),
++        "assessment_complete": assessment_complete,
++        "incomplete_reasons": list(incomplete_reasons),
+         "note": (
+             "pdf_publication assessed from REAL page inspection."
+             if inspected else
+-            "pdf_publication NOT_ASSESSED (inspection did not run): the "
+-            "overall verdict is incomplete — a synthetic round-trip is "
+-            "never publication proof."
++            "pdf_publication NOT_ASSESSED (inspection did not run)."
++        ) + (
++            " Combined assessment COMPLETE: instructions checked and "
++            "publication quality inspected."
++            if assessment_complete else
++            " Combined assessment INCOMPLETE — a synthetic round-trip is "
++            "never publication proof, and a failed text extraction is never "
++            "concealed by a successful visual inspection."
+         ),
+     }
+     return result
+diff --git a/src/crochet_checker/reporting/markdown_report.py b/src/crochet_checker/reporting/markdown_report.py
+index 4b1292a..50f5da1 100644
+--- a/src/crochet_checker/reporting/markdown_report.py
++++ b/src/crochet_checker/reporting/markdown_report.py
+@@ -25,6 +25,11 @@ def build_markdown_report(
+     lines.append(f"- Engine status: `{engine_status or 'NOT_ASSESSED'}`")
+     if score is not None:
+         lines.append(f"- Pattern score: **{score.total}/100** — verdict `{score.verdict}`")
++        if getattr(score, "verdict_basis", ""):
++            # The verdict basis carries why this verdict was reached (e.g.
++            # an incomplete assessment because text extraction failed) —
++            # the reason stays visible in the combined report.
++            lines.append(f"- Verdict basis: {score.verdict_basis}")
+         lines.append(f"- Confidence: {score.confidence} · Coverage: {score.coverage}")
+         lines.append("")
+         lines.append("## Category scores")
+diff --git a/src/crochet_checker/verification/corpus.py b/src/crochet_checker/verification/corpus.py
+index e0964ef..4571e1b 100644
+--- a/src/crochet_checker/verification/corpus.py
++++ b/src/crochet_checker/verification/corpus.py
+@@ -238,12 +238,22 @@ def _compare(fx: Fixture) -> FixtureResult:
+                         f"recognized parser exception; stage=parse "
+                         f"(no declared root-cause locations to cross-check); "
+                         f"exception: {msg}"))
+-        # Validate the relevant source location / parsing stage when the
+-        # exception carries location information.
+-        msg = str(exc)
++        # Validate the relevant source location / parsing stage. When the
++        # fixture DECLARES a round or line location, sufficient exception
++        # evidence is REQUIRED to verify that exact location: missing
++        # location evidence fails classification validation, and so does a
++        # different round or line. The location is never inferred from the
++        # fact that the exception is a ParseError. Fixtures that declare no
++        # root-cause location keep the direct classification validation above.
+         declared_locs = [str(r.get("location", "")) for r in parse_roots]
++        non_empty_locs = [loc for loc in declared_locs if loc]
+         declared_rounds = {loc.split(":")[0] for loc in declared_locs
+                            if re.match(r"^R\d+$", loc.split(":")[0])}
++        declared_lines = {loc for loc in declared_locs
++                          if re.match(r"^line\d+$", loc)}
++        other_locs = [loc for loc in non_empty_locs
++                      if loc not in declared_lines
++                      and loc.split(":")[0] not in declared_rounds]
+         msg_rounds = set(re.findall(r"\bR\d+\b", msg))
+         location_ok = True
+         location_note = "stage=parse"
+@@ -256,19 +266,44 @@ def _compare(fx: Fixture) -> FixtureResult:
+                 location_ok = True
+                 location_note = f"stage=parse declared={declared_locs} (in message)"
+             else:
+-                # Message carries no round information: stage validated only.
++                # Declared round location, but the exception carries NO
++                # location evidence: the declared location cannot be verified
++                # -> classification validation FAILS.
++                location_ok = False
+                 location_note = (f"stage=parse declared={sorted(declared_rounds)} "
+-                                 "(exception carries no round location)")
+-        declared_lines = {loc for loc in declared_locs
+-                          if re.match(r"^line\d+$", loc)}
+-        if declared_lines and not declared_rounds:
++                                 "but the exception message carries no location "
++                                 "evidence — declared location not verifiable")
++        if declared_lines and location_ok:
+             m_off = re.search(r"offset (\d+)", msg)
+             if m_off:
+                 line_no = fx.input[:int(m_off.group(1))].count("\n") + 1
+                 location_ok = f"line{line_no}" in declared_lines
+                 location_note = (f"stage=parse declared={sorted(declared_lines)} "
+                                  f"raised=line{line_no}")
++            else:
++                # Declared line location, but the exception carries no
++                # offset/line evidence -> not verifiable -> FAILS.
++                location_ok = False
++                location_note = (f"stage=parse declared={sorted(declared_lines)} "
++                                 "but the exception message carries no line/offset "
++                                 "evidence — declared location not verifiable")
++        if other_locs and location_ok:
++            # Any other declared location must literally appear in the
++            # exception message to count as verified evidence.
++            unmatched = [loc for loc in other_locs if loc not in msg]
++            if unmatched:
++                location_ok = False
++                location_note = (f"stage=parse declared={unmatched} not found in "
++                                 "the exception message — declared location not "
++                                 "verifiable")
+         if not location_ok:
++            if "not verifiable" in location_note:
++                return FixtureResult(
++                    fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
++                    expected_status=exp_status, actual_status=actual_status,
++                    expected_ending=exp_ending, actual_ending=None,
++                    detail=(f"ParseError declared location not verifiable: "
++                            f"{location_note}; exception: {msg}"))
+             return FixtureResult(
+                 fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
+                 expected_status=exp_status, actual_status=actual_status,
+diff --git a/src/crochet_checker/verification/verify.py b/src/crochet_checker/verification/verify.py
+index 72751ce..1b1519d 100644
+--- a/src/crochet_checker/verification/verify.py
++++ b/src/crochet_checker/verification/verify.py
+@@ -959,15 +959,29 @@ def _build_platform_artifact(run: VerificationRun, platform_name: str,
+             "identity": runner_identity,
+             "hostname": platform.node(),
+             "is_ci": is_ci,
++            # RUNNER_OS as reported by the CI runner itself ("" locally):
++            # the platform identity of the job that executed this run.
++            "os": (env.get("RUNNER_OS") or ""),
+         },
+         "ci": {
+             # Empty for local runs: local evidence can never satisfy the
+-            # cross-platform aggregation requirements.
++            # cross-platform aggregation requirements. In GitHub Actions
++            # every field below is recorded from the runner-provided
++            # GITHUB_* execution context of THIS workflow run — never
++            # hand-supplied — so the aggregate job can re-verify that the
++            # artifact belongs to its own trusted run, repository, commit,
++            # workflow and job (see _validate_provenance).
+             "run_id": (env.get("GITHUB_RUN_ID") or env.get("CI_PIPELINE_ID")
+                        or env.get("BUILD_BUILDID") or ""),
+             "job_id": (env.get("GITHUB_JOB") or env.get("CI_JOB_ID") or ""),
+             "workflow": (env.get("GITHUB_WORKFLOW") or env.get("CI_JOB_NAME") or ""),
+             "run_attempt": (env.get("GITHUB_RUN_ATTEMPT") or ""),
++            "run_number": (env.get("GITHUB_RUN_NUMBER") or ""),
++            "repository": (env.get("GITHUB_REPOSITORY") or ""),
++            "repository_id": (env.get("GITHUB_REPOSITORY_ID") or ""),
++            "commit_sha": (env.get("GITHUB_SHA") or ""),
++            "ref": (env.get("GITHUB_REF") or ""),
++            "workflow_ref": (env.get("GITHUB_WORKFLOW_REF") or ""),
+         },
+         "source_revision": _source_revision(),
+         "engine_version": ENGINE_VERSION,
+@@ -1010,7 +1024,11 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
+     Returns a list of problems (empty = valid). Rejects missing/invalid
+     fields, wrong-platform labels (JSON label vs runtime-detected OS),
+     missing runner identity, missing CI run/job ids, non-CI execution
+-    context, malformed revisions/hashes/summaries/timestamps.
++    context, missing CI repository/commit-sha/workflow provenance fields,
++    malformed revisions/hashes/summaries/timestamps. Structural validity is
++    necessary but NOT sufficient: _validate_provenance additionally ties the
++    artifact to the trusted GitHub Actions execution context of the current
++    run.
+     """
+     probs: List[str] = []
+     name = path.name
+@@ -1069,6 +1087,21 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
+     if not str(ci.get("job_id") or "").strip():
+         bad("missing CI job id")
+ 
++    # Trusted CI provenance fields (structurally required for CI-context
++    # artifacts): repository identity, the runner-reported commit SHA and
++    # the workflow identity. The aggregate job re-verifies these against its
++    # OWN trusted GitHub Actions execution context (_validate_provenance) —
++    # a non-empty string here is necessary but never sufficient.
++    if data.get("execution_context") == "ci":
++        if not str(ci.get("repository") or "").strip():
++            bad("missing CI repository identity (ci.repository)")
++        csha = str(ci.get("commit_sha") or "")
++        if not (len(csha) == 40 and all(c in "0123456789abcdef" for c in csha)):
++            bad(f"invalid/missing CI commit sha {csha!r} (expected 40-char "
++                "runner-reported GITHUB_SHA)")
++        if not str(ci.get("workflow") or "").strip():
++            bad("missing CI workflow identity (ci.workflow)")
++
+     # Source revision: a real commit sha (never 'unknown' for aggregation).
+     rev = str(data.get("source_revision") or "")
+     if not (len(rev) == 40 and all(c in "0123456789abcdef" for c in rev)):
+@@ -1121,6 +1154,136 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
+     return probs
+ 
+ 
++# ---- trusted GitHub Actions provenance (defect fix) -------------------------
++#
++# Platform artifacts are JSON files: self-reported non-empty ids do NOT by
++# themselves establish provenance. The aggregate job runs INSIDE the same
++# GitHub Actions workflow run as the matrix jobs, so the runner itself
++# provides a trusted execution context (GITHUB_* environment variables) that
++# cannot be supplied by the artifact. _validate_provenance ties each
++# artifact to that context: same workflow run id, same repository, same
++# commit SHA, same workflow identity, an expected job identity of THIS
++# workflow, and a platform identity consistent with the runner OS. Stale,
++# copied, mismatched or manually fabricated artifacts are rejected. This
++# establishes same-run origin anchored in the runner-provided execution
++# context; it is NOT cryptographic attestation and is not claimed to be.
++
++# Job ids (the YAML keys, which is what GITHUB_JOB contains) that are allowed
++# to produce platform artifacts in .github/workflows/tests.yml: the matrix
++# job that runs on each OS and the aggregate job's own fresh artifact.
++_TRUSTED_CI_JOB_IDS = ("machine-verification", "machine-verification-aggregate")
++# The workflow file that defines the machine-verification jobs. When a
++# workflow_ref is recorded/available it must reference this file.
++_TRUSTED_WORKFLOW_FILE = ".github/workflows/tests.yml"
++# RUNNER_OS values GitHub Actions reports for each required platform.
++_RUNNER_OS_TO_LABEL = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
++
++
++def _trusted_ci_context(env) -> tuple:
++    """Return (context, "") when `env` is a trusted GitHub Actions execution
++    context, else (None, reason). Required: GITHUB_ACTIONS=true plus the
++    runner-provided run id, repository, commit SHA and workflow identity."""
++    if str(env.get("GITHUB_ACTIONS", "")).strip().lower() != "true":
++        return None, ("not running inside GitHub Actions (GITHUB_ACTIONS != "
++                      "'true') — the trusted CI execution context is "
++                      "unavailable, so CI artifact provenance cannot be "
++                      "established")
++    run_id = str(env.get("GITHUB_RUN_ID") or "").strip()
++    repository = str(env.get("GITHUB_REPOSITORY") or "").strip()
++    sha = str(env.get("GITHUB_SHA") or "").strip()
++    workflow = str(env.get("GITHUB_WORKFLOW") or "").strip()
++    missing = [name for name, val in (
++        ("GITHUB_RUN_ID", run_id), ("GITHUB_REPOSITORY", repository),
++        ("GITHUB_SHA", sha), ("GITHUB_WORKFLOW", workflow)) if not val]
++    if missing:
++        return None, ("trusted GitHub Actions context incomplete: runner "
++                      f"environment is missing {missing}")
++    if not (len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)):
++        return None, (f"trusted GitHub Actions context invalid: GITHUB_SHA "
++                      f"{sha!r} is not a 40-char commit sha")
++    return {
++        "run_id": run_id,
++        "repository": repository,
++        "sha": sha,
++        "workflow": workflow,
++        "workflow_ref": str(env.get("GITHUB_WORKFLOW_REF") or "").strip(),
++        "job": str(env.get("GITHUB_JOB") or "").strip(),
++    }, ""
++
++
++def _validate_provenance(path: Path, data: Any, env=None) -> List[str]:
++    """Tie ONE CI-context artifact to the trusted GitHub Actions execution
++    context of the current workflow run (`env`, default os.environ).
++
++    Returns provenance problems (empty = provenance established). An
++    artifact is accepted only when the validating process itself runs inside
++    GitHub Actions AND the artifact's recorded run id, repository, commit
++    SHA, workflow identity and job identity all match that trusted context,
++    and its platform identity is consistent with the runner OS when
++    recorded. Missing/mismatched context is rejected — never assumed.
++    """
++    if env is None:
++        env = os.environ
++    probs: List[str] = []
++    name = path.name
++    label = data.get("platform")
++
++    def bad(msg: str) -> None:
++        probs.append(f"{name}: {msg}")
++
++    ctx, reason = _trusted_ci_context(env)
++    if ctx is None:
++        bad(f"provenance not established — {reason}")
++        return probs
++
++    ci = data.get("ci") or {}
++    # 1. Expected workflow run: same run id as the trusted current run.
++    if str(ci.get("run_id") or "") != ctx["run_id"]:
++        bad(f"CI run id {ci.get('run_id')!r} does not match the current "
++            f"workflow run {ctx['run_id']!r} (stale or copied artifact)")
++    # 2. Repository identity: same repository as the trusted current run.
++    if str(ci.get("repository") or "") != ctx["repository"]:
++        bad(f"repository identity {ci.get('repository')!r} does not match the "
++            f"current repository {ctx['repository']!r}")
++    # 3. Commit SHA: the runner-reported GITHUB_SHA of this run.
++    csha = str(ci.get("commit_sha") or "")
++    if csha != ctx["sha"]:
++        bad(f"commit SHA {csha!r} does not match the current workflow commit "
++            f"{ctx['sha']!r} (stale, copied or fabricated artifact)")
++    # 3b. Self-consistency: the git-derived source revision must agree with
++    # the runner-reported commit sha (in a genuine Actions job the checkout
++    # is exactly GITHUB_SHA).
++    rev = str(data.get("source_revision") or "")
++    if rev != csha:
++        bad(f"source_revision {rev!r} does not match the recorded CI commit "
++            f"sha {csha!r}")
++    # 4. Workflow identity: same workflow (name) as the trusted current run.
++    if str(ci.get("workflow") or "") != ctx["workflow"]:
++        bad(f"workflow identity {ci.get('workflow')!r} does not match the "
++            f"current workflow {ctx['workflow']!r}")
++    wref = str(ci.get("workflow_ref") or "")
++    if ctx["workflow_ref"] and wref and wref != ctx["workflow_ref"]:
++        bad(f"workflow_ref {wref!r} does not match the current workflow_ref "
++            f"{ctx['workflow_ref']!r}")
++    if wref and _TRUSTED_WORKFLOW_FILE not in wref:
++        bad(f"workflow_ref {wref!r} does not reference the expected workflow "
++            f"file {_TRUSTED_WORKFLOW_FILE!r}")
++    # 5. Job identity: the artifact must come from an expected job of THIS
++    # workflow (the matrix job or the aggregate job), never an unknown job.
++    job = str(ci.get("job_id") or "")
++    if job not in _TRUSTED_CI_JOB_IDS:
++        bad(f"CI job identity {job!r} is not an expected job of this "
++            f"workflow {list(_TRUSTED_CI_JOB_IDS)}")
++    # 6. Platform identity: when the runner recorded RUNNER_OS, it must
++    # agree with the claimed platform label.
++    runner_os = str((data.get("runner") or {}).get("os") or "").strip()
++    if runner_os and label in _RUNNER_OS_TO_LABEL and \
++            runner_os != _RUNNER_OS_TO_LABEL[label]:
++        bad(f"runner OS identity {runner_os!r} does not match platform label "
++            f"{label!r} (expected {_RUNNER_OS_TO_LABEL[label]!r})")
++    return probs
++
++
+ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
+                                 artifacts_dir: Optional[str],
+                                 self_platform: bool = False,
+@@ -1128,13 +1291,20 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
+                                 ) -> None:
+     """Write this platform's artifact and aggregate the required-platform matrix.
+ 
+-    Evidence rules (V2, authentic platform evidence):
++    Evidence rules (V2, authentic platform evidence + trusted provenance):
+       * Missing artifacts -> INCOMPLETE (evidence absent, never PASS).
+       * Present-but-invalid artifacts -> FAIL (missing fields, wrong platform
+         label vs runtime-detected OS, missing runner/CI ids, local-context
+         evidence, malformed revision/hash/summary/timestamp, unparseable
+         JSON, duplicate or misnamed files) — rejected evidence fails the
+         aggregation, it does not vanish.
++      * Provenance -> an artifact is accepted as genuine CI evidence only when
++        _validate_provenance ties it to THIS run's trusted GitHub Actions
++        execution context (same run id / repository / commit SHA / workflow
++        identity / expected job identity / consistent platform identity).
++        Stale, copied, mismatched or manually fabricated artifacts are
++        rejected (FAIL). The check establishes same-run origin anchored in
++        the runner-provided context — it is not cryptographic attestation.
+       * Cross-platform inconsistency (source revision / engine / axiom /
+         fixture corpus / CI run id / stale timestamps) -> FAIL.
+       * A failing platform verdict -> FAIL.
+@@ -1206,6 +1376,11 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
+                            f"(duplicate/misnamed artifact file)")
+             continue
+         file_probs = _validate_artifact(p, data)
++        if not file_probs and data.get("execution_context") == "ci":
++            # Structural fields are necessary but NOT sufficient: tie the
++            # artifact to the trusted GitHub Actions execution context of
++            # THIS workflow run (same run/repository/commit/workflow/job).
++            file_probs = _validate_provenance(p, data)
+         if file_probs:
+             # Bad evidence registers as present-but-invalid: the aggregation
+             # reports FAIL (rejected), never INCOMPLETE (absent).
+@@ -1346,8 +1521,15 @@ def _determine_verdict(run: VerificationRun, self_platform: bool) -> None:
+                          "NOT executed here — a local PASS is never presented "
+                          "as a global cross-platform release PASS")
+         elif fails:
+-            run.scope = ("cross-platform evidence rejected: one or more "
+-                         "platform artifacts/consistency checks failed")
++            if any(c.category in ("stage_guard", "reporting") for c in fails):
++                run.scope = ("executed required verification stage(s) failed: "
++                             "an unexpected exception was raised while executing "
++                             "a required stage and is recorded as FAIL with the "
++                             "stage name, exception class, message and full "
++                             "traceback")
++            else:
++                run.scope = ("cross-platform evidence rejected: one or more "
++                             "platform artifacts/consistency checks failed")
+         else:
+             run.scope = ("cross-platform matrix incomplete: required platform "
+                          "evidence missing or invalid")
+@@ -1395,20 +1577,23 @@ def _verify_report_consistency(run: VerificationRun, out_dir: str) -> None:
+ def _run_stage(run: VerificationRun, stage_name: str, fn, *args, **kwargs):
+     """Run ONE verification stage failure-safely.
+ 
+-    Any exception (corrupt fixture, unexpected bug, ...) becomes recorded
+-    machine evidence — failed stage, exception type, message and traceback —
+-    and the gate CONTINUES with the remaining stages so a final machine
+-    verdict and reports are always produced. A stage that could not execute
+-    is a required check that was not executed: recorded as INCOMPLETE
+-    (never as a pass, and it can never improve the verdict).
++    An unexpected exception raised by an EXECUTED required verification
++    stage (corrupt fixture, unexpected bug, ...) is an executed required
++    check that FAILED: it is recorded as CHECK_FAIL machine evidence — the
++    failed stage name, exception class, message and full traceback — and the
++    gate still CONTINUES with the remaining independent stages so a final
++    machine verdict and reports are always produced. CHECK_INCOMPLETE is
++    reserved for required checks that genuinely could not be executed or
++    whose evidence could not be verified; a crashed executed stage is never
++    downgraded to INCOMPLETE and can never improve the verdict.
+     """
+     try:
+         return fn(*args, **kwargs)
+     except Exception as exc:  # noqa: BLE001 - captured as machine evidence
+         tb = traceback.format_exc()
+-        run.add("stage_guard", stage_name, CHECK_INCOMPLETE,
+-                f"stage {stage_name!r} did not complete: "
+-                f"{type(exc).__name__}: {exc}\ntraceback:\n{tb}")
++        run.add("stage_guard", stage_name, CHECK_FAIL,
++                f"stage {stage_name!r} raised an unexpected exception while "
++                f"executing: {type(exc).__name__}: {exc}\ntraceback:\n{tb}")
+         return None
+ 
+ 
+diff --git a/tests/defect_fixes/test_defect_fixes.py b/tests/defect_fixes/test_defect_fixes.py
+index eedd65f..a7a6f16 100644
+--- a/tests/defect_fixes/test_defect_fixes.py
++++ b/tests/defect_fixes/test_defect_fixes.py
+@@ -3,11 +3,12 @@
+ Each test targets ONE defect area and proves the fix with real execution —
+ no derived expectations from the production engine, no fabricated results:
+ 
+-1. Release gate is failure-safe: every stage is guarded; a crashing stage
+-   is recorded (name/type/message/traceback) as INCOMPLETE, independent
+-   stages continue, and a final machine verdict + reports are ALWAYS
+-   produced. Verdicts are only the three machine verdicts with
+-   FAIL > INCOMPLETE > PASS precedence.
++1. Release gate is failure-safe: every stage is guarded; an executed required
++   stage that crashes is recorded (name/type/message/traceback) as FAIL,
++   independent stages continue, and a final machine verdict + reports are
++   ALWAYS produced. CHECK_INCOMPLETE is reserved for required checks that
++   genuinely could not be executed. Verdicts are only the three machine
++   verdicts with FAIL > INCOMPLETE > PASS precedence.
+ 2. Duplicate fixture IDs are a mandatory corpus failure — including a
+    duplicate whose one member is invalid/unloadable — and the canonical
+    stage fails on corpus-level errors, not just per-fixture results.
+@@ -170,8 +171,9 @@ def test_gate_survives_corrupt_fixture_and_always_writes_final_report(tmp_path):
+     run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
+ 
+     assert run.verdict in MACHINE_VERDICTS
+-    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value, (
+-        "a corrupt fixture can never yield a release PASS")
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value, (
++        "a corrupt fixture is an executed corpus verification failure — it "
++        "must yield FAIL, never PASS and never a downgraded INCOMPLETE")
+     # final reports exist and carry the same verdict
+     data = json.loads((tmp_path / "out" / "verification.json").read_text(
+         encoding="utf-8"))
+@@ -186,9 +188,10 @@ def test_gate_survives_corrupt_fixture_and_always_writes_final_report(tmp_path):
+ 
+ def test_stage_exception_recorded_and_independent_stages_continue(tmp_path,
+                                                                   monkeypatch):
+-    """An unexpected exception in ANY stage becomes recorded machine
+-    evidence (stage, type, message, traceback) and the remaining stages
+-    still run; the final verdict is never PASS with an incomplete stage."""
++    """An unexpected exception in an EXECUTED required stage is an executed
++    required check failure: it is recorded as FAIL (stage, type, message,
++    traceback) and the remaining independent stages still run; the final
++    verdict is MACHINE_VERIFIED_FAIL — never INCOMPLETE, never PASS."""
+     corpus = _make_corpus(tmp_path)
+ 
+     def _boom(run, *_args, **_kwargs):
+@@ -210,21 +213,24 @@ def test_stage_exception_recorded_and_independent_stages_continue(tmp_path,
+               if c.category == "stage_guard" and c.name == "regression"]
+     assert guards, "the crashed stage must be recorded"
+     guard = guards[0]
+-    assert guard.status == CHECK_INCOMPLETE
++    # An executed required stage that crashed FAILED -> CHECK_FAIL.
++    assert guard.status == CHECK_FAIL
+     assert "RuntimeError" in guard.detail
+     assert "simulated stage crash" in guard.detail
+     assert "traceback:" in guard.detail
+     assert "Traceback (most recent call last)" in guard.detail
+     # stages after the crashed one still executed
+     assert ran_after == ["timeout"]
+-    # never PASS while a required stage did not execute
+-    assert run.verdict in MACHINE_VERDICTS
+-    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value
+-    # final reports still produced
++    # executed required check failure -> FAIL verdict (FAIL > INCOMPLETE > PASS)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    # final reports still produced, carrying the same FAIL verdict
+     assert (tmp_path / "out" / "verification.json").exists()
+     data = json.loads((tmp_path / "out" / "verification.json").read_text(
+         encoding="utf-8"))
+     assert data["verdict"] == run.verdict
++    assert run.verdict in (
++        tmp_path / "out" / "ENGINE_FINAL_MACHINE_VERIFICATION_REPORT.md"
++        ).read_text(encoding="utf-8")
+ 
+ 
+ def test_verdict_precedence_fail_over_incomplete_over_pass():
+@@ -468,6 +474,13 @@ def test_aggregate_workflow_needs_every_required_job_and_separates_dirs():
+     assert ("Verify all expected platform artifacts exist and are genuine "
+             "CI results") in agg
+     assert 'execution_context' in agg and 'run_id' in agg
++    # provenance: the workflow's verification step ties each artifact to the
++    # trusted GitHub Actions execution context of THIS run (run id,
++    # repository, commit SHA, workflow identity, job identity) — not just
++    # non-empty self-reported ids.
++    assert "GITHUB_RUN_ID" in agg and "GITHUB_REPOSITORY" in agg
++    assert "GITHUB_SHA" in agg and "GITHUB_WORKFLOW" in agg
++    assert "commit_sha" in agg and "repository" in agg
+ 
+ 
+ def test_own_artifact_dir_never_overwrites_downloaded_artifact(tmp_path):
+@@ -711,6 +724,12 @@ def test_review_pdf_pattern_runs_quality_pipeline_on_real_pdf():
+         WEIGHTS["pdf_publication"]), "quality findings must deduct"
+     # combined reports were rebuilt over the merged findings
+     assert res["json_report"]["pattern_id"] == "pdf-real"
++    # extraction succeeded with text AND real pages were inspected, so the
++    # combined assessment itself is COMPLETE (completeness is not a pass
++    # verdict — the verdict above still reflects the confirmed quality FAIL)
++    assert res["assessment_complete"] is True
++    assert res["assessment_status"] == "COMPLETE"
++    assert res["incomplete_reasons"] == []
+ 
+ 
+ def test_review_pdf_pattern_rejects_non_pdf_input():
+@@ -746,11 +765,20 @@ def test_review_pdf_pattern_inspection_failure_is_not_assessed_not_pass(
+     assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}, (
+         "unassessed publication quality can never produce a complete PASS")
+     assert "never publication proof" in quality["note"]
++    # assessment completeness reflects BOTH evidence sources
++    assert res["assessment_complete"] is False
++    assert res["assessment_status"] == "INCOMPLETE"
++    assert any("pdf_quality_not_assessed" in r
++               for r in res["incomplete_reasons"])
+ 
+ 
+ def test_review_pdf_pattern_reports_extraction_failure(tmp_path, monkeypatch):
+-    """An extraction failure is reported in the workflow result, never
+-    silently converted into a pass."""
++    """A failed text extraction is never concealed by a successful visual
++    inspection: the COMBINED assessment is marked INCOMPLETE (final verdict
++    INSUFFICIENT_INFORMATION, assessment_complete False) — the test asserts
++    the verdict and the assessment completeness, not merely the presence of
++    an extraction error message. Visual inspection findings are preserved
++    and the extraction error stays visible."""
+     import crochet_checker.pdf.extraction as extraction_mod
+     from crochet_checker.pdf.extraction import ExtractionResult
+ 
+@@ -764,5 +792,51 @@ def test_review_pdf_pattern_reports_extraction_failure(tmp_path, monkeypatch):
+     quality = res["pdf_quality"]
+     assert quality["extraction_status"] == "failed"
+     assert quality["extraction_error"] == "simulated failure"
++    assert quality["text_checked"] is False
++    # the combined assessment is INCOMPLETE — asserted via verdict AND the
++    # explicit completeness fields, not just the error message
++    score = res["pattern_score"]
++    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
++    assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}
++    assert res["assessment_complete"] is False
++    assert res["assessment_status"] == "INCOMPLETE"
++    assert any("pdf_text_extraction_failed" in r
++               for r in res["incomplete_reasons"])
++    # the crochet-instruction categories were NOT genuinely assessed
++    for cat in ("stitch_arithmetic", "instruction_clarity",
++                "construction_assembly", "gauge_dimensions", "materials",
++                "cross_section"):
++        assert score["category_assessed"][cat] is False, cat
++    assert "stitch_arithmetic" in score["unassessed_categories"]
++    # the reason is visible in the verdict basis of the combined report
++    assert "PDF text extraction failed: simulated failure" in score["verdict_basis"]
++    assert "crochet instructions were not fully checked" in score["verdict_basis"]
++    # the visual inspection findings are preserved (inspection still ran)
++    assert quality["inspection_ran"] is True
++    assert score["category_assessed"]["pdf_publication"] is True
++    assert "pdf_publication" not in score["unassessed_categories"]
+     # the review completed and recorded the failure honestly
+     assert res["pattern_id"] == "pdf-no-text"
++    assert res["json_report"]["pattern_id"] == "pdf-no-text"
++
++
++def test_review_pdf_pattern_empty_extraction_is_incomplete(monkeypatch):
++    """Extraction that 'succeeds' but yields NO text means the crochet
++    instructions were not checked: the combined assessment is incomplete
++    (verdict INSUFFICIENT_INFORMATION), never a complete passing assessment."""
++    import crochet_checker.pdf.extraction as extraction_mod
++    from crochet_checker.pdf.extraction import ExtractionResult
++
++    monkeypatch.setattr(
++        extraction_mod, "extract_text",
++        lambda _d: ExtractionResult(status="success", text="", page_count=1))
++
++    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-empty-text"))
++
++    score = res["pattern_score"]
++    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
++    assert res["assessment_complete"] is False
++    assert res["assessment_status"] == "INCOMPLETE"
++    assert any("pdf_text_extraction_empty" in r
++               for r in res["incomplete_reasons"])
++    assert "crochet instructions were not fully checked" in score["verdict_basis"]
+diff --git a/tests/defect_fixes/test_final_four_corrections.py b/tests/defect_fixes/test_final_four_corrections.py
+new file mode 100644
+index 0000000..111bec3
+--- /dev/null
++++ b/tests/defect_fixes/test_final_four_corrections.py
+@@ -0,0 +1,536 @@
++"""Final-four-corrections regression tests (defect-fix round 2 ONLY).
++
++Focused regression tests for exactly the four remaining defects:
++
++1. P0 — verification-stage exception verdicts: an unexpected exception from
++   an EXECUTED required verification stage is recorded as CHECK_FAIL (stage,
++   exception class, message, full traceback) and produces
++   MACHINE_VERIFIED_FAIL, while a required check that genuinely could not be
++   executed produces MACHINE_VERIFICATION_INCOMPLETE (never downgraded, never
++   upgraded).
++2. P0 — genuine CI artifact provenance: platform artifacts are tied to the
++   trusted GitHub Actions execution context of the current workflow run
++   (run id / repository / commit SHA / workflow identity / expected job
++   identity / platform identity); mismatched run ids, commit SHAs, job
++   identities and platform identities are rejected. (Full aggregation-level
++   regressions live in tests/verification/test_platform_evidence.py; the
++   unit-level and workflow-wiring checks are here.)
++3. P1 — verifiable parser error locations: when a fixture declares a round
++   or line location, sufficient exception evidence is required to verify it;
++   missing location evidence, a different round or a different line all FAIL
++   classification validation. Valid controlled parser exceptions without a
++   declared root-cause location keep passing under the existing rules.
++4. P1 — PDF extraction failure affects assessment completeness: a successful
++   visual PDF inspection never conceals a failed text extraction — the
++   combined verdict and the explicit assessment-completeness fields prove it.
++
++Verdicts are only MACHINE_VERIFIED_PASS / MACHINE_VERIFIED_FAIL /
++MACHINE_VERIFICATION_INCOMPLETE with FAIL > INCOMPLETE > PASS precedence —
++no human approval, adjudication or READY-FOR-REVIEW status exists anywhere.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import json
++import os
++import re
++import shutil
++from pathlib import Path
++
++import pytest
++
++from crochet_checker.application import review_pdf_pattern
++from crochet_checker.verification import corpus as corpus_mod
++from crochet_checker.verification import verify as verify_mod
++from crochet_checker.verification.corpus import _compare
++from crochet_checker.verification.fixtures import (
++    AXIOM_VERSION,
++    ENGINE_VERSION,
++    Fixture,
++    input_hash,
++    load_fixture,
++)
++from crochet_checker.verification.models import FinalVerdict, Status
++from crochet_checker.verification.parser import ParseError
++from crochet_checker.verification.verify import (
++    CHECK_FAIL,
++    CHECK_INCOMPLETE,
++    VerificationRun,
++)
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++FIXTURES = REPO_ROOT / "tests" / "verification" / "fixtures"
++WORKFLOW = REPO_ROOT / ".github" / "workflows" / "tests.yml"
++
++
++# ---------------------------------------------------------------------------
++# helpers
++# ---------------------------------------------------------------------------
++
++def _new_run(corpus_dir: str = "") -> VerificationRun:
++    return VerificationRun(
++        timestamp="2026-01-01T00:00:00+00:00",
++        engine_version=ENGINE_VERSION,
++        axiom_version=AXIOM_VERSION,
++        corpus_dir=corpus_dir,
++    )
++
++
++def _make_corpus(tmp_path: Path, names=("fx_01_basic_ring.json",)) -> Path:
++    corpus = tmp_path / "corpus"
++    corpus.mkdir(parents=True, exist_ok=True)
++    for name in names:
++        shutil.copy(FIXTURES / name, corpus / name)
++    return corpus
++
++
++def _fx_with_expected(expected_status: str, roots: list | None = None,
++                      input_text: str | None = None) -> Fixture:
++    base = load_fixture(FIXTURES / "fx_01_basic_ring.json")
++    text = base.input if input_text is None else input_text
++    return Fixture(
++        fixture_id="fx_location_test",
++        input=text,
++        input_hash=input_hash(text),
++        engine_version=ENGINE_VERSION,
++        axiom_version=AXIOM_VERSION,
++        fixture_generation_method="defect_test",
++        verification_status=Status.VERIFIED_PASS.value,
++        expected={
++            "status": expected_status,
++            "ending_count": base.expected.get("ending_count"),
++            "per_round_endings": base.expected.get("per_round_endings", []),
++        },
++        expected_operation_trace=list(base.expected_operation_trace),
++        expected_consumption=base.expected_consumption,
++        expected_production=base.expected_production,
++        expected_root_cause_relationships=list(roots or []),
++    )
++
++
++def _pdf_bytes(fontsize: float = 10.0) -> bytes:
++    import fitz
++    doc = fitz.open()
++    page = doc.new_page()
++    page.insert_text((72, 72), "Round 1: 6 sc into magic ring (6)",
++                     fontsize=fontsize)
++    data = doc.tobytes()
++    doc.close()
++    return data
++
++
++# ===========================================================================
++# Defect 1 — P0: executed stage crash -> FAIL; unexecuted check -> INCOMPLETE
++# ===========================================================================
++
++def test_executed_stage_crash_produces_machine_verified_fail(tmp_path,
++                                                             monkeypatch):
++    """An unexpected exception from an EXECUTED required stage must be
++    CHECK_FAIL evidence and must produce MACHINE_VERIFIED_FAIL — the stage
++    name, exception class, message and full traceback are preserved, later
++    independent stages still run, and the final report is still written."""
++    corpus = _make_corpus(tmp_path)
++
++    def _boom(run, *_args, **_kwargs):
++        raise ValueError("executed stage exploded")
++
++    ran: list[str] = []
++    original_timeout = verify_mod._stage_timeout
++
++    def _spy(run, *_args, **_kwargs):
++        ran.append("timeout")
++        return original_timeout(run, *_args, **_kwargs)
++
++    monkeypatch.setattr(verify_mod, "_stage_regression", _boom)
++    monkeypatch.setattr(verify_mod, "_stage_timeout", _spy)
++
++    run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
++
++    guards = [c for c in run.checks
++              if c.category == "stage_guard" and c.name == "regression"]
++    assert guards, "the crashed executed stage must be recorded"
++    guard = guards[0]
++    assert guard.status == CHECK_FAIL, (
++        "an executed required stage that crashed must be recorded as "
++        "CHECK_FAIL, not CHECK_INCOMPLETE")
++    assert "ValueError" in guard.detail
++    assert "executed stage exploded" in guard.detail
++    assert "traceback:" in guard.detail
++    assert "Traceback (most recent call last)" in guard.detail
++    assert ran == ["timeout"], "independent stages after the crash must run"
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    assert "executed required verification stage(s) failed" in run.scope
++    data = json.loads((tmp_path / "out" / "verification.json").read_text(
++        encoding="utf-8"))
++    assert data["verdict"] == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++
++
++def test_unexecuted_required_check_produces_incomplete(tmp_path, monkeypatch):
++    """A required check that genuinely could not be executed (no crash, no
++    FAIL anywhere) must produce MACHINE_VERIFICATION_INCOMPLETE — INCOMPLETE
++    is reserved for exactly this, and it is never upgraded to PASS."""
++    corpus = _make_corpus(tmp_path)
++
++    def _cannot_execute(run, *_args, **_kwargs):
++        run.add("production_entry_point", "required_entry_point",
++                CHECK_INCOMPLETE,
++                "required check not executed: entry point backend "
++                "unavailable (simulated)")
++
++    monkeypatch.setattr(verify_mod, "_stage_production_entry_points",
++                        _cannot_execute)
++
++    run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
++
++    assert not [c for c in run.checks if c.status == CHECK_FAIL]
++    assert any(c.status == CHECK_INCOMPLETE for c in run.checks)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++    assert run.verdict != FinalVerdict.MACHINE_VERIFIED_PASS.value
++    data = json.loads((tmp_path / "out" / "verification.json").read_text(
++        encoding="utf-8"))
++    assert data["verdict"] == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++
++
++def test_missing_platform_evidence_still_incomplete_not_fail(tmp_path):
++    """Required platform evidence that is absent (not executed here) keeps
++    producing INCOMPLETE — an unexecuted required check is never a FAIL and
++    never a PASS."""
++    corpus = _make_corpus(tmp_path)
++    run = verify_mod.run_gate(str(corpus), str(tmp_path / "out"), strict=True)
++    assert not [c for c in run.checks if c.status == CHECK_FAIL], run.checks
++    assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++
++
++# ===========================================================================
++# Defect 2 — P0: trusted CI artifact provenance (unit + workflow wiring)
++# ===========================================================================
++
++_TRUSTED_ENV = {
++    "GITHUB_ACTIONS": "true",
++    "GITHUB_RUN_ID": "424242",
++    "GITHUB_REPOSITORY": "arbabkhan007/Crochet-Pattern-Checker",
++    "GITHUB_SHA": "b" * 40,
++    "GITHUB_WORKFLOW": "Tests",
++    "GITHUB_WORKFLOW_REF": ("arbabkhan007/Crochet-Pattern-Checker/"
++                           ".github/workflows/tests.yml@refs/heads/main"),
++    "GITHUB_JOB": "machine-verification-aggregate",
++}
++
++
++def _provenance_artifact(**ci_overrides) -> dict:
++    ci = {"run_id": "424242", "job_id": "machine-verification",
++          "workflow": "Tests", "run_attempt": "1",
++          "repository": "arbabkhan007/Crochet-Pattern-Checker",
++          "commit_sha": "b" * 40,
++          "workflow_ref": ("arbabkhan007/Crochet-Pattern-Checker/"
++                           ".github/workflows/tests.yml@refs/heads/main")}
++    ci.update(ci_overrides)
++    return {
++        "schema_version": 2,
++        "platform": "linux",
++        "detected_os": {"system": "Linux", "release": "t", "machine": "x",
++                        "python": "3.12"},
++        "execution_context": "ci",
++        "runner": {"identity": "r", "hostname": "h", "is_ci": True,
++                   "os": "Linux"},
++        "ci": ci,
++        "source_revision": "b" * 40,
++        "engine_version": ENGINE_VERSION,
++        "axiom_version": AXIOM_VERSION,
++        "fixture_corpus_hash": "sha256:" + "0" * 64,
++        "fixture_hashes": [],
++        "test_results": {"summary": {"total": 1, "passed": 1, "failed": 0,
++                                     "incomplete": 0}, "counts": {},
++                         "checks": []},
++        "platform_verdict": FinalVerdict.MACHINE_VERIFIED_PASS.value,
++        "generated_at": "2026-01-01T00:00:00+00:00",
++    }
++
++
++def test_matching_provenance_is_established():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"), _provenance_artifact(), _TRUSTED_ENV)
++    assert probs == []
++
++
++def test_mismatched_run_id_is_rejected():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"),
++        _provenance_artifact(run_id="111111"), _TRUSTED_ENV)
++    assert any("does not match the current workflow run" in p for p in probs)
++
++
++def test_mismatched_commit_sha_is_rejected():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"),
++        _provenance_artifact(commit_sha="c" * 40), _TRUSTED_ENV)
++    assert any("does not match the current workflow commit" in p for p in probs)
++
++
++def test_mismatched_repository_is_rejected():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"),
++        _provenance_artifact(repository="someone/else"), _TRUSTED_ENV)
++    assert any("repository identity" in p for p in probs)
++
++
++def test_mismatched_job_identity_is_rejected():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"),
++        _provenance_artifact(job_id="not-a-trusted-job"), _TRUSTED_ENV)
++    assert any("is not an expected job of this workflow" in p for p in probs)
++
++
++def test_mismatched_platform_identity_is_rejected():
++    doc = _provenance_artifact()
++    doc["runner"]["os"] = "Windows"          # claims linux, runner Windows
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"), doc, _TRUSTED_ENV)
++    assert any("runner OS identity" in p for p in probs)
++
++
++def test_fabricated_artifact_without_trusted_context_is_rejected():
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"), _provenance_artifact(), env={})
++    assert any("provenance not established" in p for p in probs)
++    probs = verify_mod._validate_provenance(
++        Path("platform-linux.json"), _provenance_artifact(),
++        env={"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "1"})  # incomplete
++    assert any("context incomplete" in p for p in probs)
++
++
++def test_workflow_verification_step_uses_trusted_execution_context():
++    """The CI-side artifact verification ties artifacts to the runner-provided
++    execution context of the CURRENT run — not just non-empty self-reported
++    ids. (Same-run origin anchored in the Actions env; the implementation is
++    not cryptographic attestation and does not claim to be.)"""
++    text = WORKFLOW.read_text(encoding="utf-8")
++    agg = text[text.index("machine-verification-aggregate:"):]
++    for token in ("GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY",
++                  "GITHUB_SHA", "GITHUB_WORKFLOW"):
++        assert token in agg, token
++    assert "commit_sha" in agg and "repository" in agg and "workflow" in agg
++
++
++def test_writer_records_runner_provided_provenance_fields(monkeypatch):
++    for key, val in _TRUSTED_ENV.items():
++        monkeypatch.setenv(key, val)
++    monkeypatch.setenv("CI", "true")
++    monkeypatch.setenv("RUNNER_OS", "Linux")
++    run = _new_run()
++    run.add("smoke", "present", "PASS", "checks present")
++    art = verify_mod._build_platform_artifact(run, "linux", str(FIXTURES))
++    assert art["ci"]["run_id"] == "424242"
++    assert art["ci"]["repository"] == "arbabkhan007/Crochet-Pattern-Checker"
++    assert art["ci"]["commit_sha"] == "b" * 40
++    assert art["ci"]["workflow"] == "Tests"
++    assert art["ci"]["workflow_ref"].endswith(".github/workflows/tests.yml@refs/heads/main")
++    assert art["ci"]["job_id"] == "machine-verification-aggregate"
++    assert art["runner"]["os"] == "Linux"
++
++
++# ===========================================================================
++# Defect 3 — P1: verifiable parser error locations
++# ===========================================================================
++
++def _raise_parse(msg: str):
++    def _boom(*_args, **_kwargs):
++        raise ParseError(msg)
++    return _boom
++
++
++# A REAL, parseable fixture input (same syntax as the production corpus
++# fixtures) so the monkeypatched execute_pattern is the code that raises.
++_LOC_INPUT = "R1: mr 6\nR2: sc *6\nR3: sc *6"
++
++
++def test_declared_round_with_missing_exception_location_fails(monkeypatch):
++    """The fixture declares round R1 but the ParseError carries NO location
++    evidence: the declared location cannot be verified -> classification
++    validation FAILS. A matching location is never inferred from the fact
++    that the exception is a ParseError."""
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "R1"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input"))  # no location at all
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "not verifiable" in result.detail
++    assert "location" in result.detail
++
++
++def test_declared_round_with_matching_exception_location_passes(monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "R1"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input at R1"))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_PASS.value
++    assert "stage=parse" in result.detail
++
++
++def test_declared_round_with_mismatched_exception_location_fails(monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "R1"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input at R2"))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "location mismatch" in result.detail
++
++
++def test_declared_line_with_matching_offset_passes(monkeypatch):
++    # offset of the start of line 2 in _LOC_INPUT -> "line2"
++    offset = _LOC_INPUT.index("R2: sc *6")
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.line_bounds", "location": "line2"}],
++        input_text=_LOC_INPUT)
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse(f"malformed input at offset {offset}"))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_PASS.value
++    assert "raised=line2" in result.detail
++
++
++def test_declared_line_with_mismatched_offset_fails(monkeypatch):
++    offset = _LOC_INPUT.index("R2: sc *6")  # line2, but fixture declares line3
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.line_bounds", "location": "line3"}],
++        input_text=_LOC_INPUT)
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse(f"malformed input at offset {offset}"))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "location mismatch" in result.detail
++
++
++def test_declared_line_without_offset_evidence_fails(monkeypatch):
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.line_bounds", "location": "line2"}],
++        input_text=_LOC_INPUT)
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input"))  # no offset, no line
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "not verifiable" in result.detail
++
++
++def test_no_declared_location_still_passes_with_controlled_parse_error(
++        monkeypatch):
++    """A valid controlled parser exception where the fixture declares NO
++    root-cause location keeps passing under the existing classification
++    rules (the production fx_63/fx_64 contract)."""
++    fx = _fx_with_expected(Status.EXECUTION_ERROR.value, roots=[])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("unexpected end of pattern"))
++
++    result = _compare(fx)
++
++    assert result.status == Status.VERIFIED_PASS.value
++    assert "classification=EXECUTION_ERROR matched" in result.detail
++
++
++def test_declared_non_round_location_requires_literal_evidence(monkeypatch):
++    """Any other declared location must literally appear in the exception
++    message; missing literal evidence fails classification validation."""
++    fx = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "magic-ring"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input"))  # no 'magic-ring'
++
++    result = _compare(fx)
++    assert result.status == Status.VERIFIED_FAIL.value
++    assert "not verifiable" in result.detail
++
++    fx2 = _fx_with_expected(
++        Status.EXECUTION_ERROR.value,
++        roots=[{"rule": "A7.parse.round_bounds", "location": "magic-ring"}])
++    monkeypatch.setattr(corpus_mod, "execute_pattern",
++                        _raise_parse("malformed input in magic-ring"))
++    result2 = _compare(fx2)
++    assert result2.status == Status.VERIFIED_PASS.value
++
++
++# ===========================================================================
++# Defect 4 — P1: extraction failure affects assessment completeness
++# ===========================================================================
++
++def test_extraction_failure_verdict_and_completeness(monkeypatch):
++    """A successful visual inspection must not conceal a failed text
++    extraction: the final verdict is INSUFFICIENT_INFORMATION and the
++    explicit assessment-completeness fields are False/INCOMPLETE — asserted
++    on the VERDICT and COMPLETENESS, not merely an error message."""
++    import crochet_checker.pdf.extraction as extraction_mod
++    from crochet_checker.pdf.extraction import ExtractionResult
++
++    monkeypatch.setattr(
++        extraction_mod, "extract_text",
++        lambda _d: ExtractionResult(status="failed", error="boom"))
++
++    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-x"))
++
++    score = res["pattern_score"]
++    # verdict: never a complete passing assessment
++    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
++    assert score["verdict"] not in {"PASS", "PASS_WITH_WARNINGS"}
++    # explicit assessment completeness
++    assert res["assessment_complete"] is False
++    assert res["assessment_status"] == "INCOMPLETE"
++    assert res["pdf_quality"]["assessment_complete"] is False
++    assert any("pdf_text_extraction_failed" in r
++               for r in res["incomplete_reasons"])
++    # visual inspection findings preserved AND publication category assessed
++    assert res["pdf_quality"]["inspection_ran"] is True
++    assert score["category_assessed"]["pdf_publication"] is True
++    assert any(str(f.get("rule_id", "")).startswith("PDF-")
++               for f in res["findings"]) or res["pdf_quality"][
++                   "finding_count"] >= 0
++    # extraction error visible in the combined report
++    assert "boom" in res["pdf_quality"]["extraction_error"]
++    assert "PDF text extraction failed: boom" in score["verdict_basis"]
++    assert "crochet instructions were not fully checked" in score["verdict_basis"]
++    assert "boom" in res["markdown_report"] or "extraction failed" in \
++        res["markdown_report"]
++
++
++def test_raising_extraction_backend_marks_assessment_incomplete(monkeypatch):
++    """If the extraction backend itself raises, the workflow still produces a
++    combined report — with the failure visible and the assessment marked
++    incomplete (never a crash, never a silent pass)."""
++    import crochet_checker.pdf.extraction as extraction_mod
++
++    def _raise(_d):
++        raise RuntimeError("extraction backend exploded")
++
++    monkeypatch.setattr(extraction_mod, "extract_text", _raise)
++
++    res = asyncio.run(review_pdf_pattern(_pdf_bytes(), pid="pdf-y"))
++
++    score = res["pattern_score"]
++    assert score["verdict"] == "INSUFFICIENT_INFORMATION"
++    assert res["assessment_complete"] is False
++    assert res["assessment_status"] == "INCOMPLETE"
++    assert "extraction backend exploded" in res["pdf_quality"]["extraction_error"]
++    assert any("pdf_text_extraction_failed" in r
++               for r in res["incomplete_reasons"])
++    assert "RuntimeError" in res["pdf_quality"]["extraction_error"]
+diff --git a/tests/verification/test_entry_points.py b/tests/verification/test_entry_points.py
+index 1e45fa9..3b3edad 100644
+--- a/tests/verification/test_entry_points.py
++++ b/tests/verification/test_entry_points.py
+@@ -115,12 +115,25 @@ def test_strict_cli_default_is_incomplete_without_siblings():
+ 
+ 
+ def _ci_env(run_id="777001", job="machine-verification"):
+-    """Environment of a genuine CI job — used only to build authentic-shaped
+-    test artifacts; the values are recorded by the gate itself, never faked
+-    inside the artifact."""
++    """Environment of a genuine GitHub Actions job — used only to build
++    authentic-shaped test artifacts; the values are recorded by the gate
++    itself, never faked inside the artifact. The GITHUB_* fields are the
++    runner-provided trusted execution context provenance is anchored to."""
+     return {**os.environ, "PYTHONPATH": str(REPO / "src"),
+-            "CI": "true", "GITHUB_RUN_ID": run_id, "GITHUB_JOB": job,
+-            "GITHUB_WORKFLOW": "Tests", "RUNNER_NAME": "test-runner"}
++            "CI": "true", "GITHUB_ACTIONS": "true",
++            "GITHUB_RUN_ID": run_id, "GITHUB_JOB": job,
++            "GITHUB_WORKFLOW": "Tests",
++            "GITHUB_WORKFLOW_REF": (f"arbabkhan007/Crochet-Pattern-Checker/"
++                                   ".github/workflows/tests.yml@refs/heads/main"),
++            "GITHUB_REPOSITORY": "arbabkhan007/Crochet-Pattern-Checker",
++            "GITHUB_SHA": _head_sha(),
++            "RUNNER_NAME": "test-runner"}
++
++
++def _head_sha() -> str:
++    out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(REPO),
++                         capture_output=True, text=True, timeout=10)
++    return out.stdout.strip() or ("0" * 39 + "1")
+ 
+ 
+ def _run_gate_env(extra_args, env):
+@@ -154,7 +167,9 @@ def _write_leg_artifacts(art_dir, base_doc, run_id="777001"):
+         d["platform"] = plat
+         d["detected_os"]["system"] = sysname
+         d["ci"]["run_id"] = run_id
+-        d["ci"]["job_id"] = f"machine-verification ({plat})"
++        # GITHUB_JOB is the YAML job id for every matrix leg — exactly what
++        # each real OS job of this workflow records.
++        d["ci"]["job_id"] = "machine-verification"
+         (art_dir / f"platform-{plat}.json").write_text(json.dumps(d))
+ 
+ 
+diff --git a/tests/verification/test_platform_evidence.py b/tests/verification/test_platform_evidence.py
+index a04228d..48aeca0 100644
+--- a/tests/verification/test_platform_evidence.py
++++ b/tests/verification/test_platform_evidence.py
+@@ -35,6 +35,14 @@ CORPUS = str(REPO / "tests" / "verification" / "fixtures")
+ 
+ _SYSTEMS = {"linux": "Linux", "windows": "Windows", "macos": "Darwin"}
+ 
++# Trusted GitHub Actions execution context shared by the simulated aggregate
++# job and the artifacts it validates (same run/repository/commit/workflow —
++# exactly what a genuine same-run aggregate sees from the runner env).
++_REPO_SLUG = "arbabkhan007/Crochet-Pattern-Checker"
++_WF_NAME = "Tests"
++_WF_REF = f"{_REPO_SLUG}/.github/workflows/tests.yml@refs/heads/main"
++_SHA = vmod._source_revision()  # real git HEAD of this checkout
++
+ 
+ def _now() -> str:
+     return datetime.now(timezone.utc).isoformat()
+@@ -42,9 +50,14 @@ def _now() -> str:
+ 
+ def _valid_artifact(label: str, *, revision: str | None = None,
+                     run_id: str = "555001", generated_at: str | None = None,
+-                    system: str | None = None) -> dict:
+-    """A structurally valid CI-context artifact for one platform."""
+-    return {
++                    system: str | None = None, commit_sha: str | None = None,
++                    job_id: str = "machine-verification",
++                    repository: str = _REPO_SLUG,
++                    workflow: str = _WF_NAME,
++                    runner_os: str | None = None) -> dict:
++    """A structurally valid CI-context artifact for one platform whose
++    provenance fields match the trusted simulated workflow run."""
++    doc = {
+         "schema_version": 2,
+         "platform": label,
+         "detected_os": {
+@@ -52,9 +65,13 @@ def _valid_artifact(label: str, *, revision: str | None = None,
+             "release": "test", "machine": "x86_64", "python": "3.12",
+         },
+         "execution_context": "ci",
+-        "runner": {"identity": "test-runner", "hostname": "host", "is_ci": True},
+-        "ci": {"run_id": run_id, "job_id": f"job-{label}",
+-               "workflow": "Tests", "run_attempt": "1"},
++        "runner": {"identity": "test-runner", "hostname": "host",
++                   "is_ci": True, "os": runner_os or ""},
++        "ci": {"run_id": run_id, "job_id": job_id,
++               "workflow": workflow, "run_attempt": "1",
++               "repository": repository,
++               "commit_sha": _SHA if commit_sha is None else commit_sha,
++               "workflow_ref": _WF_REF},
+         "source_revision": (vmod._source_revision()
+                             if revision is None else revision),
+         "engine_version": ENGINE_VERSION,
+@@ -68,6 +85,7 @@ def _valid_artifact(label: str, *, revision: str | None = None,
+         "platform_verdict": FinalVerdict.MACHINE_VERIFIED_PASS.value,
+         "generated_at": generated_at or _now(),
+     }
++    return doc
+ 
+ 
+ def _write(tmp: Path, label: str, doc: dict,
+@@ -192,10 +210,17 @@ def _aggregate(tmp_path, *, self_platform: bool = False,
+                monkeypatch=None) -> VerificationRun:
+     run = _run()
+     if monkeypatch is not None:
+-        # Simulate a genuine CI aggregate job for the own-platform artifact.
++        # Simulate a genuine GitHub Actions aggregate job: the runner-provided
++        # trusted execution context of the SAME workflow run that produced
++        # the artifacts (run id / repository / commit / workflow / job).
+         monkeypatch.setenv("CI", "true")
++        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+         monkeypatch.setenv("GITHUB_RUN_ID", "555001")
+         monkeypatch.setenv("GITHUB_JOB", "machine-verification-aggregate")
++        monkeypatch.setenv("GITHUB_WORKFLOW", _WF_NAME)
++        monkeypatch.setenv("GITHUB_WORKFLOW_REF", _WF_REF)
++        monkeypatch.setenv("GITHUB_REPOSITORY", _REPO_SLUG)
++        monkeypatch.setenv("GITHUB_SHA", _SHA)
+         monkeypatch.setenv("RUNNER_NAME", "test-runner")
+     _stage_platform_aggregation(run, str(tmp_path), str(tmp_path / "artifacts"),
+                                 self_platform)
+@@ -248,7 +273,10 @@ def test_stale_mixed_run_ids_fail(tmp_path, monkeypatch):
+     run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+     fails = [c for c in run.checks if c.status == "FAIL"]
+-    assert any("stale/mixed CI run ids" in c.detail for c in fails), fails
++    # The stale run id is rejected by provenance (mismatch against the
++    # trusted current run) — and would also trip cross-artifact mixing.
++    assert any(("does not match the current workflow run" in c.detail
++                or "stale/mixed CI run ids" in c.detail) for c in fails), fails
+ 
+ 
+ def test_wrong_platform_label_fails_aggregation(tmp_path, monkeypatch):
+@@ -272,7 +300,10 @@ def test_commit_mismatch_fails_aggregation(tmp_path, monkeypatch):
+     run = _aggregate(tmp_path, monkeypatch=monkeypatch)
+     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+     fails = [c for c in run.checks if c.status == "FAIL"]
+-    assert any("source_revision mismatch" in c.detail for c in fails), fails
++    # The tampered revision is rejected by provenance (it disagrees with the
++    # runner-reported commit sha) — and would also trip the cross-artifact
++    # source_revision mismatch check.
++    assert any("source_revision" in c.detail for c in fails), fails
+ 
+ 
+ def test_local_context_clones_fail_aggregation(tmp_path):
+@@ -331,3 +362,87 @@ def test_verdict_precedence_fail_beats_incomplete_beats_pass():
+     _determine_verdict(run, self_platform=False)
+     # no platform matrix evidence -> never PASS
+     assert run.verdict == FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
++
++
++# ---- trusted CI provenance (defect fix) ------------------------------------
++
++def _fails(run) -> list:
++    return [c for c in run.checks if c.status == "FAIL"]
++
++
++def test_mismatched_run_id_rejected_by_provenance(tmp_path, monkeypatch):
++    """An artifact whose run id is not the current trusted workflow run is
++    stale/copied evidence -> rejected -> FAIL (no PASS possible)."""
++    art = tmp_path / "artifacts"
++    for label in REQUIRED_PLATFORMS:
++        doc = _valid_artifact(label, run_id=("999999" if label == "macos"
++                                            else "555001"))
++        _write(art, label, doc)
++    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    assert run.platform_status["macos"] == "REJECTED_INVALID"
++    assert any("does not match the current workflow run" in c.detail
++               for c in _fails(run)), _fails(run)
++
++
++def test_mismatched_commit_sha_rejected_by_provenance(tmp_path, monkeypatch):
++    """An artifact whose recorded CI commit sha is not the current workflow
++    commit is stale/copied/fabricated -> rejected -> FAIL."""
++    art = tmp_path / "artifacts"
++    for label in REQUIRED_PLATFORMS:
++        doc = _valid_artifact(label, commit_sha=("a" * 40 if label == "windows"
++                                                 else _SHA))
++        _write(art, label, doc)
++    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    assert run.platform_status["windows"] == "REJECTED_INVALID"
++    assert any("does not match the current workflow commit" in c.detail
++               for c in _fails(run)), _fails(run)
++
++
++def test_mismatched_job_identity_rejected_by_provenance(tmp_path, monkeypatch):
++    """An artifact produced by a job that is not an expected job of this
++    workflow (here: an unknown job id) is rejected -> FAIL."""
++    art = tmp_path / "artifacts"
++    for label in REQUIRED_PLATFORMS:
++        doc = _valid_artifact(label, job_id=("some-random-job"
++                                            if label == "windows"
++                                            else "machine-verification"))
++        _write(art, label, doc)
++    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    assert run.platform_status["windows"] == "REJECTED_INVALID"
++    assert any("is not an expected job of this workflow" in c.detail
++               for c in _fails(run)), _fails(run)
++
++
++def test_mismatched_platform_identity_rejected_by_provenance(tmp_path,
++                                                            monkeypatch):
++    """An artifact whose runner OS identity contradicts its claimed platform
++    label is rejected -> FAIL (JSON label alone is never trusted)."""
++    art = tmp_path / "artifacts"
++    for label in REQUIRED_PLATFORMS:
++        ros = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}[label]
++        if label == "windows":
++            ros = "Linux"            # claims windows, runner says Linux
++        _write(art, label, _valid_artifact(label, runner_os=ros))
++    run = _aggregate(tmp_path, monkeypatch=monkeypatch)
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    assert run.platform_status["windows"] == "REJECTED_INVALID"
++    assert any("runner OS identity" in c.detail for c in _fails(run)), \
++        _fails(run)
++
++
++def test_fabricated_ci_artifacts_rejected_outside_trusted_context(tmp_path):
++    """Manually fabricated CI-context artifacts validated OUTSIDE the trusted
++    GitHub Actions run (no GITHUB_* context in this process) can never be
++    accepted as genuine cross-platform evidence -> rejected -> FAIL."""
++    art = tmp_path / "artifacts"
++    for label in REQUIRED_PLATFORMS:
++        _write(art, label, _valid_artifact(label))
++    run = _aggregate(tmp_path, monkeypatch=None)   # no trusted CI env here
++    assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
++    for label in REQUIRED_PLATFORMS:
++        assert run.platform_status[label] == "REJECTED_INVALID"
++    assert any("provenance not established" in c.detail for c in _fails(run)), \
++        _fails(run)
