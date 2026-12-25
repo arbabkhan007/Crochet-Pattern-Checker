@@ -1,0 +1,387 @@
+{
+  "timestamp": "2026-12-25T10:08:45.407311+00:00",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "verdict": "MACHINE_VERIFIED_PASS",
+  "errors": [],
+  "checks": [
+    {
+      "fixture_id": "fx_01_basic_ring",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_02_increase",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 12,
+      "actual_ending": 12,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_03_increase_group",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 9,
+      "actual_ending": 9,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_04_decrease",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 8,
+      "actual_ending": 8,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_05_spiral",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 16,
+      "actual_ending": 16,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_06_post",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 4,
+      "actual_ending": 4,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_07_multi_into",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 18,
+      "actual_ending": 18,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_08_multi_across",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 10,
+      "actual_ending": 10,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_09_skip",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_10_chain",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_11_color",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_12_invdec",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_13_nested_repeat",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 14,
+      "actual_ending": 14,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_14_declared_ok",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_15_short_row",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 3,
+      "actual_ending": 3,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_16_unsupported",
+      "status": "PASS",
+      "expected_status": "UNSUPPORTED",
+      "actual_status": "UNSUPPORTED",
+      "expected_ending": 0,
+      "actual_ending": 0,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_17_declared_mismatch",
+      "status": "PASS",
+      "expected_status": "VERIFIED_FAIL",
+      "actual_status": "VERIFIED_FAIL",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_23_complex_dec",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 9,
+      "actual_ending": 9,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_24_skip_chain",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 7,
+      "actual_ending": 7,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_28_spiral",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 7,
+      "actual_ending": 7,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_29_joined_rounds",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_30_remaining_stitch",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 7,
+      "actual_ending": 7,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_31_dependent_rounds",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 12,
+      "actual_ending": 12,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_32_double_inc_bracket",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 12,
+      "actual_ending": 12,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_33_inc_tail",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 7,
+      "actual_ending": 7,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_34_dec_tail",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 11,
+      "actual_ending": 11,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_35_simple_bracket",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 9,
+      "actual_ending": 9,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_36_dec_bracket",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 4,
+      "actual_ending": 4,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_37_inc_edges",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 8,
+      "actual_ending": 8,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_38_skip_round",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 4,
+      "actual_ending": 4,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_41_spiral_inc",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 9,
+      "actual_ending": 9,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_42_dec_spiral",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 4,
+      "actual_ending": 4,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_43_deep_dep",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_45_long_round",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 8,
+      "actual_ending": 8,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_47_skip_edge",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 5,
+      "actual_ending": 5,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_50_repeat_skip",
+      "status": "PASS",
+      "expected_status": "VERIFIED_PASS",
+      "actual_status": "VERIFIED_PASS",
+      "expected_ending": 8,
+      "actual_ending": 8,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_60_underflow",
+      "status": "PASS",
+      "expected_status": "VERIFIED_FAIL",
+      "actual_status": "VERIFIED_FAIL",
+      "expected_ending": 3,
+      "actual_ending": 3,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_61_overconsumption",
+      "status": "PASS",
+      "expected_status": "VERIFIED_FAIL",
+      "actual_status": "VERIFIED_FAIL",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_62_declared_mismatch",
+      "status": "PASS",
+      "expected_status": "VERIFIED_FAIL",
+      "actual_status": "VERIFIED_FAIL",
+      "expected_ending": 6,
+      "actual_ending": 6,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_63_malformed_bracket",
+      "status": "PASS",
+      "expected_status": "EXECUTION_ERROR",
+      "actual_status": "EXECUTION_ERROR",
+      "expected_ending": 0,
+      "actual_ending": 0,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_64_malformed_token",
+      "status": "PASS",
+      "expected_status": "EXECUTION_ERROR",
+      "actual_status": "EXECUTION_ERROR",
+      "expected_ending": 0,
+      "actual_ending": 0,
+      "detail": ""
+    },
+    {
+      "fixture_id": "fx_65_multi_root_causes",
+      "status": "PASS",
+      "expected_status": "VERIFIED_FAIL",
+      "actual_status": "VERIFIED_FAIL",
+      "expected_ending": 3,
+      "actual_ending": 3,
+      "detail": ""
+    }
+  ]
+}

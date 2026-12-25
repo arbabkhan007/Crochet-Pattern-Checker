@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "record_type": "platform_artifact_origin",
+  "run_id": "777001",
+  "run_attempt": "1",
+  "job_id": "machine-verification",
+  "workflow": "Tests",
+  "workflow_ref": "arbabkhan007/Crochet-Pattern-Checker/.github/workflows/tests.yml@refs/heads/main",
+  "repository": "arbabkhan007/Crochet-Pattern-Checker",
+  "commit_sha": "462706cc71faa5e329c850eddc4ff0b2f6f8e335",
+  "runner_os": "",
+  "runner_name": "test-runner"
+}

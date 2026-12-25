@@ -9,6 +9,7 @@ description = "Written crochet pattern checker"
 requires-python = ">=3.10"
 dependencies = [
     "PyPDF2>=3.0.0",
+    "pypdf>=3.0",
     "fastapi>=0.100.0",
     "uvicorn>=0.23.0",
     "python-multipart>=0.0.6",

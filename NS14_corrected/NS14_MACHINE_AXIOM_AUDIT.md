@@ -1,0 +1,27 @@
+# NS 14 machine-engine and axiom audit — boundary review update
+
+**Audited master:** `NS14_corrected/NS14_Bobble_Snowflake_Tree_Skirt_ETSY_READY.md`  
+**Status:** four written arithmetic/translation axioms pass; the geometric axiom is **REVIEW_REQUIRED** because the initial ring-to-R1 interface has not been swatched. No full five-axiom certification is claimed.
+
+## Claim-by-claim findings
+
+1. **Centre ring vs R1 — credible unresolved fit risk; supplied deficit estimates need qualification.** At the stated 12 stitches per 10 cm, twelve R1 stitch tops represent about 10 cm along their stitch path. A 4–5 cm circular opening has inner circumference about 12.6–15.7 cm. The arithmetic is correct as a comparison of those two paths, but the inner edge of the opening is not the same path as the outer stitch tops: chain/yarn thickness, stitch placement, relaxation and ring shape matter. Therefore this comparison does **not** prove a particular gap or that R1 is short by a fixed amount. The gap estimate of 3–4 in and relative shortfalls of 5–8% mini / 2–3% large are not supported by the given circumferences: subtracting 10 cm gives 2.6–5.7 cm (about 1.0–2.2 in) before accounting for different paths; compared to the pattern's 56 in / 128 in stop circumferences, that is about 1.8–4.0% / 0.8–1.8%. More importantly, the recurrence's +4 in circumference per round says nothing about the starting boundary condition. A centre-ring/R1 swatch through R3 is required. The ch-24 option enlarges the foundation ring without changing R1, so it can worsen slack and is not a validated repair.
+2. **Gauge — the calculation is correct; “12 is loose” is not established.** At 14 stitches per 4 in, R23 gives 276 × (4/14) ÷ π = **25.1 in / 63.8 cm**, so the stated 25 in / 64 cm estimate is correct. The corresponding unbordered figures are about 15.3 in / 38.8 cm at R14 and 34.9 in / 88.7 cm at R32. The pattern does not have evidence that 12 dc/4 in is universally loose or that a 6 mm hook will achieve it. Its hook range should be called a starting range, with the maker instructed to swatch and select a hook by measured gauge and flatness.
+3. **Centre opening / use — compatibility is unverified.** The stated 4–5 cm target is small and should not be presented as established compatibility with ordinary live trunks or stands. “Narrow artificial-tree pole/tabletop support” is a cautious intended-use description, not a guarantee. Actual setup clearance and stability must be checked.
+4. **UK border — terminology ambiguity confirmed.** The abbreviation chart maps US dc to UK tr, while the UK border's `dc` means UK double crochet (equivalent to US sc). The previous certificate's claim that the border term was fully spelled out was inaccurate. The border uses US single crochet / US dc and UK dc / UK tr under a UK-labeled column; the abbreviation table explicitly maps US single crochet to UK double crochet.
+5. **Opening instructions — wording issue confirmed.** The prior cover paragraph jumped from centre join to spokes/border and implied the opening was open only temporarily. Revised to order centre ring → chosen growth rounds → optional spokes → border, and to say weave ends while the area is accessible; the central hole remains open.
+6. **Cupping note — reference issue confirmed.** Prior troubleshooting cited a “mild cupping tendency” not explicitly stated in Gauge & size. Revised to direct the maker to the ring/R1 fit swatch and state that the recurrence does not validate the initial interface.
+7. **PDF wrapping — shorten labels.** The long “Repeat” and “Border” table labels risk splitting in narrow columns. Revised to “Rep” and “Edge”; re-rendered pages should be visually checked.
+8. **R14 CC tag — confirmed missing.** Added “CC bobble round” to the mini stop note.
+9. **Contents — confirmed omissions.** Added the verification record and finish checklist.
+10. **Spoke/scallop alignment — cosmetic observation correct.** Counts 28, 46 and 64 are not divisible by 12. The revised instructions state spokes follow the twelve increase columns and are not designed to meet identical points on scallops; this is cosmetic, not a closure/count fault.
+
+## Deterministic evidence
+
+- `python docs/ns14/audit_candidate.py --json`: candidate growth ladder has R1–R32, no count/repeat/dialect arithmetic errors, and exact stop closures (28/46/64). Its geometric recurrence check passes; the centre-ring interface is separately reported `REVIEW_REQUIRED`. The script reports inner-opening circumferences 12.57/15.71 cm and simple differences vs 10 cm of 2.57/5.71 cm, explicitly **not** a fit prediction.
+- `.venv/bin/crochet-check check --json NS14_corrected/NS14_Bobble_Snowflake_Tree_Skirt_ETSY_READY.md`: latest run exit 0, 0 errors, 4 warnings, `NEEDS_REVIEW`, score 90. The two scanner phrase matches and the untested gauge/stand-fit warnings remain visible.
+- `.venv/bin/python -m pytest tests/test_ns14_candidate_audit.py tests/test_dialect_dual_columns.py tests/test_stages.py tests/test_golden_fixtures.py -q`: 32 passed after the review updates.
+
+## Certificate and release language
+
+The candidate now records Axioms 1–4 as written-check passes and Axiom 5 as review required. Do not call the design “five-axiom verified” until an appropriate test resolves the ring-to-R1 fit and the claimed scope is stated accurately. A mathematical audit cannot replace a crocheted sample. No pattern edit can honestly claim that the centre fit is physically resolved without a real swatch and measurement.

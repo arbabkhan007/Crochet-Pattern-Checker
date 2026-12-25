@@ -1,0 +1,313 @@
+{
+  "timestamp": "2026-12-25T10:00:00.085819+00:00",
+  "engine_version": "1.0.0-machine-verified",
+  "axiom_version": "1.0.0",
+  "verdict": "MACHINE_VERIFICATION_INCOMPLETE",
+  "scope": "self-platform only: this run verified linux alone; the cross-platform matrix (linux/windows/macos) was NOT executed here \u2014 a local PASS is never presented as a global cross-platform release PASS",
+  "counts": {
+    "corpus_fixtures": 42,
+    "corpus_verified_pass": 42,
+    "axiom_evaluations": 440,
+    "axiom_pass": 299,
+    "axiom_fail": 8,
+    "axiom_not_applicable": 133,
+    "axiom_not_verified": 0,
+    "independent_total": 39,
+    "independent_agree": 39,
+    "independent_mismatch": 0,
+    "independent_corpus": 42,
+    "independent_fully_compared": 39,
+    "independent_divergent": 0,
+    "independent_unsupported": 1,
+    "independent_unexecuted": 2,
+    "independent_reference_errors": 0,
+    "independent_engine_crashes": 0,
+    "independent_coverage_pct": 92.86,
+    "independent_disagreements": "[{\"fixture_id\": \"fx_16_unsupported\", \"kind\": \"both-unsupported\", \"detail\": \"both engines UNSUPPORTED \\u2014 coverage recorded, excluded from agreement (rule 4)\"}, {\"fixture_id\": \"fx_63_malformed_bracket\", \"kind\": \"both-reject-agree\", \"detail\": \"both EXECUTION_ERROR with matching error classification/locations \\u2014 no execution to compare (not a verified match)\"}, {\"fixture_id\": \"fx_64_malformed_token\", \"kind\": \"both-reject-agree\", \"detail\": \"both EXECUTION_ERROR with matching error classification/locations \\u2014 no execution to compare (not a verified match)\"}]",
+    "cross_entry_checked": 42,
+    "production_entry_points_total": 6,
+    "production_entry_points_executed": 6,
+    "regression_total": 21,
+    "regression_passed": 21,
+    "regression_failed": 0,
+    "determinism_fixtures": 42
+  },
+  "metrics": {
+    "axiom_compliance_pct": 97.39,
+    "independent_arithmetic_agreement_pct": 100.0,
+    "canonical_regression_pass_rate": 100.0,
+    "cross_entry_point_consistency_pct": 100.0,
+    "corpus_verification_coverage": 100.0,
+    "deterministic_reproducibility_rate": 100.0,
+    "supported_operation_coverage_pct": 57.89,
+    "unknown_operation_rejection_pct": 100.0,
+    "execution_reliability": 100.0,
+    "metric_completeness": "VERIFIED"
+  },
+  "platform_status": {
+    "linux": "VERIFIED_PASS",
+    "windows": "NOT_VERIFIED",
+    "macos": "NOT_VERIFIED"
+  },
+  "input_hashes": [],
+  "checks": [
+    {
+      "category": "corpus",
+      "name": "corpus_integrity",
+      "status": "PASS",
+      "detail": "42/42 pass"
+    },
+    {
+      "category": "fixture_schema",
+      "name": "schema_validation",
+      "status": "PASS",
+      "detail": "42 fixtures schema-valid"
+    },
+    {
+      "category": "axioms",
+      "name": "all_applicable_axioms_pass",
+      "status": "PASS",
+      "detail": "evaluated=440 PASS=299 FAIL=8 NOT_APPLICABLE=133 NOT_VERIFIED=0"
+    },
+    {
+      "category": "independent",
+      "name": "reference_agreement",
+      "status": "PASS",
+      "detail": "corpus=42 fully_compared=39 matching=39 divergent=0 unsupported=1 unexecuted=2 ref_errors=0 engine_crashes=0 (invariant: total = matching + divergent + unsupported + unexecuted + ref_errors + engine_crashes -> holds)"
+    },
+    {
+      "category": "canonical",
+      "name": "engine_vs_fixture",
+      "status": "PASS",
+      "detail": "42 fixtures"
+    },
+    {
+      "category": "cross_entry_point",
+      "name": "api_vs_isolated_process",
+      "status": "PASS",
+      "detail": "42 fixtures agree on complete normalized traces across in-process API and spawned process"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "cli",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "python_api",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "pdf_extraction",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "web_batch",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "visualizer_export",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "production_entry_point",
+      "name": "process_isolated",
+      "status": "PASS",
+      "detail": "complete normalized output parity (VERIFIED_PASS)"
+    },
+    {
+      "category": "root_cause",
+      "name": "multiple_root_cause",
+      "status": "PASS",
+      "detail": "upstream=1 downstream=96 downstream_ref_r1=True"
+    },
+    {
+      "category": "root_cause",
+      "name": "multi_root_propagation",
+      "status": "PASS",
+      "detail": "roots=['R1', 'R2', 'R3']"
+    },
+    {
+      "category": "regression",
+      "name": "skip_reports_actual",
+      "status": "PASS",
+      "detail": "actual=4 expected=10"
+    },
+    {
+      "category": "regression",
+      "name": "consume_is_real",
+      "status": "PASS",
+      "detail": "ending=3"
+    },
+    {
+      "category": "regression",
+      "name": "multiple_root_cause",
+      "status": "PASS",
+      "detail": "upstream=1 downstream=96 downstream_ref_r1=True"
+    },
+    {
+      "category": "regression",
+      "name": "multi_root_propagation",
+      "status": "PASS",
+      "detail": "roots=['R1', 'R2', 'R3']"
+    },
+    {
+      "category": "regression",
+      "name": "dedup_keeps_locations",
+      "status": "PASS",
+      "detail": "distinct_locations={'R2', 'R1'}"
+    },
+    {
+      "category": "regression",
+      "name": "context_dependent",
+      "status": "PASS",
+      "detail": "ending=4"
+    },
+    {
+      "category": "regression",
+      "name": "exceptions_not_clean",
+      "status": "PASS",
+      "detail": "status=VERIFIED_FAIL findings=10"
+    },
+    {
+      "category": "regression",
+      "name": "declared_not_replacing",
+      "status": "PASS",
+      "detail": "ending=6"
+    },
+    {
+      "category": "regression",
+      "name": "downstream_from_actual",
+      "status": "PASS",
+      "detail": "ending=6"
+    },
+    {
+      "category": "regression",
+      "name": "comparison_keeps_distinct",
+      "status": "PASS",
+      "detail": "count=2"
+    },
+    {
+      "category": "regression",
+      "name": "unknown_op_not_passing",
+      "status": "PASS",
+      "detail": "status=UNSUPPORTED"
+    },
+    {
+      "category": "regression",
+      "name": "timeout_terminates",
+      "status": "PASS",
+      "detail": "status=TIMEOUT"
+    },
+    {
+      "category": "regression",
+      "name": "no_orphan_processes",
+      "status": "PASS",
+      "detail": "orphans=0"
+    },
+    {
+      "category": "regression",
+      "name": "windows_spawn_compatible",
+      "status": "PASS",
+      "detail": "status=SUCCESS payload=6"
+    },
+    {
+      "category": "regression",
+      "name": "diagnostic_findings",
+      "status": "PASS",
+      "detail": "findings=1"
+    },
+    {
+      "category": "regression",
+      "name": "parser_rejects_malformed",
+      "status": "PASS",
+      "detail": "rejected=6/6"
+    },
+    {
+      "category": "regression",
+      "name": "independent_parser_separate",
+      "status": "PASS",
+      "detail": "own_parser=True no_prod_import=True"
+    },
+    {
+      "category": "regression",
+      "name": "parsers_agree_on_valid",
+      "status": "PASS",
+      "detail": "agree=40/40"
+    },
+    {
+      "category": "regression",
+      "name": "parser_mutation_detected",
+      "status": "PASS",
+      "detail": "prod_rejects=True ref_rejects=True"
+    },
+    {
+      "category": "regression",
+      "name": "missing_corpus_not_skipped",
+      "status": "PASS",
+      "detail": "overall=MISSING_INPUT"
+    },
+    {
+      "category": "regression",
+      "name": "patterns_disappearing",
+      "status": "PASS",
+      "detail": "before=2 after=1"
+    },
+    {
+      "category": "timeout",
+      "name": "timeout_terminates",
+      "status": "PASS",
+      "detail": "status=TIMEOUT"
+    },
+    {
+      "category": "timeout",
+      "name": "no_orphan_processes",
+      "status": "PASS",
+      "detail": "orphans=0"
+    },
+    {
+      "category": "timeout",
+      "name": "windows_spawn_compatible",
+      "status": "PASS",
+      "detail": "status=SUCCESS payload=6"
+    },
+    {
+      "category": "determinism",
+      "name": "all_fixtures_deterministic",
+      "status": "PASS",
+      "detail": "42 fixtures"
+    },
+    {
+      "category": "axioms",
+      "name": "A10_determinism",
+      "status": "PASS",
+      "detail": "42 fixtures bit-identical across 3 runs"
+    },
+    {
+      "category": "release_artifacts",
+      "name": "canonical_axiom_doc",
+      "status": "PASS",
+      "detail": "docs/verification/ENGINE_VERIFICATION_AXIOMS.md"
+    },
+    {
+      "category": "release_artifacts",
+      "name": "fixture_corpus",
+      "status": "PASS",
+      "detail": "/home/user/cpc_full/tests/verification/fixtures"
+    },
+    {
+      "category": "platform",
+      "name": "all_required_platforms_present",
+      "status": "INCOMPLETE",
+      "detail": "missing artifacts: ['windows', 'macos'] (self-platform node run; the cross-platform matrix is enforced by the aggregate job \u2014 this run's local PASS is never a global release PASS)"
+    }
+  ]
+}
