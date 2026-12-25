@@ -238,12 +238,22 @@ def _compare(fx: Fixture) -> FixtureResult:
                         f"recognized parser exception; stage=parse "
                         f"(no declared root-cause locations to cross-check); "
                         f"exception: {msg}"))
-        # Validate the relevant source location / parsing stage when the
-        # exception carries location information.
-        msg = str(exc)
+        # Validate the relevant source location / parsing stage. When the
+        # fixture DECLARES a round or line location, sufficient exception
+        # evidence is REQUIRED to verify that exact location: missing
+        # location evidence fails classification validation, and so does a
+        # different round or line. The location is never inferred from the
+        # fact that the exception is a ParseError. Fixtures that declare no
+        # root-cause location keep the direct classification validation above.
         declared_locs = [str(r.get("location", "")) for r in parse_roots]
+        non_empty_locs = [loc for loc in declared_locs if loc]
         declared_rounds = {loc.split(":")[0] for loc in declared_locs
                            if re.match(r"^R\d+$", loc.split(":")[0])}
+        declared_lines = {loc for loc in declared_locs
+                          if re.match(r"^line\d+$", loc)}
+        other_locs = [loc for loc in non_empty_locs
+                      if loc not in declared_lines
+                      and loc.split(":")[0] not in declared_rounds]
         msg_rounds = set(re.findall(r"\bR\d+\b", msg))
         location_ok = True
         location_note = "stage=parse"
@@ -256,19 +266,44 @@ def _compare(fx: Fixture) -> FixtureResult:
                 location_ok = True
                 location_note = f"stage=parse declared={declared_locs} (in message)"
             else:
-                # Message carries no round information: stage validated only.
+                # Declared round location, but the exception carries NO
+                # location evidence: the declared location cannot be verified
+                # -> classification validation FAILS.
+                location_ok = False
                 location_note = (f"stage=parse declared={sorted(declared_rounds)} "
-                                 "(exception carries no round location)")
-        declared_lines = {loc for loc in declared_locs
-                          if re.match(r"^line\d+$", loc)}
-        if declared_lines and not declared_rounds:
+                                 "but the exception message carries no location "
+                                 "evidence — declared location not verifiable")
+        if declared_lines and location_ok:
             m_off = re.search(r"offset (\d+)", msg)
             if m_off:
                 line_no = fx.input[:int(m_off.group(1))].count("\n") + 1
                 location_ok = f"line{line_no}" in declared_lines
                 location_note = (f"stage=parse declared={sorted(declared_lines)} "
                                  f"raised=line{line_no}")
+            else:
+                # Declared line location, but the exception carries no
+                # offset/line evidence -> not verifiable -> FAILS.
+                location_ok = False
+                location_note = (f"stage=parse declared={sorted(declared_lines)} "
+                                 "but the exception message carries no line/offset "
+                                 "evidence — declared location not verifiable")
+        if other_locs and location_ok:
+            # Any other declared location must literally appear in the
+            # exception message to count as verified evidence.
+            unmatched = [loc for loc in other_locs if loc not in msg]
+            if unmatched:
+                location_ok = False
+                location_note = (f"stage=parse declared={unmatched} not found in "
+                                 "the exception message — declared location not "
+                                 "verifiable")
         if not location_ok:
+            if "not verifiable" in location_note:
+                return FixtureResult(
+                    fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
+                    expected_status=exp_status, actual_status=actual_status,
+                    expected_ending=exp_ending, actual_ending=None,
+                    detail=(f"ParseError declared location not verifiable: "
+                            f"{location_note}; exception: {msg}"))
             return FixtureResult(
                 fixture_id=fx.fixture_id, status=Status.VERIFIED_FAIL.value,
                 expected_status=exp_status, actual_status=actual_status,

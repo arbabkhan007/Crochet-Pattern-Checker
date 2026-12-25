@@ -43,6 +43,8 @@ async def review_pattern(
     extra_advanced_findings: Optional[List[Any]] = None,
     extra_semantic_categories: Optional[Dict[str, str]] = None,
     extra_assessed_categories: Optional[List[str]] = None,
+    text_assessed: bool = True,
+    text_unavailable_reason: str = "",
 ) -> Dict[str, Any]:
     """Review one pattern through every subsystem and return a result dict.
 
@@ -58,6 +60,14 @@ async def review_pattern(
     ``extra_assessed_categories`` let a container workflow (PDF) fold its
     deterministic findings into the SAME normalization + scoring pass —
     used by :func:`review_pdf_pattern`.
+
+    ``text_assessed=False`` declares that the PATTERN TEXT ITSELF was not
+    available (e.g. a PDF whose text extraction failed): the text-derived
+    categories are then NOT assessed (they cannot earn marks and are listed
+    as unassessed), and the combined verdict is INCOMPLETE —
+    INSUFFICIENT_INFORMATION — never a complete passing assessment. The
+    ``text_unavailable_reason`` is carried into the verdict basis so the
+    reason stays visible in the JSON and Markdown reports.
     """
     # 1. Authoritative deterministic engine.
     trace = verify_text(pattern_text, pid=pid)
@@ -116,16 +126,17 @@ async def review_pattern(
         pattern_text=pattern_text,
     )
     # Categories actually executed in THIS review: the engine always runs,
-    # semantic groups always run. PDF publication quality is NOT assessed
+    # semantic groups always run — but only when the pattern text itself was
+    # available (text_assessed). PDF publication quality is NOT assessed
     # here (no PDF pipeline in the text review) and must score 0/flagged.
     assessed = [
         cat for cat, ran in (
-            ("stitch_arithmetic", True),
-            ("instruction_clarity", True),
-            ("construction_assembly", True),
-            ("gauge_dimensions", True),
-            ("materials", True),
-            ("cross_section", True),
+            ("stitch_arithmetic", text_assessed),
+            ("instruction_clarity", text_assessed),
+            ("construction_assembly", text_assessed),
+            ("gauge_dimensions", text_assessed),
+            ("materials", text_assessed),
+            ("cross_section", text_assessed),
             ("pdf_publication", False),
         )
         if ran and cat in WEIGHTS
@@ -140,6 +151,23 @@ async def review_pattern(
         assessed_categories=assessed,
         engine_status=trace.status,
     )
+    if not text_assessed:
+        # The pattern text was NOT available, so the engine ran on empty
+        # text: its status is not evidence about this pattern, and the
+        # crochet instructions were never checked. The combined verdict is
+        # INCOMPLETE (INSUFFICIENT_INFORMATION) — a failed extraction can
+        # never yield a complete passing assessment, and an empty-text parse
+        # error is never reported as a confirmed pattern defect.
+        reason = text_unavailable_reason or "pattern text was not available"
+        original_basis = score.verdict_basis
+        score.verdict = "INSUFFICIENT_INFORMATION"
+        score.verdict_basis = (
+            f"{reason} — the crochet instructions were not fully checked; "
+            f"combined assessment incomplete (engine status on the empty "
+            f"input: {trace.status}). [pre-adjustment basis: "
+            f"{original_basis}]")
+        score.confidence = "low"
+        score.score_confidence = "low"
 
     json_report = build_json_report(
         pattern_id=pid,
@@ -198,11 +226,18 @@ async def review_pdf_pattern(
 
     Publication assessment honesty: the category is assessed ONLY when real
     pages were inspected. If inspection cannot run (backend unavailable,
-    unopenable document, failed extraction), the category stays
-    NOT_ASSESSED and the overall verdict is incomplete — never a silent
-    pass. A synthetic round-trip is never proof of publication quality.
+    unopenable document), the category stays NOT_ASSESSED. A successful
+    visual inspection NEVER conceals a failed text extraction: if the
+    required text extraction failed (or produced no text), the crochet
+    instructions were not checked, so the COMBINED assessment is marked
+    incomplete (``assessment_complete=False``,
+    ``assessment_status="INCOMPLETE"``, the final verdict is
+    INSUFFICIENT_INFORMATION — never a complete passing assessment), while
+    the visual inspection findings and the extraction error remain visible
+    in the combined report. A synthetic round-trip is never proof of
+    publication quality.
     """
-    from .pdf.extraction import extract_text
+    from .pdf.extraction import ExtractionResult, extract_text
     from .pdf.quality import (
         inspect_pdf_quality,
         quality_findings,
@@ -219,8 +254,25 @@ async def review_pdf_pattern(
         raise ValueError("input is not a PDF (missing %PDF- header)")
 
     # 2. Deterministic text extraction (failures are reported, not passed).
-    extraction = extract_text(pdf_bytes)
-    text = extraction.text if extraction.status == "success" else ""
+    try:
+        extraction = extract_text(pdf_bytes)
+    except Exception as exc:  # noqa: BLE001 - extraction failure is evidence
+        extraction = ExtractionResult(
+            status="failed", error=f"{type(exc).__name__}: {exc}")
+    extraction_ok = extraction.status == "success"
+    text = extraction.text if extraction_ok and extraction.text else ""
+    has_text = bool(str(text).strip())
+    # The crochet instructions can only be checked when text was actually
+    # extracted: extraction failure (or no extractable text) means the text
+    # categories of the combined assessment were NOT genuinely assessed.
+    text_assessed = extraction_ok and has_text
+    if not extraction_ok:
+        text_reason = f"PDF text extraction failed: {extraction.error}"
+    elif not has_text:
+        text_reason = ("PDF text extraction produced no extractable text — "
+                       "the crochet instructions were not present/extracted")
+    else:
+        text_reason = ""
 
     # 3. Deterministic page inspection on the real PDF.
     try:
@@ -237,7 +289,10 @@ async def review_pdf_pattern(
 
     # 4. Standard review of the extracted text, with the quality findings
     #    folded into the SAME normalization + scoring pass. The category is
-    #    added to the assessed set ONLY when real inspection ran.
+    #    added to the assessed set ONLY when real inspection ran, and the
+    #    text-derived categories are assessed ONLY when text extraction
+    #    actually succeeded (text_assessed) — a successful visual inspection
+    #    can never conceal a failed text extraction.
     result = await review_pattern(
         text,
         pid=pid,
@@ -248,24 +303,57 @@ async def review_pdf_pattern(
         extra_advanced_findings=list(qfindings),
         extra_semantic_categories=pdf_categories,
         extra_assessed_categories=(["pdf_publication"] if inspected else []),
+        text_assessed=text_assessed,
+        text_unavailable_reason=text_reason,
     )
+
+    # 5. Combined-assessment completeness. The assessment is COMPLETE only
+    #    when the crochet instructions were genuinely checked (extraction
+    #    succeeded with text) AND the publication quality was genuinely
+    #    inspected. Otherwise it is INCOMPLETE, with every missing piece of
+    #    evidence listed — never a silent or concealed pass.
+    incomplete_reasons: List[str] = []
+    if not extraction_ok:
+        incomplete_reasons.append(
+            f"pdf_text_extraction_failed: {extraction.error}")
+    elif not has_text:
+        incomplete_reasons.append(
+            "pdf_text_extraction_empty: no extractable text — the crochet "
+            "instructions were not checked")
+    if not inspected:
+        incomplete_reasons.append(
+            f"pdf_quality_not_assessed: "
+            f"{inspection_error or 'inspection did not run'}")
+    assessment_complete = text_assessed and inspected
+
+    result["assessment_complete"] = assessment_complete
+    result["assessment_status"] = "COMPLETE" if assessment_complete else "INCOMPLETE"
+    result["incomplete_reasons"] = incomplete_reasons
 
     result["pdf_quality"] = {
         "extraction_status": extraction.status,
         "extraction_error": extraction.error,
         "extracted_page_count": extraction.page_count,
+        "text_checked": text_assessed,
         "inspection_ran": inspected,
         "quality_status": (report.status if report is not None else "NOT_RUN"),
         "quality_assessment": ("ASSESSED" if inspected else "NOT_ASSESSED"),
         "inspection_error": inspection_error,
         "report": report.to_dict() if report is not None else None,
         "finding_count": len(qfindings),
+        "assessment_complete": assessment_complete,
+        "incomplete_reasons": list(incomplete_reasons),
         "note": (
             "pdf_publication assessed from REAL page inspection."
             if inspected else
-            "pdf_publication NOT_ASSESSED (inspection did not run): the "
-            "overall verdict is incomplete — a synthetic round-trip is "
-            "never publication proof."
+            "pdf_publication NOT_ASSESSED (inspection did not run)."
+        ) + (
+            " Combined assessment COMPLETE: instructions checked and "
+            "publication quality inspected."
+            if assessment_complete else
+            " Combined assessment INCOMPLETE — a synthetic round-trip is "
+            "never publication proof, and a failed text extraction is never "
+            "concealed by a successful visual inspection."
         ),
     }
     return result

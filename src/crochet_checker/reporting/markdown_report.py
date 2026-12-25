@@ -25,6 +25,11 @@ def build_markdown_report(
     lines.append(f"- Engine status: `{engine_status or 'NOT_ASSESSED'}`")
     if score is not None:
         lines.append(f"- Pattern score: **{score.total}/100** — verdict `{score.verdict}`")
+        if getattr(score, "verdict_basis", ""):
+            # The verdict basis carries why this verdict was reached (e.g.
+            # an incomplete assessment because text extraction failed) —
+            # the reason stays visible in the combined report.
+            lines.append(f"- Verdict basis: {score.verdict_basis}")
         lines.append(f"- Confidence: {score.confidence} · Coverage: {score.coverage}")
         lines.append("")
         lines.append("## Category scores")
