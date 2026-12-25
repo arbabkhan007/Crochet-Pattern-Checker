@@ -123,6 +123,7 @@ class _FakeActionsAPI(http.server.BaseHTTPRequestHandler):
                       self.path)
         if m:
             run_id = int(m.group(3))
+            run_attempt = int(m.group(4))
             jobs = []
             for i, (label, runner) in enumerate((("linux", "ubuntu-latest"),
                                                  ("windows", "windows-latest"),
@@ -130,7 +131,8 @@ class _FakeActionsAPI(http.server.BaseHTTPRequestHandler):
                 jobs.append({"id": 100 + i,
                              "name": f"Machine verification gate ({runner})",
                              "status": "completed", "conclusion": "success",
-                             "labels": [runner], "run_id": run_id})
+                             "labels": [runner], "run_id": run_id,
+                             "run_attempt": run_attempt})
             self._send({"total_count": len(jobs), "jobs": jobs})
             return
         m = re.search(r"/repos/([^/]+)/([^/]+)/actions/runs/(\d+)/artifacts",
