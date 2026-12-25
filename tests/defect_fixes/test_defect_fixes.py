@@ -473,14 +473,18 @@ def test_aggregate_workflow_needs_every_required_job_and_separates_dirs():
     # explicit existence + genuineness verification before aggregation
     assert ("Verify all expected platform artifacts exist and are genuine "
             "CI results") in agg
-    assert 'execution_context' in agg and 'run_id' in agg
-    # provenance: the workflow's verification step ties each artifact to the
-    # trusted GitHub Actions execution context of THIS run (run id,
-    # repository, commit SHA, workflow identity, job identity) — not just
-    # non-empty self-reported ids.
-    assert "GITHUB_RUN_ID" in agg and "GITHUB_REPOSITORY" in agg
-    assert "GITHUB_SHA" in agg and "GITHUB_WORKFLOW" in agg
-    assert "commit_sha" in agg and "repository" in agg
+    assert 'execution_context' in agg
+    # origin authentication: the workflow's verification step authenticates
+    # each artifact's origin with GitHub-supported mechanisms — the same code
+    # the gate enforces internally (attestation + origin record + trusted run
+    # metadata). Self-reported job_id/runner OS are never accepted as proof.
+    assert "authenticate_artifact_origin" in agg
+    assert "GITHUB_TOKEN" in agg
+    assert "attestations: read" in agg and "actions: read" in agg
+    assert "ARTIFACT ORIGIN AUTHENTICATION FAILED" in agg
+    # the matrix jobs genuinely attest their artifacts (GitHub-signed)
+    assert "actions/attest@v4" in text
+    assert "id-token: write" in text and "attestations: write" in text
 
 
 def test_own_artifact_dir_never_overwrites_downloaded_artifact(tmp_path):

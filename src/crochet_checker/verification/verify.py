@@ -1154,24 +1154,34 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
     return probs
 
 
-# ---- trusted GitHub Actions provenance (defect fix) -------------------------
+# ---- trusted GitHub Actions provenance (authenticated origin) ---------------
 #
 # Platform artifacts are JSON files: self-reported non-empty ids do NOT by
-# themselves establish provenance. The aggregate job runs INSIDE the same
-# GitHub Actions workflow run as the matrix jobs, so the runner itself
-# provides a trusted execution context (GITHUB_* environment variables) that
-# cannot be supplied by the artifact. _validate_provenance ties each
-# artifact to that context: same workflow run id, same repository, same
-# commit SHA, same workflow identity, an expected job identity of THIS
-# workflow, and a platform identity consistent with the runner OS. Stale,
-# copied, mismatched or manually fabricated artifacts are rejected. This
-# establishes same-run origin anchored in the runner-provided execution
-# context; it is NOT cryptographic attestation and is not claimed to be.
+# themselves establish provenance, and a fabricated artifact could copy every
+# expected self-reported value. The aggregate job runs INSIDE the same
+# GitHub Actions workflow run as the matrix jobs, so provenance is
+# established with GitHub-supported, independently verifiable mechanisms
+# (see verification/provenance.py):
+#   1. GitHub artifact attestations (actions/attest + `gh attestation
+#      verify`): the Fulcio certificate, populated from the job's OIDC token
+#      and unforgeable by the workflow, proves the originating run id + run
+#      attempt, repository, source commit SHA, workflow identity and workflow
+#      file, github-hosted runner — and the verified subject digest proves
+#      artifact identity and integrity.
+#   2. Trusted GitHub Actions run metadata (REST API with GITHUB_TOKEN):
+#      server-side job names and runner labels prove the ACTUAL originating
+#      job identity and the ACTUAL runner platform.
+#   3. The attested origin record written by the producing job binds the
+#      artifact to its matrix job and platform runner OS.
+# The artifact JSON's own job_id / runner.os fields are only
+# consistency-checked — never accepted as proof of origin. Outside a trusted
+# GitHub Actions context provenance cannot be established and is rejected.
 
-# Job ids (the YAML keys, which is what GITHUB_JOB contains) that are allowed
-# to produce platform artifacts in .github/workflows/tests.yml: the matrix
-# job that runs on each OS and the aggregate job's own fresh artifact.
-_TRUSTED_CI_JOB_IDS = ("machine-verification", "machine-verification-aggregate")
+# The matrix job (the YAML job id, which is what GITHUB_JOB contains) that is
+# allowed to produce platform artifacts. The aggregate job's own artifact is
+# aggregation OUTPUT — an aggregate-job artifact can never impersonate a
+# platform matrix artifact.
+_TRUSTED_CI_JOB_IDS = ("machine-verification",)
 # The workflow file that defines the machine-verification jobs. When a
 # workflow_ref is recorded/available it must reference this file.
 _TRUSTED_WORKFLOW_FILE = ".github/workflows/tests.yml"
@@ -1182,18 +1192,21 @@ _RUNNER_OS_TO_LABEL = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
 def _trusted_ci_context(env) -> tuple:
     """Return (context, "") when `env` is a trusted GitHub Actions execution
     context, else (None, reason). Required: GITHUB_ACTIONS=true plus the
-    runner-provided run id, repository, commit SHA and workflow identity."""
+    runner-provided run id, run attempt, repository, commit SHA and workflow
+    identity."""
     if str(env.get("GITHUB_ACTIONS", "")).strip().lower() != "true":
         return None, ("not running inside GitHub Actions (GITHUB_ACTIONS != "
                       "'true') — the trusted CI execution context is "
                       "unavailable, so CI artifact provenance cannot be "
                       "established")
     run_id = str(env.get("GITHUB_RUN_ID") or "").strip()
+    run_attempt = str(env.get("GITHUB_RUN_ATTEMPT") or "").strip()
     repository = str(env.get("GITHUB_REPOSITORY") or "").strip()
     sha = str(env.get("GITHUB_SHA") or "").strip()
     workflow = str(env.get("GITHUB_WORKFLOW") or "").strip()
     missing = [name for name, val in (
-        ("GITHUB_RUN_ID", run_id), ("GITHUB_REPOSITORY", repository),
+        ("GITHUB_RUN_ID", run_id), ("GITHUB_RUN_ATTEMPT", run_attempt),
+        ("GITHUB_REPOSITORY", repository),
         ("GITHUB_SHA", sha), ("GITHUB_WORKFLOW", workflow)) if not val]
     if missing:
         return None, ("trusted GitHub Actions context incomplete: runner "
@@ -1211,16 +1224,31 @@ def _trusted_ci_context(env) -> tuple:
     }, ""
 
 
-def _validate_provenance(path: Path, data: Any, env=None) -> List[str]:
-    """Tie ONE CI-context artifact to the trusted GitHub Actions execution
-    context of the current workflow run (`env`, default os.environ).
+def _validate_provenance(path: Path, data: Any, env=None, *,
+                         attestation_runner=None,
+                         api_fetcher=None) -> List[str]:
+    """Authenticate the ORIGIN of one CI-context artifact.
 
-    Returns provenance problems (empty = provenance established). An
-    artifact is accepted only when the validating process itself runs inside
-    GitHub Actions AND the artifact's recorded run id, repository, commit
-    SHA, workflow identity and job identity all match that trusted context,
-    and its platform identity is consistent with the runner OS when
-    recorded. Missing/mismatched context is rejected — never assumed.
+    Returns provenance problems (empty = provenance authenticated). An
+    artifact is accepted only when:
+      * this process runs inside the trusted GitHub Actions execution
+        context of the current workflow run (GITHUB_* env), and
+      * the artifact's self-reported fields are consistent with that context
+        (run id, repository, commit SHA, workflow identity, matrix-job
+        identity, platform/runner-OS agreement — a claimed job ID or runner
+        OS is consistency-checked ONLY, never accepted as proof), and
+      * FULL ORIGIN AUTHENTICATION succeeds (verification/provenance.py):
+        the GitHub-signed attestation (certificate populated from the job's
+        OIDC token) proves the originating run id + attempt, repository,
+        source commit SHA, workflow identity and file, github-hosted runner,
+        and — via the verified subject digest — artifact identity and
+        integrity; the attested origin record binds the artifact to the
+        platform matrix job (the aggregate job is rejected); and the trusted
+        server-side run metadata shows the platform's actual matrix job
+        succeeded in this run/attempt with GitHub's recorded runner label.
+
+    Missing, stale, copied, substituted, modified, misattributed or
+    unverifiable evidence is rejected — never assumed.
     """
     if env is None:
         env = os.environ
@@ -1268,19 +1296,38 @@ def _validate_provenance(path: Path, data: Any, env=None) -> List[str]:
     if wref and _TRUSTED_WORKFLOW_FILE not in wref:
         bad(f"workflow_ref {wref!r} does not reference the expected workflow "
             f"file {_TRUSTED_WORKFLOW_FILE!r}")
-    # 5. Job identity: the artifact must come from an expected job of THIS
-    # workflow (the matrix job or the aggregate job), never an unknown job.
+    # 5. Job identity (consistency only — the proof is the attested origin
+    # record + trusted run metadata, NOT this self-reported field): the
+    # claimed job must be the platform matrix job. The aggregate job can
+    # never impersonate a platform matrix job.
     job = str(ci.get("job_id") or "")
-    if job not in _TRUSTED_CI_JOB_IDS:
-        bad(f"CI job identity {job!r} is not an expected job of this "
-            f"workflow {list(_TRUSTED_CI_JOB_IDS)}")
+    if job == "machine-verification-aggregate":
+        bad("claimed job identity is the aggregate job — an aggregate-job "
+            "artifact cannot impersonate a platform matrix artifact")
+    elif job not in _TRUSTED_CI_JOB_IDS:
+        bad(f"claimed CI job identity {job!r} is not the platform matrix "
+            f"job {list(_TRUSTED_CI_JOB_IDS)}")
     # 6. Platform identity: when the runner recorded RUNNER_OS, it must
-    # agree with the claimed platform label.
+    # agree with the claimed platform label (consistency only).
     runner_os = str((data.get("runner") or {}).get("os") or "").strip()
     if runner_os and label in _RUNNER_OS_TO_LABEL and \
             runner_os != _RUNNER_OS_TO_LABEL[label]:
         bad(f"runner OS identity {runner_os!r} does not match platform label "
             f"{label!r} (expected {_RUNNER_OS_TO_LABEL[label]!r})")
+
+    # 7. FULL ORIGIN AUTHENTICATION (GitHub-supported mechanisms):
+    #    GitHub-signed attestation + attested origin record + trusted
+    #    server-side run metadata. This is what proves the actual originating
+    #    job and runner platform — the fields above never do.
+    from .provenance import authenticate_artifact_origin
+    if label in REQUIRED_PLATFORMS:
+        probs.extend(authenticate_artifact_origin(
+            label, path, env,
+            attestation_runner=attestation_runner,
+            api_fetcher=api_fetcher))
+    else:
+        bad(f"unknown platform label {label!r} — origin cannot be "
+            "authenticated")
     return probs
 
 
@@ -1288,23 +1335,30 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
                                 artifacts_dir: Optional[str],
                                 self_platform: bool = False,
                                 own_artifact_dir: Optional[str] = None,
+                                attestation_runner=None,
+                                api_fetcher=None,
                                 ) -> None:
     """Write this platform's artifact and aggregate the required-platform matrix.
 
-    Evidence rules (V2, authentic platform evidence + trusted provenance):
+    Evidence rules (V2, authentic platform evidence + authenticated origin):
       * Missing artifacts -> INCOMPLETE (evidence absent, never PASS).
       * Present-but-invalid artifacts -> FAIL (missing fields, wrong platform
         label vs runtime-detected OS, missing runner/CI ids, local-context
         evidence, malformed revision/hash/summary/timestamp, unparseable
         JSON, duplicate or misnamed files) — rejected evidence fails the
         aggregation, it does not vanish.
-      * Provenance -> an artifact is accepted as genuine CI evidence only when
-        _validate_provenance ties it to THIS run's trusted GitHub Actions
-        execution context (same run id / repository / commit SHA / workflow
-        identity / expected job identity / consistent platform identity).
-        Stale, copied, mismatched or manually fabricated artifacts are
-        rejected (FAIL). The check establishes same-run origin anchored in
-        the runner-provided context — it is not cryptographic attestation.
+      * Authenticated provenance -> an artifact is accepted as genuine CI
+        evidence only when _validate_provenance + authenticate_artifact_origin
+        PROVE its origin with GitHub-supported mechanisms: the GitHub-signed
+        attestation (OIDC-backed certificate: run id + attempt, repository,
+        commit SHA, workflow identity and file, github-hosted runner; subject
+        digest = artifact identity and integrity), the attested origin record
+        (platform matrix job — never the aggregate job — and the platform's
+        runner OS), and the trusted server-side run metadata (the platform's
+        actual matrix job succeeded in this run/attempt with GitHub's recorded
+        runner label). Stale, copied, substituted, modified, misattributed
+        or unverifiable artifacts are rejected (FAIL). Self-reported job_id
+        or runner OS values are never accepted as proof of origin.
       * Cross-platform inconsistency (source revision / engine / axiom /
         fixture corpus / CI run id / stale timestamps) -> FAIL.
       * A failing platform verdict -> FAIL.
@@ -1329,6 +1383,16 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
     own_name = f"platform-{cur}.json"
     (own_dir / own_name).write_text(
         json.dumps(artifact, indent=2), encoding="utf-8")
+    # In a CI context the producing job ALSO writes an origin record built
+    # directly from the runner-provided environment. The workflow attests
+    # artifact + origin record together (actions/attest), so both are bound
+    # by the same GitHub-signed attestation. Local runs write no origin
+    # record: there is no trusted job origin to attest.
+    if artifact.get("execution_context") == "ci":
+        from .provenance import build_origin_record
+        (own_dir / f"origin-{cur}.json").write_text(
+            json.dumps(build_origin_record(os.environ), indent=2),
+            encoding="utf-8")
 
     # --- read + validate every artifact on disk -----------------------------
     present: Dict[str, Dict[str, Any]] = {}
@@ -1346,6 +1410,12 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
     skip_valid = {own_name} if self_platform else set()
 
     for p in sorted(art_dir.glob("*.json")):
+        # Origin records (origin-<platform>.json) are attestation evidence
+        # bound to their platform artifact — they are never platform
+        # artifacts themselves and are validated via
+        # authenticate_artifact_origin, not here.
+        if p.name.startswith("origin-"):
+            continue
         data = _read_artifact(p)
         if p.name in skip_valid and isinstance(data, dict) and \
                 data.get("platform") in REQUIRED_PLATFORMS:
@@ -1379,8 +1449,12 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
         if not file_probs and data.get("execution_context") == "ci":
             # Structural fields are necessary but NOT sufficient: tie the
             # artifact to the trusted GitHub Actions execution context of
-            # THIS workflow run (same run/repository/commit/workflow/job).
-            file_probs = _validate_provenance(p, data)
+            # THIS workflow run AND authenticates its origin with
+            # GitHub-supported mechanisms (attestation + origin record +
+            # trusted run metadata).
+            file_probs = _validate_provenance(
+                p, data, attestation_runner=attestation_runner,
+                api_fetcher=api_fetcher)
         if file_probs:
             # Bad evidence registers as present-but-invalid: the aggregation
             # reports FAIL (rejected), never INCOMPLETE (absent).
@@ -1600,7 +1674,9 @@ def _run_stage(run: VerificationRun, stage_name: str, fn, *args, **kwargs):
 def run_gate(corpus_dir: str, out_dir: str, strict: bool = True,
              artifacts_dir: Optional[str] = None,
              self_platform: bool = False,
-             own_artifact_dir: Optional[str] = None) -> VerificationRun:
+             own_artifact_dir: Optional[str] = None,
+             attestation_runner=None,
+             api_fetcher=None) -> VerificationRun:
     run = VerificationRun(
         timestamp=datetime.now(timezone.utc).isoformat(),
         engine_version=ENGINE_VERSION,
@@ -1628,7 +1704,8 @@ def run_gate(corpus_dir: str, out_dir: str, strict: bool = True,
                out_dir)
     # 3. Platform aggregation (writes this platform's artifact; aggregates if siblings present).
     _run_stage(run, "platform_aggregation", _stage_platform_aggregation, run,
-               out_dir, artifacts_dir, self_platform, own_artifact_dir)
+               out_dir, artifacts_dir, self_platform, own_artifact_dir,
+               attestation_runner, api_fetcher)
     # 4. Objective metrics from actual execution.
     scores = _run_stage(run, "metrics", _compute_metrics, run)
     if scores is not None:
