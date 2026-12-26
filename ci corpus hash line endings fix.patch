@@ -1,0 +1,50 @@
+diff --git a/src/crochet_checker/verification/verify.py b/src/crochet_checker/verification/verify.py
+index 7571cac..c714758 100644
+--- a/src/crochet_checker/verification/verify.py
++++ b/src/crochet_checker/verification/verify.py
+@@ -897,7 +897,13 @@ def _source_revision() -> str:
+ def _fixture_corpus_hash(corpus_dir: str) -> str:
+     h = hashlib.sha256()
+     for f in sorted(Path(corpus_dir).glob("*.json")):
+-        h.update(f.read_bytes())
++        # Normalize line endings before hashing: corpus identity is the JSON
++        # text content, not the checkout's incidental LF/CRLF convention
++        # (Windows checkouts may materialize CRLF). Without this, identical
++        # corpora hash differently per platform and cross-platform
++        # consistency falsely rejects genuine same-commit evidence.
++        data = f.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
++        h.update(data)
+     return "sha256:" + h.hexdigest()
+ 
+ 
+diff --git a/tests/verification/test_platform_evidence.py b/tests/verification/test_platform_evidence.py
+index 4dfa029..4285c08 100644
+--- a/tests/verification/test_platform_evidence.py
++++ b/tests/verification/test_platform_evidence.py
+@@ -116,6 +116,26 @@ def test_valid_ci_artifact_passes_field_validation(tmp_path):
+     assert _validate_artifact(p, json.loads(p.read_text())) == []
+ 
+ 
++def test_fixture_corpus_hash_line_ending_invariant(tmp_path):
++    """Identical JSON corpus bytes differing only by LF vs CRLF checkout line
++    endings must hash identically — otherwise genuine same-commit artifacts
++    from Windows (CRLF checkout) and Linux/macOS (LF) falsely fail
++    cross-platform consistency on fixture_corpus_hash."""
++    lf_dir = tmp_path / "lf"
++    crlf_dir = tmp_path / "crlf"
++    lf_dir.mkdir()
++    crlf_dir.mkdir()
++    body = b'{"id": "fx", "steps": []}\n'
++    (lf_dir / "fx_01.json").write_bytes(body)
++    (crlf_dir / "fx_01.json").write_bytes(body.replace(b"\n", b"\r\n"))
++    assert vmod._fixture_corpus_hash(str(lf_dir)) == \
++        vmod._fixture_corpus_hash(str(crlf_dir))
++    # Content changes still change the hash (normalization is not a blank pass).
++    (crlf_dir / "fx_01.json").write_bytes(b'{"id": "other", "steps": []}\r\n')
++    assert vmod._fixture_corpus_hash(str(lf_dir)) != \
++        vmod._fixture_corpus_hash(str(crlf_dir))
++
++
+ @pytest.mark.parametrize("missing", [
+     "detected_os", "runner", "ci", "source_revision", "engine_version",
+     "axiom_version", "fixture_corpus_hash", "test_results",
