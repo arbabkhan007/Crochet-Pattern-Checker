@@ -116,6 +116,26 @@ def test_valid_ci_artifact_passes_field_validation(tmp_path):
     assert _validate_artifact(p, json.loads(p.read_text())) == []
 
 
+def test_fixture_corpus_hash_line_ending_invariant(tmp_path):
+    """Identical JSON corpus bytes differing only by LF vs CRLF checkout line
+    endings must hash identically — otherwise genuine same-commit artifacts
+    from Windows (CRLF checkout) and Linux/macOS (LF) falsely fail
+    cross-platform consistency on fixture_corpus_hash."""
+    lf_dir = tmp_path / "lf"
+    crlf_dir = tmp_path / "crlf"
+    lf_dir.mkdir()
+    crlf_dir.mkdir()
+    body = b'{"id": "fx", "steps": []}\n'
+    (lf_dir / "fx_01.json").write_bytes(body)
+    (crlf_dir / "fx_01.json").write_bytes(body.replace(b"\n", b"\r\n"))
+    assert vmod._fixture_corpus_hash(str(lf_dir)) == \
+        vmod._fixture_corpus_hash(str(crlf_dir))
+    # Content changes still change the hash (normalization is not a blank pass).
+    (crlf_dir / "fx_01.json").write_bytes(b'{"id": "other", "steps": []}\r\n')
+    assert vmod._fixture_corpus_hash(str(lf_dir)) != \
+        vmod._fixture_corpus_hash(str(crlf_dir))
+
+
 @pytest.mark.parametrize("missing", [
     "detected_os", "runner", "ci", "source_revision", "engine_version",
     "axiom_version", "fixture_corpus_hash", "test_results",
