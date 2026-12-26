@@ -897,7 +897,13 @@ def _source_revision() -> str:
 def _fixture_corpus_hash(corpus_dir: str) -> str:
     h = hashlib.sha256()
     for f in sorted(Path(corpus_dir).glob("*.json")):
-        h.update(f.read_bytes())
+        # Normalize line endings before hashing: corpus identity is the JSON
+        # text content, not the checkout's incidental LF/CRLF convention
+        # (Windows checkouts may materialize CRLF). Without this, identical
+        # corpora hash differently per platform and cross-platform
+        # consistency falsely rejects genuine same-commit evidence.
+        data = f.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        h.update(data)
     return "sha256:" + h.hexdigest()
 
 
