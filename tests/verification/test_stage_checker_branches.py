@@ -268,6 +268,23 @@ def test_spoken_counts_hook_slash_fallback():
     assert any(f"Hook P/Q is written as {mm:g} mm" in e for e in errors), errors
 
 
+def test_spoken_counts_bare_dual_hook_labels_resolve():
+    # Bare dual labels resolve to their suffixed HOOKS nominals
+    # (M/N-13 = 9 mm, N/P-15 = 10 mm) and flag out-of-gap sizes.
+    errors, _warnings = stages.spoken_counts(
+        "Use hook M/N (20 mm) for this pattern.\n"
+    )
+    assert any("Hook M/N is written as 20 mm" in e for e in errors), errors
+    errors, _warnings = stages.spoken_counts(
+        "Use hook N/P (20 mm) for this pattern.\n"
+    )
+    assert any("Hook N/P is written as 20 mm" in e for e in errors), errors
+    errors, _warnings = stages.spoken_counts(
+        "Use hook M/N (9 mm) for this pattern.\n"
+    )
+    assert not any("Hook M/N" in e for e in errors), errors
+
+
 def test_spoken_counts_written_count_mismatch():
     errors, _warnings = stages.spoken_counts(
         "The 12-stitch edge is written as 10.\n"

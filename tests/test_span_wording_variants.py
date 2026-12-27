@@ -415,3 +415,10 @@ def test_hook_unknown_slash_label_is_silent():
 
 def test_hook_known_slash_digit_label_still_flagged():
     _flagged("Hook: B/1 (9 mm)", "Hook B/1 is written as 9 mm")
+
+
+def test_hook_bare_dual_label_resolves_nominal():
+    # "M/N" and "N/P" are tabled as "M/N-13" (9 mm) and "N/P-15" (10 mm);
+    # the bare dual label must resolve to those nominals and flag a gap.
+    _flagged("Hook: M/N (20 mm)", "Hook M/N is written as 20 mm")
+    _flagged("Hook: N/P (20 mm)", "Hook N/P is written as 20 mm")

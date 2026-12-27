@@ -2700,6 +2700,14 @@ def _hook_gap_match(raw: str, millimetres: str) -> list[str]:
         nominal = HOOKS.get(folded)
         label = raw.upper() if nominal is None else folded
     if nominal is None:
+        # Dual labels are tabled with a millimetre suffix ("M/N-13",
+        # "N/P-15"); a bare "M/N (20 mm)" must still resolve to its nominal.
+        prefix = raw.upper() + "-"
+        for key in HOOKS:
+            if key.startswith(prefix):
+                label, nominal = key, HOOKS[key]
+                break
+    if nominal is None:
         return []
     written = float(millimetres)
     if abs(written - nominal) <= HOOK_GAP:

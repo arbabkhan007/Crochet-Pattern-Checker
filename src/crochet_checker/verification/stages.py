@@ -2051,6 +2051,14 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
             if label not in HOOKS:
                 label = found.group(1).upper()
             nominal = HOOKS.get(label)
+            if nominal is None:
+                # Bare dual labels ("M/N", "N/P") are tabled suffixed
+                # ("M/N-13", "N/P-15"); resolve by prefix like span.py.
+                prefix = found.group(1).upper() + "-"
+                for key in HOOKS:
+                    if key.startswith(prefix):
+                        nominal = HOOKS[key]
+                        break
             if nominal is not None and abs(float(found.group(2)) - nominal) > HOOK_GAP:
                 errors.append(
                     f"Hook {found.group(1)} is written as {found.group(2)} mm, "
