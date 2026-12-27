@@ -17,7 +17,9 @@ _STANDARD = {
 }
 _STOP = {
     "in", "each", "around", "across", "next", "the", "and", "to", "of",
-    "from", "hook", "magic", "ring", "into", "first", "join", "with",
+    "from", "hook", "magic", "ring", "into", "first", "second", "third",
+    "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+    "eleventh", "twelfth", "last", "previous", "join", "with",
     "make", "row", "round", "rnd", "rows", "rounds", "turn", "then",
     "remaining", "rem", "stitch", "stitches", "space", "skip", "same", "or",
     "all", "end", "ends", "fasten", "off", "stuff", "sew", "attach",
@@ -459,7 +461,10 @@ def _instruction_tokens(text: str) -> list[str]:
         for match in re.finditer(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", body):
             if match.start() > 0 and body[match.start() - 1] in "-0123456789":
                 continue
-            if match.group(0).lower() in {"nd", "rd", "st", "th"}:
+            if match.group(0).lower() in {"nd", "rd", "st", "th", "first",
+                                          "second", "third", "fourth", "fifth",
+                                          "sixth", "seventh", "eighth", "ninth",
+                                          "tenth", "eleventh", "twelfth"}:
                 continue
             tokens.append(match.group(0))
     return tokens

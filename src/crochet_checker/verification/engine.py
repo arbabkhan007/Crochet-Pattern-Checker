@@ -15,6 +15,7 @@ explicitly as unverified (never claimed unified).
 
 from __future__ import annotations
 
+import re
 from typing import List, Optional
 
 from .models import (
@@ -86,17 +87,28 @@ def _step_semantics(step: Step, is_foundation: bool):
     return (spec.consume, spec.produce, False, "")
 
 
+def _round_key(rnd) -> str:
+    """Unique per-round identity: piece-qualified for multipiece patterns,
+    the bare rid for the implicit single piece (legacy-compatible)."""
+    piece = getattr(rnd, "piece", "") or ""
+    return f"{piece}/{rnd.rid}" if piece else rnd.rid
+
+
 def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> EngineTrace:
     findings: List[Finding] = []
     all_steps: List[TraceStep] = []
     round_summaries: List[dict] = []
     prev_ending = 0
     fid = 0
-    deficient: set = set()  # round ids that have produced an error finding (root-cause sources)
+    deficient: set = set()  # round keys that have produced an error finding (root-cause sources)
 
     for ri, rnd in enumerate(pattern.rounds):
-        is_first = ri == 0
-        available = 0 if is_first else prev_ending
+        rkey = _round_key(rnd)
+        # Stitch state resets at every piece boundary: a new piece starts with
+        # an empty working set and its own foundation round, never inheriting
+        # the previous piece's ending count.
+        is_piece_start = (ri == 0) or bool(getattr(rnd, "piece_start", False))
+        available = 0 if is_piece_start else prev_ending
         start_available = available
         produced = 0
         round_steps: List[TraceStep] = []
@@ -106,9 +118,9 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
         unsupported_in_round = False
 
         for i, step in enumerate(rnd.steps):
-            is_foundation = is_first and i == 0 and step.name in _FOUNDATION_OPS
+            is_foundation = is_piece_start and i == 0 and step.name in _FOUNDATION_OPS
             consume, produce, unsupported, err = _step_semantics(step, is_foundation)
-            source = f"{rnd.rid}:op{i}"
+            source = f"{rkey}:op{i}"
             status = "OK"
             root_ids: List[str] = []
 
@@ -116,19 +128,19 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
                 unsupported_in_round = True
                 status = "UNSUPPORTED"
                 fid += 1
-                deficient.add(rnd.rid)
+                deficient.add(rkey)
                 findings.append(Finding(
                     finding_id=f"F{fid:03d}", source_location=source, rule_id="A9-unsupported",
                     severity="error",
                     message=f"Operation {step.name!r} is not a supported stitch operation; "
                             f"validation must not pass it silently.",
                     expected="UNSUPPORTED", actual="UNSUPPORTED",
-                    root_cause_ids=[rnd.rid],
+                    root_cause_ids=[rkey],
                 ))
                 ts = TraceStep(index=len(all_steps), source_location=source, operation=step.name,
                                consume=0, produce=0, net=0,
                                available_before=available, available_after=available,
-                               status="UNSUPPORTED", root_cause_ids=[rnd.rid])
+                               status="UNSUPPORTED", root_cause_ids=[rkey])
                 round_steps.append(ts)
                 all_steps.append(ts)
                 continue
@@ -142,14 +154,14 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
                         finding_id=f"F{fid:03d}", source_location=source, rule_id="A5-remaining",
                         severity="error",
                         message=f"Remaining-stitch assertion failed: available={available}, declared remaining={n}.",
-                        expected=n, actual=available, root_cause_ids=[rnd.rid],
+                        expected=n, actual=available, root_cause_ids=[rkey],
                     ))
-                    deficient.add(rnd.rid)
+                    deficient.add(rkey)
                     status = "ERROR"
                 ts = TraceStep(index=len(all_steps), source_location=source, operation="rem",
                                consume=0, produce=0, net=0,
                                available_before=available, available_after=available,
-                               status=status, root_cause_ids=[rnd.rid])
+                               status=status, root_cause_ids=[rkey])
                 round_steps.append(ts)
                 all_steps.append(ts)
                 continue
@@ -165,9 +177,10 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
                 fid += 1
                 # Root cause: any upstream round that is itself deficient (under-produced
                 # or mismatched) is a source of this shortage; cite them explicitly.
-                upstream_roots = [rid for rid in deficient if rid != rnd.rid]
-                root_cause_ids = upstream_roots + [rnd.rid]
-                deficient.add(rnd.rid)
+                upstream_roots = [rk for rk in deficient if rk != rkey
+                                  and ("/" not in rk or rk.split("/", 1)[0] == (getattr(rnd, "piece", "") or ""))]
+                root_cause_ids = upstream_roots + [rkey]
+                deficient.add(rkey)
                 findings.append(Finding(
                     finding_id=f"F{fid:03d}", source_location=source, rule_id="A1-conservation",
                     severity="error",
@@ -187,15 +200,15 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
                            available_before=(available + actual_consume),
                            available_after=available, status=status,
                            intended_consume=consume, intended_produce=produce,
-                           root_cause_ids=[rnd.rid])
+                           root_cause_ids=[rkey])
             round_steps.append(ts)
             all_steps.append(ts)
 
         ending = produced
         # Axiom A5 (round closure) for joined/spiral: all working stitches consumed.
-        # The foundation round (first round, which establishes the working set) is
+        # The foundation round of each piece (which establishes the working set) is
         # exempt: its stitches are established and consumed by subsequent rounds.
-        if is_first:
+        if is_piece_start:
             closure_ok = True
         elif unsupported_in_round:
             # Cannot verify closure for a round containing unsupported operations.
@@ -209,27 +222,29 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
 
         if not closure_ok:
             fid += 1
-            deficient.add(rnd.rid)
+            deficient.add(rkey)
             findings.append(Finding(
-                finding_id=f"F{fid:03d}", source_location=rnd.rid, rule_id="A5-round-closure",
+                finding_id=f"F{fid:03d}", source_location=rkey, rule_id="A5-round-closure",
                 severity="error",
-                message=f"Round {rnd.rid} ({rnd.kind}) ended with {available} unworked stitches; "
+                message=f"Round {rkey} ({rnd.kind}) ended with {available} unworked stitches; "
                         f"a closed round must consume all available stitches.",
-                expected=0, actual=available, root_cause_ids=[rnd.rid],
+                expected=0, actual=available, root_cause_ids=[rkey],
             ))
         if not declared_ok:
             fid += 1
-            deficient.add(rnd.rid)
+            deficient.add(rkey)
             findings.append(Finding(
-                finding_id=f"F{fid:03d}", source_location=rnd.rid, rule_id="A6-declared",
+                finding_id=f"F{fid:03d}", source_location=rkey, rule_id="A6-declared",
                 severity="error",
-                message=f"Round {rnd.rid} declared ending count {rnd.declared_end} but actual "
+                message=f"Round {rkey} declared ending count {rnd.declared_end} but actual "
                         f"calculated ending count is {ending}.",
-                expected=rnd.declared_end, actual=ending, root_cause_ids=[rnd.rid],
+                expected=rnd.declared_end, actual=ending, root_cause_ids=[rkey],
             ))
 
         round_summaries.append({
-            "rid": rnd.rid, "kind": rnd.kind, "start": start_available,
+            "rid": rkey, "kind": rnd.kind, "start": start_available,
+            "piece": getattr(rnd, "piece", "") or "",
+            "piece_start": is_piece_start,
             "ending": ending, "declared": rnd.declared_end,
             "parsed": parsed_count, "executed": len(round_steps),
             "consume_total": consume_total, "closure_ok": closure_ok,
@@ -352,13 +367,19 @@ def _evaluate_axioms(trace: EngineTrace, summaries: List[dict], pattern: Pattern
         calculated_state={"bad": bad_decl})
 
     # A7 — Dependency integrity: downstream round starts from ACTUAL prior ending.
+    # Piece boundaries reset the dependency: a piece's first round starts from
+    # an empty working set, never from the previous piece's ending count.
     dep_ok = True
     for i in range(1, len(summaries)):
-        if summaries[i]["start"] != summaries[i - 1]["ending"]:
+        if summaries[i].get("piece_start"):
+            if summaries[i]["start"] != 0:
+                dep_ok = False
+                break
+        elif summaries[i]["start"] != summaries[i - 1]["ending"]:
             dep_ok = False
             break
     add("A7", AxiomStatus.PASS.value if dep_ok else AxiomStatus.FAIL.value,
-        "Each downstream round receives the actual ending count of its predecessor.",
+        "Each downstream round receives the actual ending count of its predecessor (within its piece).",
         input_state={"starts": [s["start"] for s in summaries]},
         expected_state={"from_actual": [s["ending"] for s in summaries[:-1]]})
 
@@ -401,16 +422,203 @@ def _evaluate_axioms(trace: EngineTrace, summaries: List[dict], pattern: Pattern
     return results
 
 
+def _looks_like_dsl(text: str) -> bool:
+    """True when most content lines are canonical DSL headers. Such text is
+    held to the strict DSL parser (a malformed DSL pattern is an error, never
+    silently re-interpreted); prose/natural pattern text is not DSL."""
+    from .parser import _HEADER_RE, _PIECE_RE
+
+    lines = [ln.strip() for ln in text.splitlines()
+             if ln.strip() and not ln.strip().startswith("#")]
+    if not lines:
+        return False
+    hits = sum(1 for ln in lines if _HEADER_RE.match(ln) or _PIECE_RE.match(ln))
+    return hits >= max(1, len(lines) // 2)
+
+
+_CANON_OP = {
+    "single_crochet": "sc", "half_double_crochet": "hdc",
+    "double_crochet": "dc", "treble_crochet": "tr",
+    "increase": "inc", "decrease": "dec", "chain": "ch",
+    "slip_stitch": "sl", "magic_ring": "mr", "skip": "skip",
+    "color_change": "cc", "front_post": "fpdc", "back_post": "bpdc",
+}
+_CANON_CP = {
+    "sc": (1, 1), "hdc": (1, 1), "dc": (1, 1), "tr": (1, 1),
+    "inc": (1, 2), "dec": (2, 1), "invdec": (2, 1), "sl": (1, 1),
+    "cc": (1, 1), "ch": (1, 1),
+}
+_TURN_RE = re.compile(r"^\s*ch\s+\d+\s*,?\s*turn\b", re.IGNORECASE)
+_EACH_RE = re.compile(
+    r"\beach\s+(?:st|ch|stitch|chain)\b.{0,40}\b(?:around|across)\b", re.IGNORECASE)
+
+
+def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
+    """Translate a natural-language pattern (parsed by the legacy CrochetParser)
+    into a piece-aware canonical Pattern for this engine.
+
+    Returns None when the text carries no round/row instructions at all.
+    Contextual instructions ('sc in each st around/across') are expanded
+    against the simulated available count; untranslatable operations are
+    passed through under their own names so the canonical executor reports
+    them UNSUPPORTED instead of silently dropping them.
+    """
+    try:
+        from crochet_checker.parser import CrochetParser
+
+        parsed = CrochetParser().parse(text)
+    except Exception:
+        return None
+    usable = [p for p in (getattr(parsed, "pieces", None) or [])
+              if getattr(p, "rounds", None) or getattr(p, "rows", None)]
+    if usable:
+        segments = [(getattr(p, "name", "") or "",
+                     list(getattr(p, "rounds", []) or []),
+                     list(getattr(p, "rows", []) or [])) for p in usable]
+        single_top = False
+    else:
+        segments = [("", list(getattr(parsed, "rounds", []) or []),
+                     list(getattr(parsed, "rows", []) or []))]
+        single_top = True
+    pattern = Pattern(pid=pid)
+    counts: dict = {}
+
+    def seg_key(name: str) -> str:
+        if single_top:
+            return ""
+        base = re.sub(r"[^A-Za-z0-9_]+", "_", str(name).strip()).upper().strip("_") or "PIECE"
+        counts[base] = counts.get(base, 0) + 1
+        n = counts[base]
+        return base if n == 1 else f"{base}#{n}"
+
+    for name, rounds, rows in segments:
+        items = [(r, True) for r in rounds] + [(r, False) for r in rows]
+        if not items:
+            continue
+        pkey = seg_key(name)
+        available = 0
+        for idx, (item, is_round) in enumerate(items):
+            piece_start = idx == 0
+            num = (getattr(item, "round_number", None) if is_round
+                   else getattr(item, "row_number", None))
+            rid = f"R{num}" if is_round else f"Row{num}"
+            declared = getattr(item, "expected_ending_stitch_count", None)
+            insts = list(getattr(item, "instructions", []) or [])
+            if declared is None:
+                for inst in insts:
+                    if getattr(inst, "stated_stitch_count", None) is not None:
+                        declared = inst.stated_stitch_count
+                        break
+            steps: List[Step] = []
+            produced = 0
+            sim_available = available
+
+            def emit(opname, args=None, cons=0, prod=0):
+                nonlocal produced, sim_available
+                steps.append(Step(name=opname, args=dict(args or {}), source=""))
+                sim_available -= cons
+                produced += prod
+
+            def emit_op(op):
+                st = str(getattr(getattr(op, "stitch_type", None), "value", "unknown"))
+                count = max(0, int(getattr(op, "count", 1) or 0))
+                if st == "skip":
+                    if count:
+                        emit("skip", {"n": count}, cons=count, prod=0)
+                    return
+                cname = _CANON_OP.get(st)
+                if cname is None:
+                    for _ in range(max(1, count)):
+                        emit(st or "unknown", {}, cons=0, prod=0)
+                    return
+                cons, prod = _CANON_CP.get(cname, (0, 0))
+                for _ in range(count):
+                    emit(cname, {}, cons=cons, prod=prod)
+
+            for inst in insts:
+                src = str(getattr(inst, "source_text", "") or "")
+                ops = list(getattr(inst, "operations", []) or [])
+                repeat_unit = getattr(inst, "repeat_unit", None)
+                if (getattr(inst, "is_repeat_block", False) and repeat_unit
+                        and getattr(inst, "repeat_count", None)):
+                    for _ in range(int(inst.repeat_count)):
+                        for op in repeat_unit:
+                            emit_op(op)
+                    continue
+                stypes = {str(getattr(getattr(o, "stitch_type", None), "value", ""))
+                          for o in ops}
+                if piece_start and idx == 0 and "magic_ring" in stypes:
+                    n = getattr(inst, "stated_stitch_count", None)
+                    if n is None:
+                        n = sum(int(getattr(o, "count", 0) or 0) for o in ops
+                                if str(getattr(getattr(o, "stitch_type", None), "value", "")) != "magic_ring")
+                    emit("mr", {"n": int(n)}, cons=0, prod=int(n))
+                    continue
+                if piece_start and idx == 0 and ops and stypes <= {"chain", "turning_chain"}:
+                    n = sum(int(getattr(o, "count", 0) or 0) for o in ops)
+                    emit("ch", {"n": n}, cons=0, prod=n)
+                    continue
+                into_vals = {str(getattr(o, "into_stitch", "") or "") for o in ops}
+                if _EACH_RE.search(src) or (into_vals & {"each_stitch_around",
+                                                         "each_stitch_across", "remaining"}):
+                    main_op = None
+                    for o in ops:
+                        st = str(getattr(getattr(o, "stitch_type", None), "value", ""))
+                        if _CANON_OP.get(st) in _CANON_CP and st not in (
+                                "chain", "turning_chain", "magic_ring"):
+                            main_op = o
+                            break
+                    if main_op is None and ops:
+                        main_op = ops[0]
+                    if main_op is not None:
+                        st = str(getattr(getattr(main_op, "stitch_type", None), "value", ""))
+                        cname = _CANON_OP.get(st, st or "unknown")
+                        cons, prod = _CANON_CP.get(cname, (0, 0))
+                        skip_one = 1 if (re.search(r"\bsecond\b", src, re.IGNORECASE)
+                                         and re.search(r"\bch\b", src, re.IGNORECASE)) else 0
+                        repeats = max(0, sim_available - skip_one)
+                        if st == "skip":
+                            emit("skip", {"n": repeats}, cons=repeats, prod=0)
+                        else:
+                            for _ in range(repeats):
+                                emit(cname, {}, cons=cons, prod=prod)
+                    continue
+                turning = bool(_TURN_RE.search(src))
+                for op in ops:
+                    st = str(getattr(getattr(op, "stitch_type", None), "value", ""))
+                    if turning and st in ("chain", "turning_chain"):
+                        continue
+                    emit_op(op)
+            pattern.rounds.append(Round(
+                rid=rid, kind="joined" if is_round else "short_row",
+                declared_end=declared, steps=steps, piece=pkey,
+                piece_start=piece_start))
+            available = produced
+    return pattern if pattern.rounds else None
+
+
 def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
-    """Parse and execute a pattern from DSL text."""
+    """Parse and execute a pattern.
+
+    Canonical DSL text is parsed strictly. Natural-language pattern text
+    (prose/Markdown with Round/Row instructions, possibly multipiece) is
+    translated to a piece-aware canonical Pattern and executed by this same
+    engine — never by a competing counter. Text that is neither yields the
+    Axiom A11 EXECUTION_ERROR trace (parser failure is never a false pass).
+    """
     try:
         pattern = parse_pattern(text, pid=pid)
     except ParseError as exc:
-        # Axiom A11: parser failure must not become a false success.
-        return EngineTrace(
-            pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
-            findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
-                              severity="error", message=f"Parse failure: {exc}",
-                              root_cause_ids=[pid])],
-        )
+        translated = None
+        if not _looks_like_dsl(text):
+            translated = _translate_natural_pattern(text, pid)
+        if translated is None:
+            # Axiom A11: parser failure must not become a false success.
+            return EngineTrace(
+                pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
+                findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
+                                  severity="error", message=f"Parse failure: {exc}",
+                                  root_cause_ids=[pid])],
+            )
+        return execute_pattern(translated)
     return execute_pattern(pattern)

@@ -57,10 +57,12 @@ class ClassifiedIssue:
 
 # Explicit markers of uncertainty in the source text. These indicate the
 # pattern author themselves flagged ambiguity — we must not promote them to
-# confirmed errors.
+# confirmed errors. NOTE: bare "around" is spatial crochet wording ("sc in
+# each st around") far more often than an approximation, so it only counts
+# as an ambiguity marker when it approximates a quantity ("around 10 rounds").
 _AMBIGUITY_MARKERS = re.compile(
     r"\b(or|either|alternatively|depending|as (?:desired|preferred|you (?:like|wish))|"
-    r"approximately|about|approx\.?|roughly|around)\b",
+    r"approximately|about|approx\.?|roughly|around\s+\d+)\b",
     re.IGNORECASE,
 )
 
@@ -101,7 +103,7 @@ _COMPONENT_RE = re.compile(
 # Approximation markers near a stated total: approximate claims must stay
 # AMBIGUOUS and never be promoted to a mathematical contradiction.
 _APPROX_RE = re.compile(
-    r"\b(?:approximately|about|around|roughly|approx\.?|~)\b",
+    r"\b(?:approximately|about|roughly|approx\.?|~|around\s+\d+)\b",
     re.IGNORECASE,
 )
 

@@ -217,6 +217,10 @@ def unread_instruction_lines(text: str) -> list[str]:
         plain = _plain(line)
         if not plain or not _INSTRUCTION.search(plain):
             continue
+        # Glossary/abbreviation definition lines ("inc = increase ...") define
+        # terms; they are not instructions to count.
+        if re.match(r"^\s*[A-Za-z][A-Za-z0-9-]*\s*=\s+\S", line):
+            continue
         if _CINCH.search(line) and not re.search(r"\d", line):
             continue
         if _SEW.search(line) or plain in consumed:

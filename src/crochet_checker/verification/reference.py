@@ -42,6 +42,8 @@ class RefRound:
     kind: str
     declared_end: Optional[int]
     steps: List[RefStep] = field(default_factory=list)
+    piece: str = ""
+    piece_start: bool = False
 
 
 @dataclass
@@ -171,11 +173,36 @@ def _ref_parse_body(tokens, pos, end_types, rid, depth):
     return steps, pos
 
 
+_REF_PIECE_RE = re.compile(r"^PIECE\s+(.+?)\s*:?$", re.IGNORECASE)
+
+
+def _ref_segment_key(base: str, counts: dict) -> str:
+    counts[base] = counts.get(base, 0) + 1
+    n = counts[base]
+    return base if n == 1 else f"{base}#{n}"
+
+
 def ref_parse_pattern(text: str, pid: str = "pattern") -> RefPattern:
     pattern = RefPattern(pid=pid)
+    current_piece = ""
+    current_base = ""
+    piece_counts: dict = {}
+    explicit_piece = False
+    pending_piece_start = False
+    auto_index = 1
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
+            continue
+        pm = _REF_PIECE_RE.match(line)
+        if pm:
+            name = re.sub(r"[^A-Za-z0-9_]+", "_", pm.group(1).strip()).upper()
+            if not name:
+                raise RefParseError(f"{pid}: malformed PIECE header: {line!r}")
+            explicit_piece = True
+            current_base = name
+            current_piece = _ref_segment_key(name, piece_counts)
+            pending_piece_start = True
             continue
         m = _HEADER_RE.match(line)
         if not m:
@@ -186,7 +213,20 @@ def ref_parse_pattern(text: str, pid: str = "pattern") -> RefPattern:
         body = line[m.end():]
         tokens = _ref_tokenize(body)
         steps, _ = _ref_parse_body(tokens, 0, set(), rid, 0)
-        pattern.rounds.append(RefRound(rid=rid, kind=kind, declared_end=declared, steps=steps))
+        piece_start = False
+        if pending_piece_start:
+            piece_start = True
+            pending_piece_start = False
+        elif pattern.rounds and rid == "R1":
+            piece_start = True
+            if explicit_piece:
+                current_piece = _ref_segment_key(current_base, piece_counts)
+            else:
+                auto_index += 1
+                current_piece = f"piece{auto_index}"
+        pattern.rounds.append(RefRound(rid=rid, kind=kind, declared_end=declared,
+                                       steps=steps, piece=current_piece,
+                                       piece_start=piece_start))
     if not pattern.rounds:
         raise RefParseError(f"{pid}: no rounds found")
     return pattern
@@ -309,34 +349,35 @@ def verify_independent(text: str, pid: str = "pattern") -> IndependentResult:
 
     prev_ending = 0
     for ri, rnd in enumerate(pattern.rounds):
-        is_first = ri == 0
-        available = 0 if is_first else prev_ending
+        rkey = f"{rnd.piece}/{rnd.rid}" if rnd.piece else rnd.rid
+        is_piece_start = (ri == 0) or rnd.piece_start
+        available = 0 if is_piece_start else prev_ending
         produced = 0
         consume_total = 0
         unsupported: List[str] = []
         if rnd.declared_end is not None:
-            res.declared[rnd.rid] = rnd.declared_end
+            res.declared[rkey] = rnd.declared_end
         for i, step in enumerate(rnd.steps):
-            is_foundation = is_first and i == 0 and step.name in ("mr", "ch")
+            is_foundation = is_piece_start and i == 0 and step.name in ("mr", "ch")
             consume, produce, unsupp, err = _ref_step(step, is_foundation)
             if unsupp:
                 unsupported.append(step.name)
                 res.status = "UNSUPPORTED"
-                sr = RefStepResult(source=f"{rnd.rid}:op{i}", op=step.name, args=step.args,
+                sr = RefStepResult(source=f"{rkey}:op{i}", op=step.name, args=step.args,
                                    consume=0, produce=0, remaining=available, status="UNSUPPORTED")
                 res.steps.append(sr)
                 res.findings.append(RefFinding(
-                    source_location=f"{rnd.rid}:op{i}", rule_id="A9-unsupported",
+                    source_location=f"{rkey}:op{i}", rule_id="A9-unsupported",
                     severity="error",
                     message=f"Operation {step.name!r} is not a supported stitch operation.",
-                    root_cause_ids=[rnd.rid]))
+                    root_cause_ids=[rkey]))
                 continue
             if err:
                 res.status = "EXECUTION_ERROR"
-                res.errors.append(f"{rnd.rid}:op{i}: {err}")
+                res.errors.append(f"{rkey}:op{i}: {err}")
                 res.findings.append(RefFinding(
-                    source_location=f"{rnd.rid}:op{i}", rule_id="A1-conservation",
-                    severity="error", message=err, root_cause_ids=[rnd.rid]))
+                    source_location=f"{rkey}:op{i}", rule_id="A1-conservation",
+                    severity="error", message=err, root_cause_ids=[rkey]))
             actual_consume = consume
             if available < consume:
                 # Independent partial-execution semantics (spec §6 / SCHEMA.md):
@@ -352,26 +393,26 @@ def verify_independent(text: str, pid: str = "pattern") -> IndependentResult:
                 if res.status == "VERIFIED_PASS":
                     res.status = "VERIFIED_FAIL"
                 res.errors.append(
-                    f"{rnd.rid}:op{i}: underflow: {step.name} requires "
+                    f"{rkey}:op{i}: underflow: {step.name} requires "
                     f"{consume} but only {shortfall} available")
                 res.findings.append(RefFinding(
-                    source_location=f"{rnd.rid}:op{i}", rule_id="A1-conservation",
+                    source_location=f"{rkey}:op{i}", rule_id="A1-conservation",
                     severity="error",
                     message=f"underflow: {step.name} requires {consume} but only "
                             f"{shortfall} available",
                     expected=consume, actual=shortfall,
-                    root_cause_ids=[rnd.rid]))
+                    root_cause_ids=[rkey]))
                 available = 0
                 consume_total += shortfall
                 res.steps.append(RefStepResult(
-                    source=f"{rnd.rid}:op{i}", op=step.name, args=step.args,
+                    source=f"{rkey}:op{i}", op=step.name, args=step.args,
                     consume=shortfall, produce=0, remaining=0, status="ERROR"))
                 continue
             available -= consume
             produced += produce
             consume_total += actual_consume
             res.steps.append(RefStepResult(
-                source=f"{rnd.rid}:op{i}", op=step.name, args=step.args,
+                source=f"{rkey}:op{i}", op=step.name, args=step.args,
                 consume=actual_consume, produce=produce, remaining=available, status="OK"))
 
         # Independent declared-count consistency (Axiom A6).
@@ -379,12 +420,12 @@ def verify_independent(text: str, pid: str = "pattern") -> IndependentResult:
             if res.status == "VERIFIED_PASS":
                 res.status = "VERIFIED_FAIL"
             res.findings.append(RefFinding(
-                source_location=rnd.rid, rule_id="A6-declared", severity="error",
+                source_location=rkey, rule_id="A6-declared", severity="error",
                 message=f"declared {rnd.declared_end} != calculated {produced}",
-                expected=rnd.declared_end, actual=produced, root_cause_ids=[rnd.rid]))
+                expected=rnd.declared_end, actual=produced, root_cause_ids=[rkey]))
 
         res.rounds.append(RefRoundExpectation(
-            rid=rnd.rid, kind=rnd.kind, start=(0 if is_first else prev_ending),
+            rid=rkey, kind=rnd.kind, start=(0 if is_piece_start else prev_ending),
             ending=produced, consume_total=consume_total, unsupported=unsupported))
         res.unsupported_ops.extend(unsupported)
         prev_ending = produced
@@ -416,12 +457,17 @@ def compare_normalized(engine_trace, independent: IndependentResult) -> Tuple[bo
         if es.source_location != rs.source:
             diffs.append(f"step[{i}] source: engine={es.source_location} ref={rs.source}")
 
-    # per-round endings
-    e_rounds = sorted({s.source_location.split(":")[0] for s in e_steps})
+    # per-round endings (round keys in order of first appearance; a round key
+    # is the source prefix before ":opN" and is piece-qualified when present)
+    e_rounds: List[str] = []
+    for s in e_steps:
+        k = s.source_location.split(":op")[0]
+        if k not in e_rounds:
+            e_rounds.append(k)
     r_rounds = [r.rid for r in independent.rounds]
     e_by_round = {rid: 0 for rid in e_rounds}
     for s in e_steps:
-        rid = s.source_location.split(":")[0]
+        rid = s.source_location.split(":op")[0]
         e_by_round[rid] += s.produce
     r_by_round = {r.rid: r.ending for r in independent.rounds}
     if e_rounds != r_rounds:

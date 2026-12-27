@@ -1244,7 +1244,7 @@ class CrochetParser:
         match = re.search(
             r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
             r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+"
-            r"(?:(?:each|every)\s+(?:ch|chain)\s+)?across\b",
+            r"(?:in\s+)?(?:(?:each|every)\s+(?:ch|chain)\s+)?across\b",
             text.strip().rstrip("."),
             re.IGNORECASE,
         )
@@ -1252,7 +1252,7 @@ class CrochetParser:
             # A frequently used shortened form omits "each chain" after "and".
             match = re.search(
                 r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
-                r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+across\b",
+                r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+(?:in\s+)?across\b",
                 text.strip().rstrip("."),
                 re.IGNORECASE,
             )

@@ -382,6 +382,24 @@ def reachability(text: str) -> list[str]:
     return _unique(errors)
 
 
+def _piece_key(name: str) -> str:
+    """Canonical piece-name key: lowercase with the last word singularized,
+    so assembly text naming 'ears'/'arms' matches headings EAR/ARM (patterns
+    routinely head a piece singular and sew it plural, e.g. 'Make 2 ears')."""
+    parts = str(name).strip().lower().split()
+    if not parts:
+        return ""
+    last = parts[-1]
+    if last.endswith("ies") and len(last) > 3:
+        last = last[:-3] + "y"
+    elif last.endswith(("ches", "shes", "sses", "xes", "zes")):
+        last = last[:-2]
+    elif last.endswith("s") and not last.endswith("ss"):
+        last = last[:-1]
+    parts[-1] = last
+    return " ".join(parts)
+
+
 def references(text: str) -> list[str]:
     """Flag a named piece or round the pattern never starts."""
     errors = []
@@ -390,7 +408,7 @@ def references(text: str) -> list[str]:
         for line in text.splitlines()
         if (match := _HEADER.match(line.strip()))
     }
-    known_pieces = {name.lower() for name in _piece_names(text)}
+    known_pieces = {_piece_key(name) for name in _piece_names(text)}
     for line in text.splitlines():
         if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
             continue
@@ -407,7 +425,8 @@ def references(text: str) -> list[str]:
             line,
         ):
             name = match.group(1)
-            if name.lower() in _NOT_A_PIECE or name.lower() in known_pieces:
+            if (name.lower() in _NOT_A_PIECE or _piece_key(name) in _NOT_A_PIECE
+                    or _piece_key(name) in known_pieces):
                 continue
             errors.append(f"Piece '{name}' is named in assembly but never started.")
         if _quoted_or_explained(line):
@@ -417,7 +436,8 @@ def references(text: str) -> list[str]:
             line,
         ):
             for name in match.groups():
-                if name.lower() in _SEW_SKIP or name.lower() in known_pieces:
+                if (name.lower() in _SEW_SKIP or _piece_key(name) in _SEW_SKIP
+                        or _piece_key(name) in known_pieces):
                     continue
                 errors.append(f"Piece '{name}' is named in assembly but never started.")
     return _unique(errors)

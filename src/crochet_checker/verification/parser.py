@@ -37,6 +37,12 @@ class Round:
     kind: str  # joined | spiral | short_row
     declared_end: Optional[int]
     steps: List[Step] = field(default_factory=list)
+    # Multipiece support: `piece` is the unique segment key ("" for the
+    # implicit single piece, preserving legacy source locations), and
+    # `piece_start` marks the first round of a piece, where stitch state
+    # resets and a foundation operation (mr/ch) establishes a new working set.
+    piece: str = ""
+    piece_start: bool = False
 
 
 @dataclass
@@ -187,11 +193,37 @@ def _expect_int(tokens, pos, round_id):
     return pos + 1, val
 
 
+_PIECE_RE = re.compile(r"^PIECE\s+(.+?)\s*:?$", re.IGNORECASE)
+
+
+def _piece_segment_key(base: str, counts: dict) -> str:
+    """Unique key for one piece segment; repeated names get a #n suffix."""
+    counts[base] = counts.get(base, 0) + 1
+    n = counts[base]
+    return base if n == 1 else f"{base}#{n}"
+
+
 def parse_pattern(text: str, pid: str = "pattern") -> Pattern:
     pattern = Pattern(pid=pid)
+    current_piece = ""
+    current_base = ""
+    piece_counts: dict = {}
+    explicit_piece = False
+    pending_piece_start = False
+    auto_index = 1
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
+            continue
+        pm = _PIECE_RE.match(line)
+        if pm:
+            name = re.sub(r"[^A-Za-z0-9_]+", "_", pm.group(1).strip()).upper()
+            if not name:
+                raise ParseError(f"{pid}: malformed PIECE header: {line!r}")
+            explicit_piece = True
+            current_base = name
+            current_piece = _piece_segment_key(name, piece_counts)
+            pending_piece_start = True
             continue
         m = _HEADER_RE.match(line)
         if not m:
@@ -202,7 +234,22 @@ def parse_pattern(text: str, pid: str = "pattern") -> Pattern:
         body = line[m.end():]
         tokens = _tokenize(body)
         steps, _ = _parse_body(tokens, 0, set(), rid, 0)
-        pattern.rounds.append(Round(rid=rid, kind=kind, declared_end=declared, steps=steps))
+        piece_start = False
+        if pending_piece_start:
+            piece_start = True
+            pending_piece_start = False
+        elif pattern.rounds and rid == "R1":
+            # A later R1 restarts stitch state: it begins a new piece segment
+            # (concatenated multipiece DSL without explicit PIECE headers).
+            piece_start = True
+            if explicit_piece:
+                current_piece = _piece_segment_key(current_base, piece_counts)
+            else:
+                auto_index += 1
+                current_piece = f"piece{auto_index}"
+        pattern.rounds.append(Round(rid=rid, kind=kind, declared_end=declared,
+                                    steps=steps, piece=current_piece,
+                                    piece_start=piece_start))
     if not pattern.rounds:
         raise ParseError(f"{pid}: no rounds found")
     return pattern

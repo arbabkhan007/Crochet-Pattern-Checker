@@ -143,6 +143,11 @@ def _yarn_records(entries: list[tuple[int, str]]) -> list[tuple[int, str, str, s
         line = raw.strip().strip("| ").lstrip("-* ").strip()
         matches = list(_YARN_LABEL.finditer(line))
         for index, match in enumerate(matches):
+            # "yarn needle/ball/skein" names a tool or container, not a yarn
+            # colour/label — never an orphan-yarn BOM entry.
+            if match.group(1).casefold() in {
+                    "needle", "needles", "ball", "balls", "skein", "skeins"}:
+                continue
             label = f"Yarn {match.group(1).upper()}"
             tail_end = matches[index + 1].start() if index + 1 < len(matches) else len(line)
             description = line[match.end() : tail_end].strip(" \t|,:;—–-()[]*")

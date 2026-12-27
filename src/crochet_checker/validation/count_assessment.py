@@ -145,6 +145,15 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
             number = int(getattr(item, "round_number", getattr(item, "row_number", 0)))
             source_text = str(getattr(item, "source_text", "") or "")
             if not _explicit_item_header(source_text, number, item_kind):
+                # A standalone foundation chain before Row 1 ("Ch 9.") seeds
+                # the working count for the first explicit row, which then
+                # works into that chain ("sc in second ch from hook ...").
+                # It is context, not an assumption: do not advance numbering.
+                chain_match = re.fullmatch(
+                    r"\s*ch\s+(\d+)\s*\.?\s*", source_text, re.IGNORECASE)
+                if chain_match and previous_number is None:
+                    previous_count = int(chain_match.group(1))
+                    previous_assumed = False
                 continue
             explicit_range_start = _is_explicit_range_start(
                 source_text, number, item_kind
