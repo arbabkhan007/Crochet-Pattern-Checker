@@ -52,7 +52,7 @@ from .models import (
 from .operations import list_supported
 from .reference import compare_normalized, verify_independent
 from .scoring import Scoring
-from .timeout import run_isolated_engine
+from .timeout import run_isolated_engine, run_isolated_engine_many
 
 
 CHECK_PASS = "PASS"
@@ -386,12 +386,15 @@ def _stage_canonical(run: VerificationRun, corpus_dir: str) -> None:
 
 def _stage_cross_entry_point(run: VerificationRun, corpus_dir: str) -> None:
     fixtures = sorted(Path(corpus_dir).glob("*.json"))
+    loaded = [load_fixture(f) for f in fixtures]
+    # One spawned worker serves the whole batch (respawned on timeout);
+    # every fixture still executes in a separate process from this one.
+    iso_results = run_isolated_engine_many(
+        [fx.input for fx in loaded], exec_timeout=10.0, spawn=True)
     mism = 0
     checked = 0
-    for f in fixtures:
-        fx = load_fixture(f)
+    for fx, iso in zip(loaded, iso_results, strict=True):
         api = verify_text(fx.input, pid=fx.fixture_id)
-        iso = run_isolated_engine(fx.input, exec_timeout=10.0, spawn=True)
         checked += 1
         # API (in-process) vs isolated spawned process must agree exactly on
         # status, ending count AND the complete normalized step-by-step trace

@@ -26,7 +26,6 @@ from tools.engine_consistency import (
 )
 
 CORPUS = "tests/verification/fixtures"
-REPORT_DIR = "reports/engine_consistency"
 
 
 def _report():
@@ -83,10 +82,13 @@ def test_markdown_report_contains_verdict_and_no_approval_language():
         assert term not in md.lower(), f"approval language leaked into report: {term}"
 
 
-def test_build_report_writes_machine_baseline():
-    report = build_report(CORPUS, REPORT_DIR)
-    base = Path(REPORT_DIR) / "ENGINE_CONSISTENCY_BASELINE.json"
-    audit = Path(REPORT_DIR) / "ENGINE_CONSISTENCY_AUDIT.md"
+def test_build_report_writes_machine_baseline(tmp_path):
+    # Reports go to a temp folder: test runs must never rewrite the
+    # tracked reports/engine_consistency files in the working tree.
+    report_dir = tmp_path / "engine_consistency"
+    report = build_report(CORPUS, str(report_dir))
+    base = report_dir / "ENGINE_CONSISTENCY_BASELINE.json"
+    audit = report_dir / "ENGINE_CONSISTENCY_AUDIT.md"
     assert base.exists() and audit.exists()
     data = json.loads(base.read_text(encoding="utf-8"))
     # The machine baseline records expected/actual, never a reviewer.

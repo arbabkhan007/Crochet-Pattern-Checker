@@ -18,6 +18,7 @@ import http.server
 import json
 import os
 import re
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -125,7 +126,7 @@ class _FakeActionsAPI(http.server.BaseHTTPRequestHandler):
             run_id = int(m.group(3))
             run_attempt = int(m.group(4))
             jobs = []
-            for i, (label, runner) in enumerate((("linux", "ubuntu-latest"),
+            for i, (_label, runner) in enumerate((("linux", "ubuntu-latest"),
                                                  ("windows", "windows-latest"),
                                                  ("macos", "macos-latest"))):
                 jobs.append({"id": 100 + i,
@@ -140,7 +141,7 @@ class _FakeActionsAPI(http.server.BaseHTTPRequestHandler):
         if m:
             run_id = int(m.group(3))
             arts = []
-            for i, (label, runner) in enumerate((("linux", "ubuntu-latest"),
+            for i, (_label, runner) in enumerate((("linux", "ubuntu-latest"),
                                                  ("windows", "windows-latest"),
                                                  ("macos", "macos-latest"))):
                 arts.append({"id": 200 + i, "name": f"platform-{runner}",
@@ -174,12 +175,18 @@ def _api_result(text):
     return tr.status, tr.ending_count
 
 
+_ISO_CACHE = {}
+
+
 def _isolated_result(text):
+    if text in _ISO_CACHE:
+        return _ISO_CACHE[text]
     res = run_isolated_engine(text, exec_timeout=10.0, spawn=True)
     assert res.status == "SUCCESS", res.status
     # res.verdict is the canonical engine verdict produced inside the isolated worker;
     # res.payload is the ending count. Both must match the in-process API.
-    return res.verdict, res.payload
+    _ISO_CACHE[text] = (res.verdict, res.payload)
+    return _ISO_CACHE[text]
 
 
 @pytest.mark.parametrize("text", SAMPLES)
@@ -202,14 +209,34 @@ def test_unsupported_op_not_passing_at_any_entry_point(text):
         assert iso_status == "VERIFIED_PASS"
 
 
-def _run_gate(extra_args):
+_GATE_OUT = Path(tempfile.mkdtemp(prefix="gate-out-"))
+_SELF_PLATFORM = {}
+
+
+def _run_gate(extra_args, out_dir=None):
     return subprocess.run(
         [sys.executable, "-m", "crochet_pattern_checker.verify", "--strict",
          "--corpus", CORPUS, *extra_args, "--out",
-         str(REPO / "reports" / "engine_verification")],
+         str(out_dir or _GATE_OUT)],
         cwd=str(REPO), capture_output=True, text=True,
         env={**os.environ, "PYTHONPATH": str(REPO / "src")},
     )
+
+
+def _self_platform_proc():
+    """Run the self-platform gate once; snapshot its reports for later tests."""
+    if "proc" not in _SELF_PLATFORM:
+        proc = _run_gate(["--self-platform"])
+        snapshot = Path(tempfile.mkdtemp(prefix="gate-snapshot-"))
+        for name in ("verification.json",):
+            src = _GATE_OUT / name
+            if src.exists():
+                shutil.copy2(src, snapshot / name)
+        for md in _GATE_OUT.glob("ENGINE_*.md"):
+            shutil.copy2(md, snapshot / md.name)
+        _SELF_PLATFORM["proc"] = proc
+        _SELF_PLATFORM["snapshot"] = snapshot
+    return _SELF_PLATFORM["proc"]
 
 
 def test_strict_cli_self_platform_reports_own_pass_release_incomplete():
@@ -217,7 +244,7 @@ def test_strict_cli_self_platform_reports_own_pass_release_incomplete():
     platform passes — but the release-level verdict is INCOMPLETE (sibling
     platforms were not executed here). A local self-platform PASS must never be
     presented as a global cross-platform release PASS."""
-    proc = _run_gate(["--self-platform"])
+    proc = _self_platform_proc()
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "VERDICT: MACHINE_VERIFICATION_INCOMPLETE" in proc.stdout, proc.stdout
     assert "linux=VERIFIED_PASS" in proc.stdout, proc.stdout
@@ -225,7 +252,7 @@ def test_strict_cli_self_platform_reports_own_pass_release_incomplete():
         proc.stdout
     assert "MACHINE_VERIFIED_PASS" not in proc.stdout.split("\n")[0], proc.stdout
     # the platform artifact must be written for the aggregation job to consume
-    art = REPO / "reports" / "engine_verification" / "artifacts"
+    art = _GATE_OUT / "artifacts"
     assert (art / "platform-linux.json").exists(), list(art.glob("*.json"))
     # artifact carries the authentic-evidence schema
     doc = json.loads((art / "platform-linux.json").read_text())
@@ -260,7 +287,7 @@ def _ci_env(run_id="777001", job="machine-verification"):
             "GITHUB_RUN_ID": run_id, "GITHUB_RUN_ATTEMPT": "1",
             "GITHUB_JOB": job,
             "GITHUB_WORKFLOW": "Tests",
-            "GITHUB_WORKFLOW_REF": (f"arbabkhan007/Crochet-Pattern-Checker/"
+            "GITHUB_WORKFLOW_REF": ("arbabkhan007/Crochet-Pattern-Checker/"
                                    ".github/workflows/tests.yml@refs/heads/main"),
             "GITHUB_REPOSITORY": "arbabkhan007/Crochet-Pattern-Checker",
             "GITHUB_SHA": _head_sha(),
@@ -281,23 +308,30 @@ def _head_sha() -> str:
     return out.stdout.strip() or ("0" * 39 + "1")
 
 
-def _run_gate_env(extra_args, env):
+def _run_gate_env(extra_args, env, out_dir=None):
     return subprocess.run(
         [sys.executable, "-m", "crochet_pattern_checker.verify", "--strict",
          "--corpus", CORPUS, *extra_args, "--out",
-         str(REPO / "reports" / "engine_verification")],
+         str(out_dir or _GATE_OUT)],
         cwd=str(REPO), capture_output=True, text=True, env=env,
     )
 
 
+_CI_BASE_DOC = None
+
+
 def _ci_base_artifact():
-    """Produce a CI-context linux artifact through the real gate."""
+    """Produce a CI-context linux artifact through the real gate (once)."""
+    global _CI_BASE_DOC
+    if _CI_BASE_DOC is not None:
+        return _CI_BASE_DOC
     proc = _run_gate_env(["--self-platform"], _ci_env())
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    base = REPO / "reports" / "engine_verification" / "artifacts" / "platform-linux.json"
+    base = _GATE_OUT / "artifacts" / "platform-linux.json"
     doc = json.loads(base.read_text())
     assert doc["execution_context"] == "ci", doc["execution_context"]
     assert doc["ci"]["run_id"], doc["ci"]
+    _CI_BASE_DOC = doc
     return doc
 
 
@@ -345,8 +379,10 @@ def test_strict_cli_aggregate_pass_requires_consistent_ci_artifacts(tmp_path):
     # aggregate job) so it can never overwrite or impersonate a matrix leg.
     agg_env = _ci_env(run_id="777001", job="machine-verification-aggregate")
     own_out = str(tmp_path / "aggregate-out")
+    agg_out = str(tmp_path / "agg-reports")
     proc = _run_gate_env(["--artifacts-dir", str(art_dir),
-                          "--own-artifact-dir", own_out], agg_env)
+                          "--own-artifact-dir", own_out], agg_env,
+                         out_dir=agg_out)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "MACHINE_VERIFIED_PASS" in proc.stdout, proc.stdout
 
@@ -355,7 +391,8 @@ def test_strict_cli_aggregate_pass_requires_consistent_ci_artifacts(tmp_path):
     bad["source_revision"] = "0000000000000000000000000000000000000000"
     (art_dir / "platform-windows.json").write_text(json.dumps(bad))
     proc2 = _run_gate_env(["--artifacts-dir", str(art_dir),
-                           "--own-artifact-dir", own_out], agg_env)
+                             "--own-artifact-dir", own_out], agg_env,
+                            out_dir=agg_out)
     assert proc2.returncode != 0, proc2.stdout + proc2.stderr
     assert "MACHINE_VERIFIED_FAIL" in proc2.stdout, proc2.stdout
 
@@ -365,7 +402,8 @@ def test_strict_cli_aggregate_pass_requires_consistent_ci_artifacts(tmp_path):
     stale["ci"]["run_id"] = "111222"  # older run -> stale evidence
     (art_dir / "platform-macos.json").write_text(json.dumps(stale))
     proc3 = _run_gate_env(["--artifacts-dir", str(art_dir),
-                           "--own-artifact-dir", own_out], agg_env)
+                             "--own-artifact-dir", own_out], agg_env,
+                            out_dir=agg_out)
     assert proc3.returncode != 0, proc3.stdout + proc3.stderr
     assert "MACHINE_VERIFIED_FAIL" in proc3.stdout, proc3.stdout
 
@@ -377,7 +415,8 @@ def test_strict_cli_aggregate_pass_requires_consistent_ci_artifacts(tmp_path):
         d["ci"] = {"run_id": "", "job_id": "", "workflow": "", "run_attempt": ""}
         (art_dir / f"platform-{plat}.json").write_text(json.dumps(d))
     proc4 = _run_gate_env(["--artifacts-dir", str(art_dir),
-                           "--own-artifact-dir", own_out], agg_env)
+                             "--own-artifact-dir", own_out], agg_env,
+                            out_dir=agg_out)
     assert proc4.returncode != 0, proc4.stdout + proc4.stderr
     assert "MACHINE_VERIFIED_FAIL" in proc4.stdout, proc4.stdout
 
@@ -387,8 +426,8 @@ def test_final_verdict_present_in_every_report():
     omit it), and the JSON verdict must equal the Markdown final report verdict.
     A local self-platform run's release verdict is INCOMPLETE and every report
     must say so — none may claim MACHINE_VERIFIED_PASS."""
-    _run_gate(["--self-platform"])
-    out = REPO / "reports" / "engine_verification"
+    _self_platform_proc()
+    out = _SELF_PLATFORM["snapshot"]
     md_reports = sorted(out.glob("ENGINE_*.md"))
     assert md_reports, "no markdown reports generated"
     for md in md_reports:

@@ -6,15 +6,52 @@ directly rather than through a live server.
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from crochet_checker.web.import_url import (
+    MAX_BYTES,
     ImportError_,
     _assert_public_url,
     _is_public,
     html_to_pattern_text,
+    import_pattern_page,
     instruction_lines,
 )
+
+
+@pytest.fixture(autouse=True)
+def _fake_dns(monkeypatch):
+    """Deterministic DNS so these tests never touch the network.
+
+    example.com resolves to a public address; numeric literals resolve to
+    themselves; anything else is NXDOMAIN, exactly as an offline resolver
+    would report it.
+    """
+    import ipaddress
+    import socket
+
+    public = {"example.com": "93.184.216.34"}
+
+    def fake_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        if host in public:
+            ip = public[host]
+        else:
+            try:
+                ipaddress.ip_address(host)
+            except ValueError:
+                raise socket.gaierror(
+                    f"Name or service not known: {host}") from None
+            ip = host
+        if ":" in ip:
+            return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "",
+                     (ip, port or 0, 0, 0))]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "",
+                 (ip, port or 0))]
+
+    monkeypatch.setattr(
+        "crochet_checker.web.import_url.socket.getaddrinfo",
+        fake_getaddrinfo)
 
 
 @pytest.mark.parametrize(
@@ -120,10 +157,6 @@ def test_import_of_plain_text_url_shape() -> None:
 
 
 # --- fetch, redirect and limit behaviour, without real network access -------
-
-import httpx
-
-from crochet_checker.web.import_url import MAX_BYTES, import_pattern_page
 
 PUBLIC = "93.184.216.34"
 
