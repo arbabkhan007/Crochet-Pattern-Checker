@@ -1,0 +1,4 @@
+[run]
+data_file = .coverage
+parallel = true
+source = crochet_checker.verification

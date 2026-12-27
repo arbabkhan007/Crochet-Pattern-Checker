@@ -433,3 +433,54 @@ def test_worker_session_start_swallows_broken_queue_close():
     session._start()
     assert session._req_q is ready_q
     assert session._proc is proc
+
+
+# ---------------------------------------------------------------------------
+# Spawn-mode variants. Production entry points run workers with spawn=True
+# (check_process_isolated, run_isolated_engine_many default), and platforms
+# without fork have no other path. These tests exercise the same contracts
+# through real spawned interpreters; under CROCHET_CHILD_COVERAGE=1 they
+# also make the worker-loop bodies measurable (see tests/conftest.py).
+# ---------------------------------------------------------------------------
+
+def test_run_isolated_engine_spawn_success_returns_real_trace():
+    result = run_isolated_engine(VALID, exec_timeout=15.0, spawn=True)
+    assert result.status == "SUCCESS"
+    assert result.payload == 6
+    assert result.verdict == "VERIFIED_PASS"
+    assert isinstance(result.trace, list) and result.trace
+    assert result.orphan_processes == 0
+
+
+def test_run_isolated_engine_spawn_worker_error_is_reported():
+    result = run_isolated_engine(123, exec_timeout=15.0, spawn=True)
+    assert result.status == "ERROR"
+    assert result.error
+    assert result.orphan_processes == 0
+
+
+def test_run_isolated_slow_spawn_success_has_no_verdict():
+    result = run_isolated_slow(0.05, exec_timeout=15.0, spawn=True)
+    assert result.status == "SUCCESS"
+    assert result.payload == "slept"
+    assert result.verdict is None
+    assert result.trace is None
+
+
+def test_run_startup_fail_spawn_reports_timeout():
+    from crochet_checker.verification.timeout import run_startup_fail
+
+    # The injected-failure worker dies during spawn startup; the parent
+    # observes the missing answer at the exec timeout -- TIMEOUT, no
+    # orphans, never a silent SUCCESS.
+    result = run_startup_fail(spawn=True)
+    assert result.status == "TIMEOUT"
+    assert result.orphan_processes == 0
+
+
+def test_run_isolated_engine_many_spawn_preserves_order_and_errors():
+    results = run_isolated_engine_many(
+        [VALID, 123, VALID], exec_timeout=15.0, spawn=True)
+    assert [r.status for r in results] == ["SUCCESS", "ERROR", "SUCCESS"]
+    assert results[0].verdict == "VERIFIED_PASS"
+    assert all(r.orphan_processes == 0 for r in results)

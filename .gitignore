@@ -44,6 +44,7 @@ test_batch_output/
 # Testing
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
 
 # OS

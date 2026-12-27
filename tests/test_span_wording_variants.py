@@ -404,3 +404,14 @@ def test_phrase_message_special_slug():
         needle="unused",
     )
     assert _phrase_message(item) == "A star stitch of 1 cannot make a star."
+
+
+# Hook labels with no Craft Yarn Council nominal (span.py _hook_gap_match
+# fallback, lines 2699-2703): "M/N" has no HOOKS entry in either the raw or
+# slash-folded form, so the check stays silent instead of inventing a size.
+def test_hook_unknown_slash_label_is_silent():
+    _clean("Hook: M/N (9 mm)", "Craft Yarn Council")
+
+
+def test_hook_known_slash_digit_label_still_flagged():
+    _flagged("Hook: B/1 (9 mm)", "Hook B/1 is written as 9 mm")
