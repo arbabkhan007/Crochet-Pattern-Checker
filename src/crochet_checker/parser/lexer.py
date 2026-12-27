@@ -25,7 +25,7 @@ class Lexer:
                 r"^(glossary|abbreviations|terms|stitch definitions)", re.IGNORECASE
             ),
             "notes": re.compile(
-                r"^(notes?|instructions?|special instructions)", re.IGNORECASE
+                r"^(notes?|special instructions)", re.IGNORECASE
             ),
             "instructions": re.compile(r"^(round|row|instructions)", re.IGNORECASE),
         }
