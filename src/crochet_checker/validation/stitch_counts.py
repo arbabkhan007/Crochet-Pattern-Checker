@@ -213,8 +213,10 @@ class StitchCountValidator:
                     issue = replace(
                         issue,
                         message=(
-                            f"{location} consumes {issue.actual} stitches but "
-                            f"{previous_count_location} produced {issue.expected} stitches."
+                            f"{location} consumes {issue.actual} "
+                            f"{'stitch' if issue.actual == 1 else 'stitches'} but "
+                            f"{previous_count_location} produced {issue.expected} "
+                            f"{'stitch' if issue.expected == 1 else 'stitches'}."
                         ),
                     )
                 propagated = bool(previous_actual is None and inherited_roots) and issue.rule_id in {

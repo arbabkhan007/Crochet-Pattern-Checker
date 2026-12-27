@@ -414,7 +414,9 @@ def interpret_item(
             ExecutionIssue(
                 "CPC.STITCH.OVERCONSUMPTION",
                 f"This row/round consumes {trace.stitches_consumed} stitches, "
-                f"but only {initial_available or 0} {context_label} are available.",
+                f"but only {initial_available or 0} "
+                f"{'foundation site' if foundation_mode and (initial_available or 0) == 1 else context_label} "
+                f"{'is' if (initial_available or 0) == 1 else 'are'} available.",
                 expected=initial_available or 0,
                 actual=trace.stitches_consumed,
             )

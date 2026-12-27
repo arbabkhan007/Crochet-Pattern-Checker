@@ -349,9 +349,12 @@ class PatternValidator:
             excess = consumed - previous
             noun = "stitch" if excess == 1 else "stitches"
             return (
-                f"Line {line_number}: this round consumes {consumed} stitches, "
-                f"but only {previous} are available from the previous round; "
-                f"{excess} extra {noun} are requested."
+                f"Line {line_number}: this round consumes {consumed} "
+                f"{'stitch' if consumed == 1 else 'stitches'}, "
+                f"but only {previous} {'is' if previous == 1 else 'are'} "
+                f"available from the previous round; "
+                f"{excess} extra {noun} "
+                f"{'is' if excess == 1 else 'are'} requested."
             )
         if produced < previous and "decrease" not in values:
             if foundation_chain and produced == foundation_chain - 1:
@@ -647,7 +650,7 @@ def _finding_record(message: str, severity: str, source_text: str) -> FindingRec
 
     coded = re.match(r"^\[(CPC\.[A-Z0-9_.-]+)\]", message)
     consumes = re.search(
-        r"this round consumes (\d+) stitches, but only (\d+) are available",
+        r"this round consumes (\d+) stitch(?:es)?, but only (\d+) (?:are|is) available",
         message,
         re.IGNORECASE,
     )

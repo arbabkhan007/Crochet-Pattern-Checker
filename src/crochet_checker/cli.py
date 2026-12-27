@@ -205,6 +205,42 @@ def measure(pattern_file):
     console.print("  Not a measured swatch. The millimetres use an untested gauge.")
 
 
+def _finding_location(finding) -> str:
+    """Render a finding location, omitting the brackets when there is none."""
+    loc = getattr(finding, "location", None)
+    if isinstance(loc, (list, tuple)):
+        parts = [str(part).strip() for part in loc if str(part).strip()]
+        return f"[{', '.join(parts)}] " if parts else ""
+    loc = str(loc or "").strip()
+    return f"[{loc}] " if loc else ""
+
+
+def _sub_findings(sub) -> list | None:
+    """Findings list from a sub-report stored as object, dict, or bare list."""
+    if sub is None:
+        return None
+    if isinstance(sub, dict):
+        found = sub.get("findings")
+        return list(found) if found is not None else None
+    if isinstance(sub, (list, tuple)):
+        return list(sub)
+    found = getattr(sub, "findings", None)
+    return list(found) if found is not None else None
+
+
+def _sub_errors(sub, findings) -> list | None:
+    """Errors list from a sub-report, derived from findings when absent."""
+    if isinstance(sub, dict) and sub.get("errors") is not None:
+        return list(sub["errors"])
+    errors = getattr(sub, "errors", None)
+    if errors is not None:
+        return list(errors)
+    if findings is None:
+        return None
+    return [f for f in findings
+            if getattr(f, "severity", None) in (Severity.ERROR, Severity.CRITICAL)]
+
+
 def _display(report, verbose=False):
     status = report.overall_status
     colors = {
@@ -223,19 +259,22 @@ def _display(report, verbose=False):
     table.add_column("Check", style="cyan")
     table.add_column("Status")
     table.add_column("Findings")
-    stitch_findings = getattr(report.stitch_counts, "findings", None)
-    stitch_errors = getattr(report.stitch_counts, "errors", None)
-    if stitch_findings is not None and stitch_errors is not None:
-        e = len(stitch_errors)
+    rows = 0
+    stitch_counts = getattr(report, "stitch_counts", None)
+    stitch_findings = _sub_findings(stitch_counts)
+    stitch_errors = _sub_errors(stitch_counts, stitch_findings)
+    if stitch_findings is not None or stitch_errors is not None:
+        e = len(stitch_errors or [])
         w = len(
-            [f for f in stitch_findings if f.severity == Severity.WARNING]
+            [f for f in (stitch_findings or []) if f.severity == Severity.WARNING]
         )
         table.add_row(
             "Stitch Counts",
             Text("OK" if e == 0 else "X", style="green" if e == 0 else "red"),
             f"{e} errors, {w} warnings",
         )
-    transition_findings = getattr(report.row_transitions, "findings", None)
+        rows += 1
+    transition_findings = _sub_findings(getattr(report, "row_transitions", None))
     if transition_findings is not None:
         e = len(
             [
@@ -249,15 +288,22 @@ def _display(report, verbose=False):
             Text("OK" if e == 0 else "warn", style="green" if e == 0 else "yellow"),
             f"{e} errors",
         )
+        rows += 1
+    if rows == 0:
+        table.add_row(
+            "Overall",
+            Text(status, style=c),
+            f"{len(report.errors)} errors, {len(report.warnings)} warnings",
+        )
     console.print(table)
     if report.errors:
         console.print("\n[bold red]ERRORS:[/bold red]")
         for f in report.errors:
-            console.print(f"  [red]X[/red] [{f.location}] {f.message}")
+            console.print(f"  [red]X[/red] {_finding_location(f)}{f.message}")
     if report.warnings:
         console.print("\n[bold yellow]WARNINGS:[/bold yellow]")
         for f in report.warnings:
-            console.print(f"  [yellow]![/yellow] [{f.location}] {f.message}")
+            console.print(f"  [yellow]![/yellow] {_finding_location(f)}{f.message}")
 
 
 @cli.command("render-3d")
