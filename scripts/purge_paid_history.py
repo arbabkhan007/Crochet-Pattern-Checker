@@ -194,22 +194,30 @@ def main() -> int:
         ["git", "remote", "get-url", "origin"], cwd=ROOT,
         capture_output=True, text=True,
     ).stdout.strip()
-    cmd = ["git", "filter-repo", "--force", "--invert-paths"]
-    for prefix in PURGE_PREFIXES:
-        if prefix.endswith("/") or prefix == "docs/ns":
-            cmd += ["--path-glob", f"{prefix}*"]
-        else:
-            cmd += ["--path", prefix]
-    for path in paths:
-        if "/" not in path:  # root *.patch files
+    # Rewrite in passes: some blobs are only reachable via refs that a
+    # first pass does not enumerate (e.g. dangling side-branch objects in
+    # a local clone), so re-scan after each pass and retry with the
+    # residual paths until history is clean (max 3 passes).
+    remaining = list(paths)
+    for attempt in range(1, 4):
+        cmd = ["git", "filter-repo", "--force", "--invert-paths"]
+        for prefix in PURGE_PREFIXES:
+            if prefix.endswith("/") or prefix == "docs/ns":
+                cmd += ["--path-glob", f"{prefix}*"]
+            else:
+                cmd += ["--path", prefix]
+        for path in remaining:
             cmd += ["--path", path]
-    run(cmd)
-    run(["git", "reflog", "expire", "--expire=now", "--all"])
-    run(["git", "gc", "--prune=now", "--aggressive"])
+        run(cmd)
+        run(["git", "reflog", "expire", "--expire=now", "--all"])
+        run(["git", "gc", "--prune=now", "--aggressive"])
+        remaining = historical_paths()
+        print(f"pack size after pass {attempt}: {pack_size()}")
+        if not remaining:
+            break
+        print(f"pass {attempt}: {len(remaining)} residual path(s); retrying...")
 
     # --- verify -------------------------------------------------------------
-    remaining = historical_paths()
-    print(f"pack size after: {pack_size()}")
     if remaining:
         print(f"ERROR: {len(remaining)} purge paths still present in history:",
               file=sys.stderr)
