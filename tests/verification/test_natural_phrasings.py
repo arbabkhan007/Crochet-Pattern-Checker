@@ -192,7 +192,7 @@ def test_run_isolated_engine_many_agrees_with_api():
     ]
     results = run_isolated_engine_many(texts, exec_timeout=10.0, spawn=True)
     assert [r.status for r in results] == ["SUCCESS"] * len(texts)
-    for text, result in zip(texts, results):
+    for text, result in zip(texts, results, strict=True):
         api = verify_text(text, pid="many")
         assert result.verdict == api.status
         assert result.payload == api.ending_count
