@@ -253,7 +253,7 @@ def _display(report, verbose=False):
     t = Text()
     t.append("Status: ", style="bold")
     t.append(status, style=f"bold {c}")
-    score_text = f"{report.score}/100" if report.score is not None else "withheld"
+    score_text = report.score_text
     t.append(f"  |  Score: {score_text}", style="bold")
     console.print(Panel(t, title="Validation Report", border_style=c))
     table = Table(title="Summary")
@@ -297,14 +297,33 @@ def _display(report, verbose=False):
             f"{len(report.errors)} errors, {len(report.warnings)} warnings",
         )
     console.print(table)
+    finding_by_message = {
+        getattr(rec, "message", ""): rec
+        for rec in (getattr(report, "findings", None) or [])
+    }
+
+    def _detail_lines(finding):
+        record = finding_by_message.get(getattr(finding, "message", str(finding)))
+        if record is None:
+            return
+        expected = getattr(record, "expected", None)
+        actual = getattr(record, "actual", None)
+        if expected is not None and actual is not None:
+            console.print(f"     expected {expected}, actual {actual}")
+        suggestion = getattr(record, "suggestion", "")
+        if suggestion:
+            console.print(f"     Fix: {suggestion}")
+
     if report.errors:
         console.print("\n[bold red]ERRORS:[/bold red]")
         for f in report.errors:
             console.print(f"  [red]X[/red] {_finding_location(f)}{f.message}")
+            _detail_lines(f)
     if report.warnings:
         console.print("\n[bold yellow]WARNINGS:[/bold yellow]")
         for f in report.warnings:
             console.print(f"  [yellow]![/yellow] {_finding_location(f)}{f.message}")
+            _detail_lines(f)
 
 
 @cli.command("render-3d")
@@ -877,7 +896,7 @@ def report_cmd(pattern_file, output):
     report = validate_pattern(pattern)
     write_report(pattern, report, output)
     console.print(f"[green]Report written to: {output}[/green]")
-    score_text = f"{report.score}/100" if report.score is not None else "withheld"
+    score_text = report.score_text
     console.print(f"  Status: {report.overall_status} | Score: {score_text}")
 
 

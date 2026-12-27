@@ -112,6 +112,7 @@ async def check_pattern(request: CheckRequest):
         return {
             "status": report.overall_status,
             "score": report.score,
+            "score_text": report.score_text,
             "errors": [
                 {"message": e.message, "location": e.location} for e in report.errors
             ],
@@ -164,6 +165,7 @@ async def upload_pattern(file: UploadFile = File(...)):
         return {
             "status": report.overall_status,
             "score": report.score,
+            "score_text": report.score_text,
             "errors": [
                 {"message": e.message, "location": e.location} for e in report.errors
             ],
@@ -506,6 +508,7 @@ async def report(request: CheckRequest):
             "html": build_report(pattern, validation),
             "status": validation.overall_status,
             "score": validation.score,
+            "score_text": validation.score_text,
             "chart": stitch_count_chart(counts),
         }
     except Exception as error:

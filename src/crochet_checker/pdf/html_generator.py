@@ -98,7 +98,7 @@ def generate_pdf_html(pattern, validation_report=None, config: "PDFConfig | None
     if config.include_validation and report is not None:
         status = report.overall_status.value if hasattr(report.overall_status, "value") else str(report.overall_status)
         color, note = STATUS_COLORS.get(status, ("#95A5A6", ""))
-        score_text = f"{report.score}/100" if report.score is not None else "withheld"
+        score_text = report.score_text
         el.append("<h2>Validation Report</h2>")
         el.append(f"<div class=\"banner\" style=\"background:{color}22;border:1px solid {color};color:{color}\">"
                   f"{_esc(status.replace('_', ' '))} &middot; Score {score_text} &mdash; {_esc(note)}</div>")

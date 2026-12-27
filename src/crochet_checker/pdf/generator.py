@@ -1185,7 +1185,7 @@ class PDFGenerator:
         """Generate validation report section."""
         status = report.overall_status
         score = report.score
-        score_text = f"{score}/100" if score is not None else "withheld"
+        score_text = report.score_text
         status_class = (
             "success"
             if "PASS" in status

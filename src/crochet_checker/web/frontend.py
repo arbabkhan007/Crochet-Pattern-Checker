@@ -167,7 +167,7 @@ async function post(path,body){const r=await fetch(path,{method:'POST',headers:{
 function badge(s){s=String(s);const c=s.includes('PASS')&&!s.includes('WARN')?'pass':s.includes('WARN')?'warn':'err';return `<span class="badge ${c}">${esc(s)}</span>`}
 async function checkPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('results');out.innerHTML='<p class="muted">Checkingâ€¦</p>';
 try{const d=await post('/api/check',{pattern_text:t});
-let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2rem;font-weight:800">${d.score == null ? 'withheld' : d.score + '/100'}</div></div>
+let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2rem;font-weight:800">${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</div></div>
 <div class="stats"><div class="stat"><b>${d.rounds}</b><span>Rounds</span></div><div class="stat"><b>${d.max_stitches}</b><span>Max stitches</span></div>
 <div class="stat"><b>${d.max_diameter_inches}"</b><span>Est. diameter*</span></div><div class="stat"><b>${d.total_height_inches}"</b><span>Est. height*</span></div></div>
 <p class="muted">*Estimate from written counts, not a measurement.</p>`;
@@ -190,7 +190,7 @@ function copyConverted(){navigator.clipboard.writeText($('convOut').dataset.text
 function download(html,name){const b=new Blob([html],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
 async function makeReport(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
 try{const d=await post('/api/report',{pattern_text:t});download(d.html,'pattern-report.html');
-$('reportOut').innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.status)}</b><span>Status</span></div><div class="stat"><b>${d.score == null ? 'withheld' : d.score + '/100'}</b><span>Score</span></div></div><p class="muted">Report downloaded. Stitch-count ladder included.</p>`}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
+$('reportOut').innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.status)}</b><span>Status</span></div><div class="stat"><b>${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</b><span>Score</span></div></div><p class="muted">Report downloaded. Stitch-count ladder included.</p>`}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function makePdf(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
 try{const d=await post('/api/pdf',{pattern_text:t,template:'craft'});download(d.html,'pattern-sheet.html');$('reportOut').innerHTML='<p class="muted">Printable sheet downloaded (HTML â€” open and print).</p>'}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 </script>

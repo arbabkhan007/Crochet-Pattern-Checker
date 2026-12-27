@@ -500,6 +500,7 @@ class FindingRecord:
     expected: int | None = None
     actual: int | None = None
     source_line: str | None = None
+    suggestion: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -510,7 +511,54 @@ class FindingRecord:
             "expected": self.expected,
             "actual": self.actual,
             "source_line": self.source_line,
+            "suggestion": self.suggestion,
         }
+
+
+# One-line fixes shown beside findings. Keyed by rule id; rules without
+# an entry simply show no suggestion.
+_SUGGESTIONS = {
+    "CPC.STITCH.STATED_COUNT_MISMATCH": (
+        "Recount the operations in this line, then correct the operations "
+        "or the stated total so they agree."
+    ),
+    "CPC.STITCH.REPEAT_OVERCONSUMPTION": (
+        "Remove stitches from the repeat (fewer stitches per repeat or "
+        "fewer repeats), or check the incoming count."
+    ),
+    "CPC.STITCH.OVERCONSUMPTION": (
+        "Remove stitches from the repeat (fewer stitches per repeat or "
+        "fewer repeats), or check the incoming count."
+    ),
+    "CPC.STITCH.LARGE_INCREASE_REVIEW": (
+        "If the jump is intended shaping, keep it; otherwise spread the "
+        "increases over more rounds."
+    ),
+    "CPC.SHAPE.LARGE_STEP_REVIEW": (
+        "If the jump is intended shaping, keep it; otherwise spread the "
+        "change over more rounds."
+    ),
+    "CPC.COUNT.ASSUMPTION_OR_CONTEXT_REVIEW": (
+        "This count was assumed from the stated total; verify the "
+        "stitch operators in this line by hand."
+    ),
+    "CPC.COUNT.NUMBERING_GAP_REVIEW": (
+        "Add the missing round/row, or renumber so the sequence is "
+        "continuous."
+    ),
+    "CPC.PARSER.ROW_UNPARSED": (
+        "Rewrite the line in a supported phrasing (see README) and "
+        "check for typos in stitch abbreviations."
+    ),
+    "CPC.PARSER.REPEAT_SUFFIX_UNPARSED": (
+        "Check the text after the repeat multiplier; part of it may "
+        "not have been read as stitches."
+    ),
+    "CPC.PARSER.EMPTY_ROW_BODY": (
+        "Add the stitch instructions for this row/round, or remove "
+        "the empty header."
+    ),
+}
 
 
 RULESET_ID = "CPC-RULESET-1"
@@ -546,6 +594,32 @@ class ValidationReport:
     def is_valid(self) -> bool:
         return self.valid
 
+    @property
+    def total_lines(self) -> int:
+        """Counted row/round lines in the assessment trace."""
+        return len(self.count_assessments)
+
+    @property
+    def verified_lines(self) -> int:
+        """Assessed lines whose count was calculated, not assumed."""
+        return sum(
+            1
+            for assessment in self.count_assessments
+            if assessment.get("calculation_state") == "verified"
+        )
+
+    @property
+    def score_text(self) -> str:
+        """Human score label: a number only when a score was earned."""
+        if self.score is not None:
+            return f"{self.score}/100"
+        if self.total_lines:
+            return (
+                f"not scored ({self.verified_lines} of {self.total_lines} "
+                "lines verified)"
+            )
+        return "not scored"
+
     def to_dict(self) -> dict:
         """Return a JSON-safe report without dropping per-piece counts."""
         stitch_counts: dict[str, dict[str, int] | int] = {}
@@ -564,6 +638,9 @@ class ValidationReport:
             "warnings": [getattr(item, "message", str(item)) for item in self.warnings],
             "stitch_count": self.stitch_count,
             "score": self.score,
+            "score_text": self.score_text,
+            "verified_lines": self.verified_lines,
+            "total_lines": self.total_lines,
             "overall_status": self.overall_status,
             "stitch_counts": stitch_counts,
             "row_transitions": self.row_transitions,
@@ -661,6 +738,23 @@ def _finding_record(message: str, severity: str, source_text: str) -> FindingRec
     )
     if coded:
         rule_id = coded.group(1)
+        coded_consumes = re.search(
+            r"consumes (\d+) stitch(?:es)?, but only (\d+)",
+            message,
+            re.IGNORECASE,
+        )
+        coded_states = re.search(
+            r"states (\d+) stitch(?:es)?, but countable stitch operations "
+            r"produce (\d+)",
+            message,
+            re.IGNORECASE,
+        )
+        if coded_consumes:
+            actual = int(coded_consumes.group(1))
+            expected = int(coded_consumes.group(2))
+        elif coded_states:
+            expected = int(coded_states.group(1))
+            actual = int(coded_states.group(2))
     elif consumes:
         rule_id = "CPC.STITCH.REPEAT_OVERCONSUMPTION"
         actual, expected = int(consumes.group(1)), int(consumes.group(2))
@@ -713,6 +807,7 @@ def _finding_record(message: str, severity: str, source_text: str) -> FindingRec
         expected=expected,
         actual=actual,
         source_line=source_line,
+        suggestion=_SUGGESTIONS.get(rule_id, ""),
     )
 
 
@@ -816,6 +911,51 @@ def _produced_with_context(instruction, previous: int | None) -> int:
         total += op.count * per
         remaining -= op.count * cons
     return total
+
+
+def _group_consecutive_notes(notes: list[str]) -> list[str]:
+    """Collapse consecutive unverified-line notes into ranges.
+
+    "Line 7: ...", "Line 8: ...", "Line 9: ..." with identical text after
+    the number become one "Lines 7\u20139: ..." entry. Notes of any other
+    shape, or with differing text, pass through unchanged and in order.
+    """
+    pattern = re.compile(r"^(Line|Round|Row) (\d+): (.*)$")
+    grouped: list[str] = []
+    pending: list | None = None  # [label, suffix, first, last]
+
+    def flush() -> None:
+        nonlocal pending
+        if pending is None:
+            return
+        label, suffix, first, last = pending
+        if first == last:
+            grouped.append(f"{label} {first}: {suffix}")
+        elif label == "Line":
+            grouped.append(f"Lines {first}\u2013{last}: {suffix}")
+        else:
+            grouped.append(f"{label} {first}\u2013{last}: {suffix}")
+        pending = None
+
+    for note in notes:
+        match = pattern.match(note)
+        if match is None:
+            flush()
+            grouped.append(note)
+            continue
+        label, number, suffix = match.group(1), int(match.group(2)), match.group(3)
+        if (
+            pending is not None
+            and pending[0] == label
+            and pending[1] == suffix
+            and pending[3] == number - 1
+        ):
+            pending[3] = number
+        else:
+            flush()
+            pending = [label, suffix, number, number]
+    flush()
+    return grouped
 
 
 def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationReport:
@@ -1130,6 +1270,7 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
 
     if report.not_checked:
         report.not_checked = list(dict.fromkeys(report.not_checked))
+        report.not_checked = _group_consecutive_notes(report.not_checked)
     if review_required:
         report.valid = False
         if not report.errors:

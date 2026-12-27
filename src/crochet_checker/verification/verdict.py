@@ -28,6 +28,8 @@ SKIPPED = (
 class Verdict:
     status: str
     score: int | None
+    verified_lines: int = 0
+    total_lines: int = 0
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     engines_ran: list[str] = field(default_factory=list)
@@ -37,10 +39,24 @@ class Verdict:
     findings: list[dict] = field(default_factory=list)
     ruleset_id: str = RULESET_ID
 
+    @property
+    def score_text(self) -> str:
+        if self.score is not None:
+            return f"{self.score}/100"
+        if self.total_lines:
+            return (
+                f"not scored ({self.verified_lines} of {self.total_lines} "
+                "lines verified)"
+            )
+        return "not scored"
+
     def to_dict(self) -> dict:
         return {
             "status": self.status,
             "score": self.score,
+            "score_text": self.score_text,
+            "verified_lines": self.verified_lines,
+            "total_lines": self.total_lines,
             "errors": self.errors,
             "warnings": self.warnings,
             "engines_ran": self.engines_ran,
@@ -58,6 +74,8 @@ def verify_pattern(text: str) -> Verdict:
     return Verdict(
         status=str(report.overall_status),
         score=None if report.score is None else int(report.score),
+        verified_lines=report.verified_lines,
+        total_lines=report.total_lines,
         errors=[str(getattr(item, "message", item)) for item in report.errors],
         warnings=[str(getattr(item, "message", item)) for item in report.warnings],
         engines_ran=list(dict.fromkeys([

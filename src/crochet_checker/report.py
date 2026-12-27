@@ -79,7 +79,7 @@ td,th{{border:1px solid #e5e7eb;padding:.4rem .6rem;text-align:left}}
 </style></head><body>
 <h1>{title}</h1>
 <p><span class="badge {'err' if 'ERROR' in status or 'FAIL' in status else 'warn' if 'WARN' in status else ''}">{status}</span>
-Score: <b>{f'{report.score}/100' if report.score is not None else 'withheld'}</b> Â· Shape (from written counts): <b>{shape_from_counts(counts)}</b></p>
+Score: <b>{report.score_text}</b> Â· Shape (from written counts): <b>{shape_from_counts(counts)}</b></p>
 <h2>Stitch-count ladder</h2>
 {_bar_chart(counts)}
 <h2>Findings</h2>
