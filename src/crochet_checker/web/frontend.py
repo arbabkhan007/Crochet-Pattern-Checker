@@ -166,7 +166,7 @@ function loadExample(){$('pattern').value="Round 1: 6 sc into magic ring (6)\nRo
 function copyPattern(){navigator.clipboard.writeText($('pattern').value)}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Request failed');return d}
 function badge(s){s=String(s);const c=s.includes('PASS')&&!s.includes('WARN')?'pass':s.includes('WARN')?'warn':'err';return `<span class="badge ${c}">${esc(s)}</span>`}
-async function checkPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('results');out.innerHTML='<p class="muted">Checking…</p>';
+async function checkPattern(){const t=$('pattern').value;const out=$('results');if(!t.trim()){out.innerHTML='';return alert('Enter a pattern')}out.innerHTML='<p class="muted">Checking…</p>';
 try{const d=await post('/api/check',{pattern_text:t});
 let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2rem;font-weight:800">${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</div></div>
 <div class="stats"><div class="stat"><b>${d.rounds}</b><span>Rounds</span></div><div class="stat"><b>${d.max_stitches}</b><span>Max stitches</span></div>
@@ -175,9 +175,9 @@ let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2r
 if(d.errors?.length)h+=`<div class="errs"><b>Errors (${d.errors.length})</b><ul>${d.errors.map(e=>`<li>[${esc(e.location)}] ${esc(e.message)}</li>`).join('')}</ul></div>`;
 if(d.warnings?.length)h+=`<div class="warns"><b>Warnings (${d.warnings.length})</b><ul>${d.warnings.map(w=>`<li>[${esc(w.location)}] ${esc(w.message)}</li>`).join('')}</ul></div>`;
 out.innerHTML=h}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
-async function renderPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Rendering…</p>';
+async function renderPattern(){const t=$('pattern').value;const out=$('vizOut');if(!t.trim()){out.innerHTML='';return alert('Enter a pattern')}out.innerHTML='<p class="muted">Rendering…</p>';
 try{const d=await post('/api/render',{pattern_text:t});out.innerHTML=d.svg+(d.stitch_svg?`<p class="muted">Stitch map: ${d.stitches} written stitches.</p>${d.stitch_svg}`:'')+(d.geometry_svg?`<p class="muted">Geometry map. ${esc(d.geometry_note||'')}</p>${d.geometry_svg}`:'')}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
-async function simulatePattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Simulating…</p>';
+async function simulatePattern(){const t=$('pattern').value;const out=$('vizOut');if(!t.trim()){out.innerHTML='';return alert('Enter a pattern')}out.innerHTML='<p class="muted">Simulating…</p>';
 try{const d=await post('/api/simulate',{pattern_text:t});out.innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.shape)}</b><span>Shape</span></div><div class="stat"><b>${Math.round(d.confidence*100)}%</b><span>Confidence</span></div><div class="stat"><b>${d.vertices}</b><span>Vertices</span></div><div class="stat"><b>${d.faces}</b><span>Faces</span></div></div><p class="muted">${esc(d.note||'')}</p>`+(d.assembly_svg||'')}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function calcGauge(){try{const d=await post('/api/gauge',{stitches:+$('gSt').value,rows:+$('gRows').value,sts_per_4in:+$('gSts').value,rows_per_4in:+$('gRows4').value});
 $('gaugeOut').innerHTML=`<div class="stats"><div class="stat"><b>${d.width_in}"</b><span>Width (${d.width_cm} cm)</span></div><div class="stat"><b>${d.height_in}"</b><span>Height (${d.height_cm} cm)</span></div></div><p class="muted">${esc(d.note)}</p>`}catch(e){$('gaugeOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
@@ -189,7 +189,7 @@ async function convertTerms(){const t=$('convIn').value;if(!t.trim())return aler
 try{const d=await post('/api/convert',{pattern_text:t,direction:$('convDir').value});$('convOut').textContent=d.converted;$('convOut').dataset.text=d.converted}catch(e){$('convOut').textContent=e.message}}
 function copyConverted(){navigator.clipboard.writeText($('convOut').dataset.text||'')}
 function download(html,name){const b=new Blob([html],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
-async function makeReport(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
+async function makeReport(){const t=$('pattern').value;$('reportOut').innerHTML='';if(!t.trim())return alert('Enter a pattern');
 try{const d=await post('/api/report',{pattern_text:t});download(d.html,'pattern-report.html');
 $('reportOut').innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.status)}</b><span>Status</span></div><div class="stat"><b>${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</b><span>Score</span></div></div><p class="muted">Report downloaded. Stitch-count ladder included.</p>`}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function makePdf(){const t=$('pattern').value;$('reportOut').innerHTML='';if(!t.trim())return alert('Enter a pattern');
