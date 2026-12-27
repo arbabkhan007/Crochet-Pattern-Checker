@@ -3,8 +3,7 @@
 Also fails if an archive (zip/tar/7z/...) is tracked under ``src/``:
 transfer bundles and generated artifacts do not belong inside the
 importable package tree (an earlier build-input transfer zip shipped
-there unnoticed). Archives elsewhere (e.g. product deliverables under
-``final_patterns/``) are legitimate repository content.
+there unnoticed). Archives elsewhere are legitimate repository content.
 """
 
 from __future__ import annotations

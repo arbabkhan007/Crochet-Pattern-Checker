@@ -95,8 +95,10 @@ def load_manifest() -> tuple[dict, str]:
         raise ValueError("expected exactly two NS01 image inputs")
     if groups.get("release-pdfs", {}).get("count") != 34:
         raise ValueError("expected exactly 34 release PDF inputs")
-    if len(files) != 36:
-        raise ValueError(f"expected 36 pinned inputs, found {len(files)}")
+    if groups.get("pattern-masters", {}).get("count") != 19:
+        raise ValueError("expected exactly 19 pattern-master inputs")
+    if len(files) != 55:
+        raise ValueError(f"expected 55 pinned inputs, found {len(files)}")
     return manifest, expected_base
 
 

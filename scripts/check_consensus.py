@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from crochet_checker.validation.validator import validate_pattern
+from crochet_checker.validation.validator import validate_pattern  # noqa: E402
 
 DOCS = ROOT / "docs"
 LESSONS = ROOT / "consensus_lessons"
@@ -63,6 +63,9 @@ def lesson_fields(text: str) -> tuple[str, str, str]:
 
 
 def main() -> int:
+    if not LESSONS.is_dir():
+        print("consensus_lessons/ not present in this checkout; skipping (Round 15).")
+        return 0
     def lesson_key(path: Path) -> tuple[int, str]:
         head = path.name.split("_", 1)[0]
         return (int(head) if head.isdigit() else 9999, path.name)

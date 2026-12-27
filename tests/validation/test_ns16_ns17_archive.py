@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+
+import pytest
 import zipfile
 from pathlib import Path
 
@@ -9,8 +11,15 @@ RELEASE_INPUT_CACHE = Path(
     os.environ.get("CROCHET_RELEASE_INPUT_CACHE", ROOT)
 ).expanduser().resolve()
 RELEASE = RELEASE_INPUT_CACHE / "release"
-PATTERNS = ROOT / "patterns"
+PATTERNS = RELEASE_INPUT_CACHE / "patterns"
+if not PATTERNS.is_dir():
+    PATTERNS = ROOT / "patterns"
 ARCHIVE = RELEASE / "Novality_Crochet_Studio_NS16-NS17_PDF_AND_MARKDOWN_COLLECTION.zip"
+
+pytestmark = pytest.mark.skipif(
+    not ARCHIVE.is_file(),
+    reason="release inputs not fetched; run tools/run_tests_with_release_inputs.py",
+)
 
 
 def expected_members() -> dict[str, Path]:

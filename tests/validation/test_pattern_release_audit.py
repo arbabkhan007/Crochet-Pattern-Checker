@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,21 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT = Path("tools/pattern_release_audit.py")
+
+
+def _patterns_source() -> Path:
+    raw = os.environ.get("CROCHET_RELEASE_INPUT_CACHE", "")
+    cache = Path(raw).expanduser() if raw else None
+    if cache is not None and cache.is_dir() and (cache / "patterns").is_dir():
+        return cache / "patterns"
+    return ROOT / "patterns"
+
+
+PATTERNS_SOURCE = _patterns_source()
+pytestmark = pytest.mark.skipif(
+    not PATTERNS_SOURCE.is_dir(),
+    reason="pattern masters not present (repo or release-input cache)",
+)
 
 
 def run_audit(root: Path) -> subprocess.CompletedProcess[str]:
@@ -24,14 +40,23 @@ def run_audit(root: Path) -> subprocess.CompletedProcess[str]:
 
 
 def copy_release_tree(destination: Path) -> Path:
-    shutil.copytree(ROOT / "patterns", destination / "patterns")
+    shutil.copytree(PATTERNS_SOURCE, destination / "patterns")
     (destination / "tools").mkdir()
     shutil.copy2(ROOT / AUDIT, destination / AUDIT)
     return destination
 
 
-def test_current_commercial_pattern_collection_passes_release_gate():
-    result = run_audit(ROOT)
+def test_current_commercial_pattern_collection_passes_release_gate(tmp_path):
+    if PATTERNS_SOURCE == ROOT / "patterns":
+        result = run_audit(ROOT)
+    else:
+        # Masters live in the external cache: stage a minimal audit root.
+        (tmp_path / "tools").mkdir()
+        shutil.copy2(ROOT / AUDIT, tmp_path / AUDIT)
+        (tmp_path / "patterns").symlink_to(
+            PATTERNS_SOURCE, target_is_directory=True
+        )
+        result = run_audit(tmp_path)
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "table rows: 718" in result.stdout

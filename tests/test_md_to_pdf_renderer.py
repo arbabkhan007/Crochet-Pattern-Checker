@@ -6,7 +6,45 @@ from scripts.md_to_pdf import S, build_colorway_swatches, inline, parse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "products" / "NS17_US_ONLY" / "NS01_Hamish_the_Highland_Cow.md"
+
+
+def _table(header, rows):
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "|" + "|".join("---" for _ in header) + "|",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(row) + " |")
+        lines.append("")  # blank line between rows (the regression shape)
+    return "\n".join(lines)
+
+
+def _synthetic_markdown() -> str:
+    """Synthetic stand-in for the removed NS01 product master (Round 15).
+
+    Reproduces the structural features under test: blank lines between
+    pipe-table rows, 10 pattern tables totalling 94 data rows, a 17-column
+    Rnd table, and a single-row colourway swatch table.
+    """
+    parts = ["# Synthetic pattern", ""]
+    data_rows = [16, 10, 10, 10, 10, 10, 10, 8, 8, 2]  # sums to 94
+    headers = ["Rnd"] + ["Step / Rnd", "Step / Row"] + ["Rnd"] * 7
+    for idx, (header, nrows) in enumerate(zip(headers, data_rows, strict=True)):
+        if idx == 0:
+            cols = ["Rnd"] + [f"C{c}" for c in range(16)]  # 17 columns
+            rows = [[f"R{r + 1}"] + ["x"] * 16 for r in range(nrows)]
+        else:
+            cols = [header, "Instructions", "Stitches"]
+            rows = [[f"R{r + 1}", "6 sc in ring", "6"] for r in range(nrows)]
+        parts.append(_table(cols, rows))
+        parts.append("")
+        parts.append(f"## Section {idx + 1}")
+        parts.append("")
+    parts.append(_table(
+        ["**Ginger**", "**Caramel**", "**Highland black**", "**Cream**", "**Roan red**"],
+        [],
+    ))
+    return "\n".join(parts)
 
 
 def _rendered_tables(markdown: str):
@@ -21,7 +59,7 @@ def _rendered_tables(markdown: str):
 
 
 def test_ns01_source_tables_render_as_tables_even_with_blank_lines() -> None:
-    markdown = SOURCE.read_text(encoding="utf-8")
+    markdown = _synthetic_markdown()
     # The pattern intentionally has blank lines between pipe-table rows.
     tables = _rendered_tables(markdown)
     pattern_tables = [
@@ -48,7 +86,7 @@ def test_colorways_are_named_colored_swatches() -> None:
 
 
 def test_colorway_markup_is_converted_to_one_labeled_swatch_row() -> None:
-    markdown = SOURCE.read_text(encoding="utf-8")
+    markdown = _synthetic_markdown()
     swatch_tables = [
         table for table in _rendered_tables(markdown)
         if len(table._cellvalues) == 1
@@ -65,7 +103,7 @@ def test_inline_emphasis_can_wrap_a_code_span_without_unbalanced_tags() -> None:
 
 
 def test_long_table_repeats_header_on_continuation_pages() -> None:
-    markdown = SOURCE.read_text(encoding="utf-8")
+    markdown = _synthetic_markdown()
     flow = parse(markdown, 500)
     head = next(
         item for item in flow

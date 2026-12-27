@@ -11,6 +11,9 @@
     },
     "release-pdfs": {
       "count": 34
+    },
+    "pattern-masters": {
+      "count": 19
     }
   },
   "files": [
@@ -300,6 +303,158 @@
       "sha256": "b40cd36c99ea4ca214c6be21669f50c6a77f7992d019c9dcd90b378adf05bafb",
       "groups": [
         "release-pdfs"
+      ]
+    },
+    {
+      "path": "patterns/01_Hamish_the_Highland_Cow.md",
+      "size_bytes": 17834,
+      "sha256": "3b2cd53ce9c5c3cf92e10c5b9996a2d65275399ce83c1f6d03e87f2f2f44a4e9",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/02_Kawaii_Halloween_Mini_Set.md",
+      "size_bytes": 16704,
+      "sha256": "f76821428f503e48a5c1161932f1ede5da47d1aac5c7112643b9eb2738ef0e86",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/03_Axel_the_Axolotl.md",
+      "size_bytes": 13881,
+      "sha256": "8bfec461e5b22a22f357bcd670fdddff0d54f985d34ed34c9d95e60121e53af7",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/04_Coco_the_Capybara.md",
+      "size_bytes": 14918,
+      "sha256": "a48dd00fe73506a0dbcadf01207753474309fd593e9ca2056ecc1ae25932386c",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/05_Little_Duck_Plushie.md",
+      "size_bytes": 9561,
+      "sha256": "905ab8869a687209847ec455360838c4c043dfffe7c4ef56ee174451bf763ebf",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/06_Momo_the_Loaf_Cat.md",
+      "size_bytes": 10452,
+      "sha256": "f2a902a9b432d5f7d995035efffeee9e72588cc0c4fc699730cece17d9500d29",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/07_Pocket_Positivity_Trio.md",
+      "size_bytes": 9591,
+      "sha256": "7fd37b96e2fc93c172465aa830dba4cb44bad2a6c4c8f907ab976b4436e2f76d",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/08_Ember_the_Baby_Dragon.md",
+      "size_bytes": 14225,
+      "sha256": "e7265b9633fcc9b555b64fcbd8cb3fde1a18d34fc1f95afe34cfa97d97b94df3",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/09_Shelby_the_Sea_Turtle_Bag_Charm.md",
+      "size_bytes": 8844,
+      "sha256": "ff5adfaeb8d5ef3c89b4951275e22a3e82864bf1ab729db4bb322ac037542bd3",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/10_Willow_the_Bunny_Lovey.md",
+      "size_bytes": 9659,
+      "sha256": "e27f0f6987eeaea86341b07c9b6863c9f698990fd5eab746a87304e048607bd5",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/11_No-Sew_Christmas_Gnome.md",
+      "size_bytes": 11809,
+      "sha256": "6db47b0a048fbf2a752e5099c7b97a441aaa0244d7a404b81b6a778b00afb748",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/12_Bobble_Christmas_Tree.md",
+      "size_bytes": 12433,
+      "sha256": "cd370081353b70019a8bd5b9bccbd0857328288e36ddcc94e632c73634a72e20",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/13_Christmas_Ornament_Bundle.md",
+      "size_bytes": 12382,
+      "sha256": "c09ab3c856b326ab05c70c8058deec9cc03b53c0652f2f30ddd58d39cce16526",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/14_Bobble_Snowflake_Tree_Skirt.md",
+      "size_bytes": 22369,
+      "sha256": "491aae44a8e8e4c454d3340d92ba5cd71e6a824f815c67879fdcf868f4700af8",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/15_Interchangeable_Christmas_Wreath.md",
+      "size_bytes": 10712,
+      "sha256": "c3afa0861db49acd3f8cde31a6b6fa59c372c245d81864231b94815ac81f23f6",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/16_Crochet_Mini_Stocking_Advent_Garland.md",
+      "size_bytes": 17437,
+      "sha256": "b0ddf5ebee600205dfa4c576fb121b80d9e996d28d243a211c67163a100c495c",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "patterns/17_Year_of_the_Fire_Goat_2027_Plushie_Set.md",
+      "size_bytes": 28512,
+      "sha256": "1d284771cdb51db47d57149491459abf80bf298ed6bda15bc49bed831cb02402",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "reviews/abyssal-leviathan/abyssal-leviathan-ORIGINAL.md",
+      "size_bytes": 5315,
+      "sha256": "45129609f91c7b71d312c6cf9d0cc1390b5655aa6284bf1d01103b68bd166831",
+      "groups": [
+        "pattern-masters"
+      ]
+    },
+    {
+      "path": "reviews/abyssal-leviathan/abyssal-leviathan-CORRECTED.md",
+      "size_bytes": 11345,
+      "sha256": "99f9c4fa11d64a5f7e99f9dfb02d9965747c672ce3342ad1411c47e1d15caeea",
+      "groups": [
+        "pattern-masters"
       ]
     }
   ]

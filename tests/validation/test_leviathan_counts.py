@@ -1,12 +1,29 @@
 """Construction-aware count regression tests for the Leviathan review fixtures."""
 
+import os
 from pathlib import Path
+
+import pytest
 
 from crochet_checker.validation.text_counts import validate_stitch_counts_text
 from crochet_checker.validation.validator import validate_pattern
 
 
-FIXTURES = Path(__file__).parents[2] / "reviews" / "abyssal-leviathan"
+def _fixtures_dir() -> Path:
+    raw = os.environ.get("CROCHET_RELEASE_INPUT_CACHE", "")
+    cache = Path(raw).expanduser() if raw else None
+    cached = cache / "reviews" / "abyssal-leviathan" if cache else None
+    if cached is not None and cached.is_dir():
+        return cached
+    return Path(__file__).parents[2] / "reviews" / "abyssal-leviathan"
+
+
+FIXTURES = _fixtures_dir()
+if not (FIXTURES / "abyssal-leviathan-ORIGINAL.md").is_file():
+    pytest.skip(
+        "leviathan fixtures not present (repo or release-input cache)",
+        allow_module_level=True,
+    )
 
 
 def _fixture(name: str) -> str:

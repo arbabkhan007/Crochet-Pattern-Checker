@@ -128,4 +128,4 @@ These are regression examples, not independent craft review or proof of general 
 python -m pytest -q
 ```
 
-`tests/test_span.py` includes 5,000 generated sentence cases. That is synthetic test coverage, not evidence of broad real-pattern performance or 5,000 independent rules. The `learning_pairs/` files are regression probes; they are not a substitute for independent human craft review.
+`tests/test_span.py` includes 5,000 generated sentence cases. That is synthetic test coverage, not evidence of broad real-pattern performance or 5,000 independent rules. Synthetic probes are not a substitute for independent human craft review.

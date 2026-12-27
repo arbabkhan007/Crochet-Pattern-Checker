@@ -41,9 +41,17 @@ def exactly_one(paths: list[Path], description: str) -> Path:
     return paths[0]
 
 
+def _markdown_master(cache_root: Path, glob: str, description: str) -> Path:
+    """Canonical Markdown masters live in the external cache (Round 15: no
+    longer in the checkout); fall back to an in-repo copy when present."""
+    cached = sorted((cache_root / "patterns").glob(glob))
+    if cached:
+        return exactly_one(cached, description)
+    return exactly_one(sorted((REPO_ROOT / "patterns").glob(glob)), description)
+
+
 def ns01_ns15_members(cache_root: Path) -> dict[str, Path]:
     release = cache_root / "release"
-    patterns = REPO_ROOT / "patterns"
     members: dict[str, Path] = {}
     for number in range(1, 16):
         code = f"NS{number:02d}"
@@ -55,9 +63,8 @@ def ns01_ns15_members(cache_root: Path) -> dict[str, Path]:
             sorted(release.glob(f"{code}_*_PRINTER_SAVER.pdf")),
             f"{code} printer-saver release PDF",
         )
-        markdown = exactly_one(
-            sorted(patterns.glob(f"{number:02d}_*.md")),
-            f"{code} canonical Markdown master",
+        markdown = _markdown_master(
+            cache_root, f"{number:02d}_*.md", f"{code} canonical Markdown master"
         )
         members[f"01_COLOURFUL_PDFS/{colour.name}"] = colour
         members[f"02_BLACK_AND_WHITE_PRINT_PDFS/{printer.name}"] = printer
@@ -69,7 +76,6 @@ def ns01_ns15_members(cache_root: Path) -> dict[str, Path]:
 
 def ns16_ns17_members(cache_root: Path) -> dict[str, Path]:
     release = cache_root / "release"
-    patterns = REPO_ROOT / "patterns"
     members = {
         "Full_Colour_PDFs/NS16_Crochet_Mini_Stocking_Advent_Garland_Crochet_Pattern.pdf": release
         / "NS16_Crochet_Mini_Stocking_Advent_Garland_Crochet_Pattern.pdf",
@@ -79,10 +85,12 @@ def ns16_ns17_members(cache_root: Path) -> dict[str, Path]:
         / "NS16_Crochet_Mini_Stocking_Advent_Garland_PRINTER_SAVER.pdf",
         "Printer_Saver_PDFs/NS17_Year_of_the_Fire_Goat_2027_Plushie_Set_PRINTER_SAVER.pdf": release
         / "NS17_Year_of_the_Fire_Goat_2027_Plushie_Set_PRINTER_SAVER.pdf",
-        "Markdown_Masters/16_Crochet_Mini_Stocking_Advent_Garland.md": patterns
-        / "16_Crochet_Mini_Stocking_Advent_Garland.md",
-        "Markdown_Masters/17_Year_of_the_Fire_Goat_2027_Plushie_Set.md": patterns
-        / "17_Year_of_the_Fire_Goat_2027_Plushie_Set.md",
+        "Markdown_Masters/16_Crochet_Mini_Stocking_Advent_Garland.md": _markdown_master(
+            cache_root, "16_*.md", "NS16 canonical Markdown master"
+        ),
+        "Markdown_Masters/17_Year_of_the_Fire_Goat_2027_Plushie_Set.md": _markdown_master(
+            cache_root, "17_*.md", "NS17 canonical Markdown master"
+        ),
     }
     missing = [str(path) for path in members.values() if not path.is_file()]
     if missing:
@@ -163,7 +171,7 @@ def main() -> int:
             os.environ.get("CROCHET_RELEASE_INPUT_CACHE", DEFAULT_CACHE)
         )
         cache_root = validate_external_cache(cache_arg)
-        if not (REPO_ROOT / "pyproject.toml").is_file() or not (REPO_ROOT / "patterns").is_dir():
+        if not (REPO_ROOT / "pyproject.toml").is_file():
             raise RuntimeError(f"does not look like a repository checkout: {REPO_ROOT}")
 
         subprocess.run(

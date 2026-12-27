@@ -33,7 +33,7 @@ def test_archives_under_src_are_flagged():
 def test_archives_outside_src_are_allowed():
     # Product deliverable bundles are legitimate repository content.
     assert hygiene.find_offenders([
-        "final_patterns/novality-all-15-patterns-md.zip",
+        "archive/bundle.zip",
         "docs/bundle.zip",
         "src/crochet_checker/parser/lexer.py",
         "README.md",

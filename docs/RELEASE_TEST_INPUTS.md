@@ -10,7 +10,7 @@ From the repository root, run:
 python3 tools/run_tests_with_release_inputs.py tests/ -q --tb=short
 ```
 
-On the first run it downloads 36 files (about 19.1 MB) from the immutable reviewed source commit and verifies each file's SHA-256 and exact byte size. It builds the two collection ZIPs in the external cache from those pinned PDFs plus the **current checkout's Markdown masters**, verifies ZIP CRCs and byte-identical members, then runs pytest. Later runs re-verify cached inputs without downloading them again.
+On the first run it downloads 55 files (about 19.3 MB) from the immutable reviewed source commit and verifies each file's SHA-256 and exact byte size. It builds the two collection ZIPs in the external cache from those pinned PDFs plus the pinned Markdown masters in the cache (Round 15 moved the masters out of the checkout into the checksum-pinned cache), verifies ZIP CRCs and byte-identical members, then runs pytest. Later runs re-verify cached inputs without downloading them again.
 
 The test runner does not copy or symlink images, release PDFs, or ZIPs into the Git checkout. The `ns01_pdf_model.py` image paths and the two archive tests use `CROCHET_RELEASE_INPUT_CACHE`; the archive integrity and byte-identity assertions remain active. The image QA still checks actual pixel dimensions/effective DPI and retains its human-review `HOLD` requirements.
 
@@ -42,7 +42,7 @@ python3 tools/fetch_release_test_inputs.py --group ns01-images
 python3 tools/fetch_release_test_inputs.py --group release-pdfs
 ```
 
-The groups are two NS01 concept images (4,755,596 bytes) and 34 release PDFs (14,318,869 bytes). The files are pinned to repository commit `9dbdfab5cf05e68a2136897f9739a0d81cc54114`; no mutable branch or tag is used.
+The groups are two NS01 concept images (4,755,596 bytes), 34 release PDFs (14,318,869 bytes), and 19 pattern masters — the 17 canonical Markdown patterns plus the 2 abyssal-leviathan review fixtures (257,983 bytes). The files are pinned to repository commit `9dbdfab5cf05e68a2136897f9739a0d81cc54114`; no mutable branch or tag is used.
 
 ## Prepare only / run the image QA
 
