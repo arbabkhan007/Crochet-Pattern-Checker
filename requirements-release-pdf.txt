@@ -1,8 +1,8 @@
 # Branded customer-pattern composition
-Pillow>=10.0,<12
+Pillow>=12.0.0
 reportlab>=4.2,<5
 
 # PDF postflight, text/metadata inspection, and all-page render review
-pypdf>=5.0,<6
+pypdf>=6.0.0
 PyMuPDF>=1.24,<2
 jsonschema>=4.23,<5

@@ -6,10 +6,10 @@ def extract_text_from_pdf(pdf_path: str) -> str:
     if not pdf_file.exists():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
     try:
-        import PyPDF2
+        import pypdf
 
         with open(pdf_file, "rb") as f:
-            reader = PyPDF2.PdfReader(f)
+            reader = pypdf.PdfReader(f)
             if reader.is_encrypted:
                 raise ValueError("PDF is encrypted")
             text_parts = []
@@ -19,7 +19,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
                     text_parts.append(page_text)
             return "\n\n".join(text_parts)
     except ImportError:
-        raise ImportError("Install PyPDF2: pip install PyPDF2") from None
+        raise ImportError("Install pypdf: pip install pypdf") from None
 
 
 def is_pdf_file(file_path: str) -> bool:

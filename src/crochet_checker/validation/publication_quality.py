@@ -353,7 +353,7 @@ def audit_publication_quality(
                         header = stream.read(5)
                     if header != b"%PDF-":
                         raise ValueError("PDF header is missing")
-                    from PyPDF2 import PdfReader
+                    from pypdf import PdfReader
 
                     reader = PdfReader(str(path))
                     if reader.is_encrypted:

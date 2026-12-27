@@ -90,7 +90,7 @@ def _mock_pdf_dependencies(monkeypatch, tmp_path: Path) -> Path:
     pdf_path = tmp_path / "tiny-ornament.pdf"
     pdf_path.write_bytes(b"%PDF-1.7\nunit test fixture\n")
     monkeypatch.setitem(
-        sys.modules, "PyPDF2", types.SimpleNamespace(PdfReader=_FakePdfReader)
+        sys.modules, "pypdf", types.SimpleNamespace(PdfReader=_FakePdfReader)
     )
     from crochet_checker.utils import pdf_reader
 

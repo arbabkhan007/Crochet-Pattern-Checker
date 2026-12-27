@@ -3,8 +3,8 @@ pydantic>=2.0.0
 click>=8.1.0
 rich>=13.0.0
 
-# PDF support
-PyPDF2>=3.0.0
+# PDF support (pypdf replaces the deprecated, vulnerable PyPDF2)
+pypdf>=6.0.0
 weasyprint>=60.0.0
 
 # Web/API dependencies

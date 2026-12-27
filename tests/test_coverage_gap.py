@@ -181,7 +181,7 @@ def test_markdown_and_pdf_and_progress(tmp_path):
     assert "magic ring" in clean and "guide" in clean
     assert "Hat" in parse_markdown_pattern(str(markdown))
 
-    from PyPDF2 import PdfWriter
+    from pypdf import PdfWriter
 
     plain = tmp_path / "plain.pdf"
     writer = PdfWriter()
