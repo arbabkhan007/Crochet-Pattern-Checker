@@ -1,11 +1,16 @@
 """Measure checker accuracy on the labelled example patterns in examples/.
 
-Phase 1.3/1.4 harness: the labelled set below is the small corpus this
-repository already ships (README regression examples). It is *not* yet
-the 50-pattern, crocheter-marked real-world set — collecting permitted
-patterns and having a crocheter mark the true errors is human work;
-new labelled patterns should be added to LABELS (and the examples
-folder) as they are sourced, without changing the measurement code.
+Phase 1.3/1.4 harness, following docs/pattern-collection-kit.md:
+target mix of 50 patterns (amigurumi 15, multi-piece 10, flat rows 10,
+joined rounds 10, short rows 5; about 30 correct, 20 broken),
+permission requested from each designer, true errors marked by a
+crocheter before seeing checker output. Private-only patterns stay
+outside the repository, patterns are never edited to make the checker
+pass, and 15 patterns are kept unseen as a holdout reported separately.
+The labelled set below is the small corpus this repository already
+ships (README regression examples); new permitted patterns should be
+added to LABELS (and examples/) as they are sourced, without changing
+the measurement code.
 
 Rates:
 - false-error rate: patterns labelled correct that the checker reports
