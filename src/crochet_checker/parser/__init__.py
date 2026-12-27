@@ -1,5 +1,3 @@
-from .parser import CrochetParser, ParseError, parse_pattern
-
 """
 Parser package - AST-based pattern parsing and unrolling
 
@@ -10,6 +8,7 @@ Pipeline (per 4-pattern audit):
   4. RecursiveLoopUnroller         -> flat array of atomic operations
 """
 
+from .parser import CrochetParser, ParseError, parse_pattern
 from .ast_builder import (
     ASTBuilder,
     ConstructionMode,

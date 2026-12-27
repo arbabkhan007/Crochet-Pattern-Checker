@@ -62,6 +62,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["F401", "F841", "SIM115"]
+# Archived one-off scripts moved out of the repo root; kept as-is for
+# reference, not held to the project lint rules.
+"tools/legacy/**" = ["B905"]
 "src/crochet_checker/__init__.py" = ["F401"]
 "src/crochet_checker/**/__init__.py" = ["F401"]
 

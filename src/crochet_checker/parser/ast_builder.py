@@ -1,8 +1,8 @@
-import re
-
 """
 AST Builder - Builds PatternNode -> PieceNode -> Round/RowNode hierarchy
 """
+
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 

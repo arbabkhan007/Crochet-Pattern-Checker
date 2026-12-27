@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import math
+import sys
+from pathlib import Path
 
 import pytest
 
-from pattern_2d_visualizer import Pattern2DVisualizer, parse_stated_round_counts
-from pattern_3d_viewer import DISCLAIMER, Pattern3DViewer
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "legacy"))
+from pattern_2d_visualizer import Pattern2DVisualizer, parse_stated_round_counts  # noqa: E402
+from pattern_3d_viewer import DISCLAIMER, Pattern3DViewer  # noqa: E402
 
 
 PLAIN_ROUNDS = """Round 1: 6 sc into magic ring (6)
