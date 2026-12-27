@@ -608,6 +608,21 @@ class CrochetParser:
                     instructions[-1].stated_stitch_count = join_count
                 continue
             inst = self._parse_single_instruction(part)
+            if (
+                inst
+                and not inst.operations
+                and re.match(r"(?:do\s+not\s+turn|turn)\b", part, flags=re.IGNORECASE)
+            ):
+                # A turn-direction sentence ("DO NOT TURN. (3)") carries no
+                # countable operation; its stated total belongs to the
+                # instruction before it, as with a join sentence.
+                if (
+                    inst.stated_stitch_count is not None
+                    and instructions
+                    and instructions[-1].stated_stitch_count is None
+                ):
+                    instructions[-1].stated_stitch_count = inst.stated_stitch_count
+                continue
             if inst:
                 instructions.append(inst)
 
@@ -632,7 +647,7 @@ class CrochetParser:
 
         # Split on period followed by space and what looks like a new instruction
         parts = re.split(
-            r"\.\s+(?=\d|\(|sc|dc|hdc|tr|ch|inc|dec|sl|skip|join|fasten)",
+            r"\.\s+(?=\d|\(|sc|dc|hdc|tr|ch|inc|dec|sl|skip|join|fasten|do\s+not\s+turn\b|turn\b)",
             text,
             flags=re.IGNORECASE,
         )
@@ -821,8 +836,17 @@ class CrochetParser:
     def _parse_clause_operations(self, clause: str) -> list[ParsedOperation]:
         """Parse one comma-separated clause into count-aware operations."""
         text = re.sub(r"^(?:then\s+)", "", clause.strip(), flags=re.IGNORECASE)
-        text = re.sub(r"^turn\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
-        if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
+        text = re.sub(r"^(?:do\s+not\s+turn|turn)\b\s*", "", text, flags=re.IGNORECASE).strip(" ,.")
+        # A trailing turn direction ("dec TURN", "dec. DO NOT TURN") is
+        # shaping prose, not part of the stitch clause; without removing
+        # it the anchored clause parsers drop the whole clause.
+        text = re.sub(
+            r"[\s.]+(?:do\s+not\s+turn|turn)(?:\s*\([^)]*\))?\s*\.?\s*$",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        ).strip(" ,.")
+        if not text or re.fullmatch(r"turn|to join|join|do\s+not\s+turn", text, flags=re.IGNORECASE):
             return []
         text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
         if re.match(r"join\b", text, flags=re.IGNORECASE):

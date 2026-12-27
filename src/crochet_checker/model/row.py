@@ -87,7 +87,7 @@ class Row(BaseModel):
                 if computed != inst.stated_stitch_count:
                     issues.append(
                         f"Instruction '{inst.source_text}' states "
-                        f"{inst.stated_stitch_count} stitches but operations "
+                        f"{inst.stated_stitch_count} {'stitch' if inst.stated_stitch_count == 1 else 'stitches'} but operations "
                         f"produce {computed}."
                     )
 
@@ -169,7 +169,7 @@ class Round(BaseModel):
                 if computed != inst.stated_stitch_count:
                     issues.append(
                         f"Instruction '{inst.source_text}' states "
-                        f"{inst.stated_stitch_count} stitches but operations "
+                        f"{inst.stated_stitch_count} {'stitch' if inst.stated_stitch_count == 1 else 'stitches'} but operations "
                         f"produce {computed}."
                     )
 

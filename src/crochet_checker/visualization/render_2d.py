@@ -121,7 +121,7 @@ class Render2D:
         lines.append(
             f'<text x="130" y="{y + 30}" text-anchor="middle" font-family="Arial" '
             f'font-size="12" font-weight="bold" fill="{color}">'
-            f"{status} | Score: {score}/100</text>"
+            f"{status} | Score: {f'{score}/100' if score is not None else 'withheld'}</text>"
         )
 
         # Error/warning counts

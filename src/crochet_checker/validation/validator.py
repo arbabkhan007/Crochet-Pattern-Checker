@@ -527,7 +527,7 @@ class ValidationReport:
     errors: list[str | _CompatFinding] = field(default_factory=list)
     warnings: list[str | _CompatFinding] = field(default_factory=list)
     stitch_count: int = 0
-    score: int = 100
+    score: int | None = 100
     overall_status: str = "PASS"
     stitch_counts: dict[tuple[str, int], int] = field(default_factory=dict)
     row_transitions: list[dict] = field(default_factory=list)
@@ -937,7 +937,7 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                         )
                         if plain:
                             message = (
-                                f"Round/row {round_label}: plain round received {previous} stitches "
+                                f"Round/row {round_label}: plain round received {previous} {'stitch' if previous == 1 else 'stitches'} "
                                 f"and has no increase or decrease, but states {stated}."
                             )
                         elif is_row:
@@ -945,27 +945,36 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                             # Round/row diagnostic below; downstream clients use
                             # the former wording to recognize row count conflicts.
                             message = (
-                                f"Row {round_label} states {stated} stitches, but operations "
+                                f"Row {round_label} states {stated} {'stitch' if stated == 1 else 'stitches'}, but operations "
                                 f"produce {computed}."
                             )
                         else:
                             message = (
                                 f"Round/row {round_label}: "
-                                f"stated {stated} stitches but operations produce {computed}"
+                                f"stated {stated} {'stitch' if stated == 1 else 'stitches'} but operations produce {computed}"
                             )
                         if message not in errors:
                             errors.append(message)
                             error_locations[message] = f"{item_kind} {number}"
 
+                # "DO NOT TURN" continues the same row; it is not a turn
+                # that leaves stitches behind.
+                turn_search_text = re.sub(
+                    r"\bdo\s+not\s+turn\b",
+                    "",
+                    str(getattr(item, "source_text", "")),
+                    flags=re.IGNORECASE,
+                )
                 if (
                     is_row
                     and available_at_start is not None
                     and available is not None
                     and available > 0
-                    and re.search(r"\bturn\b", str(getattr(item, "source_text", "")), re.IGNORECASE)
+                    and re.search(r"\bturn\b", turn_search_text, re.IGNORECASE)
                 ):
                     message = (
-                        f"Row {number} turns with {available} stitches unworked; "
+                        f"Row {number} turns with {available} "
+                        f"{'stitch' if available == 1 else 'stitches'} unworked; "
                         "check the short-row shaping."
                     )
                     if message not in warnings:
@@ -1125,6 +1134,11 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
         report.valid = False
         if not report.errors:
             report.overall_status = "NEEDS_REVIEW"
+            # Counts were assumed from the writer's stated totals rather
+            # than calculated, so no verified score exists to report.
+            # Withholding it avoids a misleading perfect score beside a
+            # needs-review status.
+            report.score = None
 
     report.findings = _build_finding_records(
         errors,

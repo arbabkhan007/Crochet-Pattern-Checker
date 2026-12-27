@@ -96,7 +96,7 @@ class ConsistencyValidator:
                                         validator="consistency",
                                         severity=Severity.WARNING,
                                         location=f"Round {r.round_number}",
-                                        message=f"Repeat block does not divide evenly: {total_produced} stitches across {inst.repeat_count} repeats.",
+                                        message=f"Repeat block does not divide evenly: {total_produced} {'stitch' if total_produced == 1 else 'stitches'} across {inst.repeat_count} repeats.",
                                     )
                                 )
 

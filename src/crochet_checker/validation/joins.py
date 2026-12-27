@@ -21,8 +21,8 @@ def validate_join_interface(interface: JoinInterface) -> list[str]:
             (
                 f"Join imbalance between {interface.parent_piece} and "
                 f"{interface.child_piece}: parent skipped "
-                f"{interface.skipped_parent_sts} stitches, but child left "
-                f"{interface.leftover_child_sts} unjoined stitches."
+                f"{interface.skipped_parent_sts} {'stitch' if interface.skipped_parent_sts == 1 else 'stitches'}, but child left "
+                f"{interface.leftover_child_sts} unjoined {'stitch' if interface.leftover_child_sts == 1 else 'stitches'}."
             )
         ]
     return []

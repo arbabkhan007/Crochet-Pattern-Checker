@@ -27,7 +27,7 @@ SKIPPED = (
 @dataclass
 class Verdict:
     status: str
-    score: int
+    score: int | None
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     engines_ran: list[str] = field(default_factory=list)
@@ -57,7 +57,7 @@ def verify_pattern(text: str) -> Verdict:
     report = validate_pattern(text)
     return Verdict(
         status=str(report.overall_status),
-        score=int(report.score),
+        score=None if report.score is None else int(report.score),
         errors=[str(getattr(item, "message", item)) for item in report.errors],
         warnings=[str(getattr(item, "message", item)) for item in report.warnings],
         engines_ran=list(dict.fromkeys([

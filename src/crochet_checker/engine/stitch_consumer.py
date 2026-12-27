@@ -178,8 +178,9 @@ class StitchConsumer:
         exhaustion = canvas.check_exhaustion()
 
         if not exhaustion["exhausted"] and not has_explicit_unworked:
+            unworked_count = exhaustion["unworked_count"]
             raise OrphanedStitchError(
-                f"{exhaustion['unworked_count']} stitches left unworked in Round {canvas.current_round}. "
+                f"{unworked_count} {'stitch' if unworked_count == 1 else 'stitches'} left unworked in Round {canvas.current_round}. "
                 f"Unworked indices: {exhaustion['unworked_indices']}"
             )
 

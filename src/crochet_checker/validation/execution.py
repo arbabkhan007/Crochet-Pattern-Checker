@@ -413,7 +413,7 @@ def interpret_item(
         trace.issues.append(
             ExecutionIssue(
                 "CPC.STITCH.OVERCONSUMPTION",
-                f"This row/round consumes {trace.stitches_consumed} stitches, "
+                f"This row/round consumes {trace.stitches_consumed} {'stitch' if trace.stitches_consumed == 1 else 'stitches'}, "
                 f"but only {initial_available or 0} "
                 f"{'foundation site' if foundation_mode and (initial_available or 0) == 1 else context_label} "
                 f"{'is' if (initial_available or 0) == 1 else 'are'} available.",
@@ -494,7 +494,7 @@ def interpret_item(
             trace.issues.append(
                 ExecutionIssue(
                     "CPC.STITCH.STATED_COUNT_MISMATCH",
-                    f"The row/round states {trace.declared_count} stitches, but countable stitch operations produce {trace.actual_stitches_produced}.",
+                    f"The row/round states {trace.declared_count} {'stitch' if trace.declared_count == 1 else 'stitches'}, but countable stitch operations produce {trace.actual_stitches_produced}.",
                     expected=trace.declared_count,
                     actual=trace.actual_stitches_produced,
                 )

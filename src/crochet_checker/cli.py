@@ -253,7 +253,8 @@ def _display(report, verbose=False):
     t = Text()
     t.append("Status: ", style="bold")
     t.append(status, style=f"bold {c}")
-    t.append(f"  |  Score: {report.score}/100", style="bold")
+    score_text = f"{report.score}/100" if report.score is not None else "withheld"
+    t.append(f"  |  Score: {score_text}", style="bold")
     console.print(Panel(t, title="Validation Report", border_style=c))
     table = Table(title="Summary")
     table.add_column("Check", style="cyan")
@@ -876,7 +877,8 @@ def report_cmd(pattern_file, output):
     report = validate_pattern(pattern)
     write_report(pattern, report, output)
     console.print(f"[green]Report written to: {output}[/green]")
-    console.print(f"  Status: {report.overall_status} | Score: {report.score}/100")
+    score_text = f"{report.score}/100" if report.score is not None else "withheld"
+    console.print(f"  Status: {report.overall_status} | Score: {score_text}")
 
 
 @cli.command("serve")

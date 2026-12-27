@@ -103,7 +103,7 @@ class PatternExplainer:
             f"Total {len(items)} rounds" if p.rounds else f"Total {len(items)} rows"
         )
         h.append("Not a measured size.")
-        h.append(f"Score: {r.score}/100")
+        h.append(f"Score: {r.score}/100" if r.score is not None else "Score: withheld (needs review)")
         return h
 
     def _recommendations(self, p, r, m):

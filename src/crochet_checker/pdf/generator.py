@@ -1185,6 +1185,7 @@ class PDFGenerator:
         """Generate validation report section."""
         status = report.overall_status
         score = report.score
+        score_text = f"{score}/100" if score is not None else "withheld"
         status_class = (
             "success"
             if "PASS" in status
@@ -1216,7 +1217,7 @@ class PDFGenerator:
 <h2>Validation Report</h2>
 <div class="info-box">
     <p><strong>Status:</strong> <span class="{status_class}">{status}</span></p>
-    <p><strong>Score:</strong> {score}/100</p>
+    <p><strong>Score:</strong> {score_text}</p>
     <p><strong>Errors:</strong> {len(report.errors)} | <strong>Warnings:</strong> {len(report.warnings)}</p>
 </div>
 {errors_html}
