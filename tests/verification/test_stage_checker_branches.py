@@ -300,6 +300,11 @@ def test_prose_frill_overfull_warning():
     assert any("Prose frill" in w and "3.0x full" in w for w in warnings), warnings
 
 
+def test_prose_frill_times_full_warning():
+    warnings = stages.prose_frill("Gather the frill so it is 3 times full.\n")
+    assert any("3 times full is above 2.5x" in w for w in warnings), warnings
+
+
 def test_prose_frill_within_limit_clean():
     warnings = stages.prose_frill(
         "20 stitches worked into 10 base stitches make a frill.\n"

@@ -79,6 +79,25 @@ def test_compare_programming_error_is_verified_fail(monkeypatch):
     assert "programming error" in result.detail
 
 
+def test_compare_unclassified_exception_is_verified_fail(monkeypatch):
+    class _UnclassifiedInputError(Exception):
+        pass
+
+    def raising_parse(text, pid="pattern"):
+        raise _UnclassifiedInputError("synthetic unclassified failure")
+
+    monkeypatch.setattr(corpus_module, "parse_pattern", raising_parse)
+    fx = _fixture(
+        "fx-unclassified",
+        "R1: mr 6\n",
+        {"status": "EXECUTION_ERROR", "per_round_endings": []},
+    )
+    result = _compare(fx)
+    assert result.status == Status.VERIFIED_FAIL.value
+    assert result.actual_status == "UNEXPECTED__UNCLASSIFIEDINPUTERROR"
+    assert "not a controlled" in result.detail
+
+
 # ---------------------------------------------------------------------------
 # Reference exception -> guard skipped (339-340)
 # ---------------------------------------------------------------------------

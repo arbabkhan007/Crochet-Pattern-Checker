@@ -13,6 +13,7 @@ the fork, so they stay unmeasured; that limit is reported, not hidden.
 """
 
 import multiprocessing as mp
+from types import SimpleNamespace
 
 import pytest
 
@@ -239,3 +240,196 @@ def test_run_isolated_engine_many_startup_failure_fails_closed():
             child.terminate()
             child.join(timeout=5.0)
             child.close()
+
+
+# ---------------------------------------------------------------------------
+# Round-10 teardown-guard branches: cleanup that itself fails must never
+# mask the real outcome. Real workers cannot be made to fail these calls on
+# demand, so small recording fakes pin each swallow.
+# ---------------------------------------------------------------------------
+
+class _TimeoutQueue:
+    """Queue whose get() always times out, like a stuck worker's."""
+
+    def get(self, timeout=None):
+        raise TimeoutError("worker never answered")
+
+    def close(self):
+        pass
+
+    def join_thread(self):
+        pass
+
+
+class _ResultQueue:
+    """Queue that immediately yields one worker result."""
+
+    def __init__(self, result):
+        self._result = result
+
+    def get(self, timeout=None):
+        return self._result
+
+    def close(self):
+        pass
+
+    def join_thread(self):
+        pass
+
+
+class _KillFailingProc:
+    def __init__(self):
+        self.terminated = False
+
+    def start(self):
+        pass
+
+    def terminate(self):
+        self.terminated = True
+
+    def kill(self):
+        raise RuntimeError("kill failed")
+
+    def join(self, timeout=None):
+        pass
+
+    def close(self):
+        pass
+
+
+class _StillAliveProc:
+    """Delivers a result, then refuses to exit until terminated."""
+
+    def __init__(self):
+        self.terminated = False
+
+    def start(self):
+        pass
+
+    def join(self, timeout=None):
+        pass
+
+    def is_alive(self):
+        return True
+
+    def terminate(self):
+        self.terminated = True
+
+    def close(self):
+        pass
+
+
+class _StubContext:
+    def __init__(self, queue, proc):
+        self._queue = queue
+        self._proc = proc
+
+    def Queue(self):
+        return self._queue
+
+    def Process(self, target=None, args=()):
+        return self._proc
+
+
+def test_start_failure_with_broken_queue_close_still_reports(monkeypatch):
+    # _run start-fail path: q.close() raising must not mask STARTUP_FAIL.
+    ctx = _StubContext(_RaisingQueue(), _StartFailingProc())
+    monkeypatch.setattr(timeout_mod.mp, "get_context", lambda method: ctx)
+    result = run_isolated_engine(VALID, exec_timeout=5.0, spawn=True)
+    assert result.status == "STARTUP_FAIL"
+    assert "cannot start worker" in result.error
+
+
+def test_timeout_with_failing_kill_still_reports_timeout(monkeypatch):
+    # _run timeout path: proc.kill() raising must not mask TIMEOUT.
+    proc = _KillFailingProc()
+    ctx = _StubContext(_TimeoutQueue(), proc)
+    monkeypatch.setattr(timeout_mod.mp, "get_context", lambda method: ctx)
+    result = run_isolated_engine(VALID, exec_timeout=5.0, spawn=True)
+    assert result.status == "TIMEOUT"
+    assert proc.terminated
+
+
+def test_success_with_lingering_worker_terminates_it(monkeypatch):
+    # _run success path: a worker still alive after delivering its result
+    # is terminated, and the SUCCESS payload is still reported.
+    proc = _StillAliveProc()
+    queue = _ResultQueue(("ok", 7, "VERIFIED_PASS", []))
+    ctx = _StubContext(queue, proc)
+    monkeypatch.setattr(timeout_mod.mp, "get_context", lambda method: ctx)
+    result = run_isolated_engine(VALID, exec_timeout=5.0, spawn=True)
+    assert result.status == "SUCCESS"
+    assert result.payload == 7
+    assert result.verdict == "VERIFIED_PASS"
+    assert proc.terminated
+
+
+@requires_fork
+def test_run_startup_fail_wrapper_reports_dead_worker():
+    from crochet_checker.verification.timeout import run_startup_fail
+
+    # The injected-failure worker dies immediately; the parent can only
+    # observe the missing answer at the exec timeout -- TIMEOUT, no orphans,
+    # never a silent SUCCESS.
+    result = run_startup_fail(spawn=False)
+    assert result.status == "TIMEOUT"
+    assert result.orphan_processes == 0
+
+
+@requires_fork
+def test_worker_session_respawn_failure_is_swallowed(monkeypatch):
+    session = _WorkerSession(spawn=False, startup_timeout=5.0)
+    try:
+        def failing_start():
+            raise RuntimeError("respawn failed")
+
+        session._start = failing_start  # instance-level fault injection
+        result = session.run_one(VALID, exec_timeout=0.0)
+        assert result.status == "TIMEOUT"
+    finally:
+        session.close()
+
+
+@requires_fork
+def test_worker_session_close_swallows_failed_shutdown_put():
+    session = _WorkerSession(spawn=False, startup_timeout=0.5)
+    session._req_q = _RaisingQueue()  # put(None) will raise AttributeError
+    orphans = session.close()
+    assert orphans == 0
+    assert mp.active_children() == []
+
+
+def test_worker_session_close_swallows_dead_proc_close_failure():
+    session = object.__new__(_WorkerSession)
+    session._startup_timeout = 1.0
+    session._req_q = SimpleNamespace(put=lambda item: None)
+    session._res_q = None
+
+    class _DeadProc:
+        def join(self, timeout=None):
+            pass
+
+        def is_alive(self):
+            return False
+
+        def close(self):
+            raise RuntimeError("proc already closed")
+
+    session._proc = _DeadProc()
+    orphans = session.close()
+    assert session._proc is None
+    assert orphans == len(mp.active_children())
+
+
+def test_worker_session_start_swallows_broken_queue_close():
+    # _start first closes stale queues; a failure there (here: missing
+    # attributes on a bare instance) must not abort the fresh start.
+    session = object.__new__(_WorkerSession)
+    session._startup_timeout = 1.0
+    ready_q = _ResultQueue(("ready",))
+    proc = _StartFailingProc.__new__(_StartFailingProc)
+    proc.start = lambda: None
+    session._ctx = _StubContext(ready_q, proc)
+    session._start()
+    assert session._req_q is ready_q
+    assert session._proc is proc
