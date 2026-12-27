@@ -196,7 +196,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--group",
-        choices=("ns01-images", "release-pdfs", "all"),
+        choices=("ns01-images", "release-pdfs", "pattern-masters", "all"),
         default="all",
         help="which input group to fetch (default: all)",
     )
@@ -223,7 +223,7 @@ def main() -> int:
         )
         cache_root = validate_external_cache(requested_cache)
         selected_groups = (
-            {"ns01-images", "release-pdfs"}
+            {"ns01-images", "release-pdfs", "pattern-masters"}
             if args.group == "all"
             else {args.group}
         )
