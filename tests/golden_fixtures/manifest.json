@@ -7,7 +7,7 @@
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "61dba3ca88bf11744e7f26239548a9ff40b111a23fe6103c14c6efd16e5e7f7e"
+      "sha256": "bc30396e7e64764858e8359d1c59f96d0d777a58621f349b8145ebdd640ea944"
     },
     {
       "path": "src/crochet_checker/validation/count_assessment.py",
@@ -15,7 +15,7 @@
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "bb81e28d2c63223016462ecf14843f98f900c38da30dd5f6419fb7af5babb1b3"
+      "sha256": "74d12d543b208937b935222c49526650fcbd287cf54e1135405a8c6671cfe23d"
     },
     {
       "path": "src/crochet_checker/validation/commercial_linters.py",
@@ -27,7 +27,7 @@
     },
     {
       "path": "src/crochet_checker/verification/stages.py",
-      "sha256": "ca1182b5a2fff11345e91d16b1aea03be80f7ce122ab5695ed0ffbfd9223a79c"
+      "sha256": "3ea897a181089064aca1299a6aaed07ce0a08df7041f551843af2f58540b0b2a"
     },
     {
       "path": "src/crochet_checker/verification/limits.py",
@@ -43,15 +43,15 @@
     },
     {
       "path": "src/crochet_checker/verification/span.py",
-      "sha256": "54ac8e6d1848939b17c6600b308eaf5aa52e24220b993f691c597a3bad6b7430"
+      "sha256": "f40b630f072739b6d3dd4bc3ff40d2983024059d4297e49a406240a15cfc0d88"
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "0132914071e4bddf8e70c88f93cd8e9f4adedf7e9c5c7c16bd36843a511112e7"
+      "sha256": "12bb8e94230b166791909a279ff9f5e201586452c1839985d766b04d491b624f"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",
-      "sha256": "0156fae2fca08c78cbfb87ada82a512be3e1f758e9805821c81303aa0faf9967"
+      "sha256": "d80e87743be5d45d31dba626ee83baef91623479e8470dfcd62479b2c1d456d4"
     },
     {
       "path": "src/crochet_checker/parser/normalizer.py",
@@ -75,11 +75,11 @@
     },
     {
       "path": "src/crochet_checker/ast/unroller.py",
-      "sha256": "b0aec19a2d7f590d3ce7fed8ab78776bd9b23f6c50db9659ae0f0330e9b8c559"
+      "sha256": "87b1806c6130ab55ad4e13ac5e64818e8610f2d6b5f89214c10795a627db5384"
     },
     {
       "path": "src/crochet_checker/engine/state_machine.py",
-      "sha256": "272893873f9dfae500f712f77d0727c261c7f38ae936197dfa265d9cb1032661"
+      "sha256": "8fa6d95658886f81c4709b02a80d4596e7d765bb72325dd192cb577d41e73028"
     },
     {
       "path": "src/crochet_checker/engine/assembly_graph.py",
