@@ -144,8 +144,8 @@ def generate_pdf_html(pattern, validation_report=None, config: "PDFConfig | None
         el.append("</table>")
 
     # ---- instructions ----
-    el.append(f"<h2>Instructions</h2>")
-    for i, r in enumerate(items):
+    el.append("<h2>Instructions</h2>")
+    for _i, r in enumerate(items):
         num = r.round_number if hasattr(r, "round_number") else r.row_number
         stated = None
         for inst in r.instructions:

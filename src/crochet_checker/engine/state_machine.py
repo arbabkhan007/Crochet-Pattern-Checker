@@ -103,7 +103,7 @@ class StateMachine:
         # Turning chains add height but may or may not count as stitches
         if instruction.counts_as_stitch:
             # Add loops to canvas that count as stitches
-            for i in range(instruction.count):
+            for _i in range(instruction.count):
                 self.canvas.append(
                     Loop(
                         index=len(self.canvas),

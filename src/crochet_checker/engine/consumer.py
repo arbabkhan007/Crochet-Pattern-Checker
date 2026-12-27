@@ -203,10 +203,10 @@ class StitchConsumer:
         result = {
             "round": round_number,
             "total_loops": len(
-                [l for l in self.loops.values() if l.round_number == round_number]
+                [loop for loop in self.loops.values() if loop.round_number == round_number]
             ),
             "unworked_count": len(unworked),
-            "unworked_loops": [l.loop_id for l in unworked],
+            "unworked_loops": [loop.loop_id for loop in unworked],
             "exhausted": len(unworked) == 0,
         }
 
@@ -220,11 +220,11 @@ class StitchConsumer:
 
     def get_round_summary(self, round_number: int) -> dict:
         """Get summary of a specific round"""
-        round_loops = [l for l in self.loops.values() if l.round_number == round_number]
+        round_loops = [loop for loop in self.loops.values() if loop.round_number == round_number]
 
         state_counts = {}
         for state in LoopLifecycleState:
-            count = len([l for l in round_loops if l.state == state])
+            count = len([loop for loop in round_loops if loop.state == state])
             state_counts[state.value] = count
 
         return {
@@ -241,7 +241,7 @@ class StitchConsumer:
         """Get overall summary of all loops"""
         state_counts = {}
         for state in LoopLifecycleState:
-            count = len([l for l in self.loops.values() if l.state == state])
+            count = len([loop for loop in self.loops.values() if loop.state == state])
             state_counts[state.value] = count
 
         return {

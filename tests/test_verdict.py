@@ -59,7 +59,6 @@ def test_unparsed_row_requires_review_instead_of_a_clean_pass():
     assert parser_finding["location"] == "Line 2"
     assert parser_finding["source_line"] == text.splitlines()[1]
 
-    from crochet_checker.validation.validator import validate_pattern
 
     report = validate_pattern(text)
     assert report.overall_status == "NEEDS_REVIEW"

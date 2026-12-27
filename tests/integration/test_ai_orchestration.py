@@ -131,7 +131,7 @@ def test_every_role_executes_with_its_own_explicit_prompt():
         assert prompt in set(ROLE_PROMPTS.values())
     # Prompts were actually paired with the matching responsibility text.
     for a in adapters.values():
-        for system, user in zip(a.system_prompts, a.user_prompts):
+        for system, user in zip(a.system_prompts, a.user_prompts, strict=True):
             payload = json.loads(user)
             assert payload["responsibility"] == system
             assert payload["role"] in ROLE_PROMPTS

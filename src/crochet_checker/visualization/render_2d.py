@@ -152,7 +152,7 @@ class Render2D:
 
         items = pattern.rounds or pattern.rows
         ty = y + 20
-        for i, r in enumerate(items[:20]):  # Limit to 20 rounds for display
+        for _i, r in enumerate(items[:20]):  # Limit to 20 rounds for display
             num = r.round_number if hasattr(r, "round_number") else r.row_number
             label = "Round" if hasattr(r, "round_number") else "Row"
             text = _escape_xml(r.source_text[:80])

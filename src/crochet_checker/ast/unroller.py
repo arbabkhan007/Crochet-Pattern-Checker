@@ -289,10 +289,7 @@ if __name__ == "__main__":
     print("\n✅ AST Unroller working!")
 
 # Legacy compatibility alias.
-try:
-    Unroller
-except NameError:
-    Unroller = ASTUnroller
+Unroller = ASTUnroller
 
 
 # Legacy compatibility API.

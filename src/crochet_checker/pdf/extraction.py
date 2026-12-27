@@ -14,12 +14,12 @@ import io
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
+from crochet_checker.verification.engine import verify_text
+from crochet_checker.verification.models import EngineTrace
+
 # Spec §20 limits.
 MAX_PDF_BYTES = 20 * 1024 * 1024  # 20 MB
 MAX_PAGES = 500
-
-from crochet_checker.verification.engine import verify_text
-from crochet_checker.verification.models import EngineTrace
 
 
 @dataclass

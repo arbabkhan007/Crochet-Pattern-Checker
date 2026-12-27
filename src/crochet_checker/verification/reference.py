@@ -445,7 +445,7 @@ def compare_normalized(engine_trace, independent: IndependentResult) -> Tuple[bo
     r_steps = independent.steps
     if len(e_steps) != len(r_steps):
         diffs.append(f"step count: engine={len(e_steps)} ref={len(r_steps)}")
-    for i, (es, rs) in enumerate(zip(e_steps, r_steps)):
+    for i, (es, rs) in enumerate(zip(e_steps, r_steps, strict=False)):
         if es.operation != rs.op:
             diffs.append(f"step[{i}] op: engine={es.operation} ref={rs.op}")
         if es.consume != rs.consume:

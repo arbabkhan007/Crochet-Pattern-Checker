@@ -25,8 +25,8 @@ class Vec3(BaseModel):
         return math.sqrt(self.x**2 + self.y**2 + self.z**2)
 
     def normalized(self):
-        l = self.length()
-        return Vec3(x=self.x / l, y=self.y / l, z=self.z / l) if l > 0 else Vec3()
+        length = self.length()
+        return Vec3(x=self.x / length, y=self.y / length, z=self.z / length) if length > 0 else Vec3()
 
 
 class Mesh(BaseModel):

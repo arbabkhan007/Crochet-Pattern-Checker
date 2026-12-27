@@ -11,7 +11,8 @@ from crochet_checker.ai_providers.consensus import AIClaim, AIConsensusChecker, 
 from crochet_checker.ast.nodes import InstructionNode
 from crochet_checker.engine.anchor_graph import AnchorNotFoundError, AnchorType, GlobalAnchorGraph
 from crochet_checker.engine.assembly_graph import AssemblyGraph, JoinType
-from crochet_checker.engine.canvas_queue import CanvasQueue, PostVsHeadLoopTracker, StitchStatus
+from crochet_checker.engine.canvas_queue import CanvasQueue, OrphanedStitchError as CanvasOrphanedStitchError, PostVsHeadLoopTracker, StitchStatus
+from crochet_checker.engine.consumer import InvalidOperationError
 from crochet_checker.engine.consumer import StitchConsumer as LoopConsumer
 from crochet_checker.engine.state_machine import StateMachine
 from crochet_checker.engine.stitch_consumer import StitchConsumer
@@ -290,7 +291,7 @@ def test_canvas_consumer_and_posts():
     canvas.canvas_pointer = len(canvas.elements) - 1
     assert consumer.consume_space(canvas, "ch_sp", 2).produced_count == 2
     canvas.initialize_round(2, 6)
-    with pytest.raises(Exception):
+    with pytest.raises(CanvasOrphanedStitchError):
         consumer.check_orphan_stitches(canvas)
     allowed = consumer.check_orphan_stitches(canvas, has_explicit_unworked=True)
     assert allowed["exhausted"] is False
@@ -360,7 +361,7 @@ def test_anchor_state_and_assembly_engines():
     assert loops.work_stitch(one.loop_id, 2) is True
     assert loops.skip_stitch(two.loop_id) is True
     cluster = loops.create_cluster(2, "dc")
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidOperationError):
         loops.consume_in_cluster([three.loop_id], cluster)
     assert loops.consume_in_cluster([three.loop_id, four.loop_id], cluster) is True
     assert loops.bridge_with_chain(two.loop_id) in (True, False)

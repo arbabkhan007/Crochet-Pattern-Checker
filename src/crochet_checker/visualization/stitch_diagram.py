@@ -293,7 +293,7 @@ def generate_stitch_count_chart(
 
     counts = []
     prev = 0
-    for i, r in enumerate(items):
+    for _i, r in enumerate(items):
         sc = r.computed_stitch_count
         if sc == 0:
             sc = r.compute_stitch_count_with_context(prev)

@@ -271,7 +271,7 @@ def test_aggregate_job_artifact_cannot_impersonate_matrix_artifact(tmp_path,
     # origin record genuinely produced by the aggregate job (attested too)
     op = pf.write_origin_record(
         art, label, pf.leg_env(env, label,
-                               **{"GITHUB_JOB": "machine-verification-aggregate"}))
+                               GITHUB_JOB="machine-verification-aggregate"))
     runner.sign(ap)
     runner.sign(op)
     probs = _authenticate(ap, env, runner, fetcher)

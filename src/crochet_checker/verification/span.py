@@ -8,10 +8,10 @@ line is not an instruction. A prohibition is not a defect.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 # Keep the larger cache for the generated 5,000-case span proof suite.
 re._MAXCACHE = 4096
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -2776,7 +2776,7 @@ def proof_cases() -> list[tuple[str, str, str, str]]:
     """5,000 wrong/corrected sentences. Cases, not extra stage names."""
     cases: list[tuple[str, str, str, str]] = []
     for start in range(1, 45):
-        for end in range(0, start + 1):
+        for end in range(start + 1):
             cases.append(
                 (
                     "increase direction",

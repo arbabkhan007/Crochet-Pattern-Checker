@@ -190,7 +190,7 @@ def category_for_engine_rule(rule_id: str) -> str:
     rule = (rule_id or "").lower()
     if rule.startswith("parse") or "unsupported" in rule or "ambiguous" in rule:
         return "instruction_clarity"
-    if rule.startswith("a12") or rule.startswith("a10") or rule.startswith("a11"):
+    if rule.startswith(("a12", "a10", "a11")):
         return "instruction_clarity"
     return "stitch_arithmetic"  # A1-A9 conservation/declared/closure/root-cause
 

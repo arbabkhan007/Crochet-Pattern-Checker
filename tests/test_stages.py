@@ -323,7 +323,8 @@ def test_a_closed_piece_is_not_worked_again():
     both_endings = "Fasten off and do not fasten off.\n"
     one_ending = "Do not fasten off.\nRound 1: 6 sc into magic ring (6)\n"
     quoted = "> Cinch shut.\n> Stuff the head.\nRound 1: 6 sc into magic ring (6)\n"
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "closed this piece" in blob(stuffed)
     assert "closed this piece" in blob(eyed)
     assert "closed this piece" in blob(continued)
@@ -340,7 +341,8 @@ def test_a_closed_piece_is_not_worked_again():
 
 
 def test_a_line_cannot_state_two_endings():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     two = "Round 2: sc in each st around (12 sts) (18 sts)\n"
     same = "Round 2: sc in each st around (12 sts) (12 sts)\n"
     shut = "Round 1: 6 sc into magic ring (6)\nCinch shut and leave the opening open.\n"
@@ -383,7 +385,8 @@ def test_a_line_cannot_state_two_endings():
 
 
 def test_a_contradiction_is_caught_in_any_sentence():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "different counts" in blob("Repeat six (5) times.\n")
     assert "different counts" not in blob("Repeat six (6) times.\n")
     assert "different counts" not in blob("Round one (6)\nRound 1: 6 sc into magic ring (6)\n")
@@ -418,7 +421,8 @@ def test_a_contradiction_is_caught_in_any_sentence():
 
 
 def test_nearby_wording_uses_the_same_rule():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "more than 1.5 mm" in blob("Use an H/8 (2.25 mm) hook.\n")
     assert "more than 1.5 mm" not in blob("Use an H/8 (5 mm) hook.\n")
     assert "more than 1.5 mm" not in blob("Use a 3.5 mm hook.\n")
@@ -446,7 +450,8 @@ def test_nearby_wording_uses_the_same_rule():
 
 
 def test_remaining_copied_rules_apply_in_any_sentence():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "plus 2" in blob("It needs a multiple of 6 plus 2, and the count is 21 stitches.\n")
     assert "plus 2" not in blob("Multiple of 6 plus 2, 20 stitches.\n")
     assert "same stitch" in blob("Increase and decrease in every stitch.\n")
@@ -488,7 +493,8 @@ def test_remaining_copied_rules_apply_in_any_sentence():
 
 
 def test_zero_and_word_gaps_are_named():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "does not terminate" in blob("Repeat until done.\n")
     assert "does not terminate" not in blob("Repeat until 6 stitches.\n")
     assert "does not cross" in blob("Cross a cable of 0 stitches.\n")
@@ -525,7 +531,8 @@ def test_zero_and_word_gaps_are_named():
 
 
 def test_other_wording_uses_the_same_rule():
-    blob = lambda text: " ".join(_messages(validate_pattern(text)))
+    def blob(text):
+        return " ".join(_messages(validate_pattern(text)))
     assert "more than 1.5 mm" in blob("Hook H/8 is 2.25 mm.\n")
     assert "more than 1.5 mm" not in blob("Hook H/8 is 5 mm.\n")
     assert "too short to turn" in blob("Ch 1, turn for dc.\n")

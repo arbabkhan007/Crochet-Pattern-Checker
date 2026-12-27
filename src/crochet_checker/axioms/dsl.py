@@ -180,7 +180,7 @@ def _eval(node: ast.AST, env: dict[str, Any]) -> Any:
         return _BINOPS[type(node.op)](_eval(node.left, env), _eval(node.right, env))
     if isinstance(node, ast.Compare):
         left = _eval(node.left, env)
-        for op, comparator in zip(node.ops, node.comparators):
+        for op, comparator in zip(node.ops, node.comparators, strict=True):
             right = _eval(comparator, env)
             if not _COMPAREOPS[type(op)](left, right):
                 return False

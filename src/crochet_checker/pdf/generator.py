@@ -223,7 +223,7 @@ class PDFGenerator:
                 raise ImportError(
                     f"WeasyPrint not installed. Saved HTML to {html_path}. "
                     f"Install with: pip install weasyprint"
-                )
+                ) from None
         else:
             Path(filepath).write_text(content, encoding="utf-8")
 

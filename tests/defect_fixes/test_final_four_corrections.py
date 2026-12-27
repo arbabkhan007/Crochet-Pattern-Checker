@@ -206,7 +206,7 @@ def test_missing_platform_evidence_still_incomplete_not_fail(tmp_path):
 # Defect 2 — P0: authenticated CI artifact provenance (unit + workflow wiring)
 # ===========================================================================
 
-import sys as _sys
+import sys as _sys  # noqa: E402
 _sys.path.insert(0, str(REPO_ROOT / "tests" / "verification"))
 import provenance_fakes as pf  # noqa: E402
 
@@ -321,7 +321,7 @@ def test_aggregate_job_cannot_impersonate_a_platform_artifact(tmp_path):
     ap2.write_text(json.dumps(doc2), encoding="utf-8")
     op2 = pf.write_origin_record(
         art, "linux", pf.leg_env(env2, "linux",
-                                 **{"GITHUB_JOB": "machine-verification-aggregate"}))
+                                 GITHUB_JOB="machine-verification-aggregate"))
     runner2.sign(ap2)
     runner2.sign(op2)
     probs2 = verify_mod._validate_provenance(

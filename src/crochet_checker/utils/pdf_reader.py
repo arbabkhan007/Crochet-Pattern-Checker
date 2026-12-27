@@ -19,7 +19,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
                     text_parts.append(page_text)
             return "\n\n".join(text_parts)
     except ImportError:
-        raise ImportError("Install PyPDF2: pip install PyPDF2")
+        raise ImportError("Install PyPDF2: pip install PyPDF2") from None
 
 
 def is_pdf_file(file_path: str) -> bool:

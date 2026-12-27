@@ -222,9 +222,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     i = 0
     while i < len(args):
         if args[i] in ("--corpus", "-c"):
-            corpus = args[i + 1]; i += 2
+            corpus = args[i + 1]
+            i += 2
         elif args[i] in ("--out", "-o"):
-            out = args[i + 1]; i += 2
+            out = args[i + 1]
+            i += 2
         else:
             i += 1
     report = build_report(corpus, out)

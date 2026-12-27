@@ -192,7 +192,8 @@ def reg_parser_rejects_malformed():
 def reg_independent_parser_separate():
     # The independent verifier must be a SEPARATE implementation: its own parser, and
     # no import of the production parser, engine, or operation registry.
-    import importlib, inspect
+    import importlib
+    import inspect
     ref = importlib.import_module("crochet_checker.verification.reference")
     src = inspect.getsource(ref)
     has_own_parser = ("def ref_parse_pattern" in src) and ("def _ref_tokenize" in src)
