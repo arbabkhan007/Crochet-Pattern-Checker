@@ -1,6 +1,7 @@
 """Command-line interface for the Crochet Pattern Checker."""
 
 import asyncio
+import copy
 import json
 import sys
 from pathlib import Path
@@ -33,6 +34,28 @@ def _json_ready(value):
 
 
 console = Console()
+
+
+def _combined_status(legacy_status: str, canonical_status: str) -> str:
+    """Reconcile the legacy and canonical verdicts into one headline status.
+
+    The canonical engine's own line is always shown as-is; this only
+    decides the headline status so the CLI never presents PASS beside a
+    canonical failure (or vice versa):
+
+    - legacy ERROR stays ERROR (the legacy checks cover counts the
+      canonical engine does not, e.g. joins/transitions);
+    - any canonical non-pass (VERIFIED_FAIL / EXECUTION_ERROR) without a
+      legacy ERROR becomes NEEDS_REVIEW -- the engines disagree, so the
+      checker is not entitled to claim the pattern passes;
+    - otherwise the legacy status stands (PASS, PASS_WITH_WARNINGS, or
+      NEEDS_REVIEW for lines the legacy validator could not calculate).
+    """
+    if legacy_status == "ERROR":
+        return "ERROR"
+    if canonical_status != "VERIFIED_PASS":
+        return "NEEDS_REVIEW"
+    return legacy_status
 
 
 @click.group()
@@ -91,8 +114,13 @@ def check(pattern_file, strict, output_json, verbose):
     from .verification.limits import purchase_blockers, skipped_line, unread_notes
 
     notes = list(dict.fromkeys([*report.not_checked, *unread_notes(text)]))
+    # One reconciled headline status (see _combined_status): the canonical
+    # line above stays visible, but the report status must not contradict it.
+    combined_status = _combined_status(str(report.overall_status), str(canonical.status))
     if output_json:
         payload = report.to_dict()
+        payload["legacy_status"] = str(report.overall_status)
+        payload["combined_status"] = combined_status
         payload["not_checked"] = notes
         payload["not_a_purchase"] = purchase_blockers()
         payload["not_run"] = skipped_line()
@@ -103,7 +131,15 @@ def check(pattern_file, strict, output_json, verbose):
         if not report.valid or report.errors:
             sys.exit(1)
         return
-    _display(report, verbose)
+    display_report = report
+    if combined_status != str(report.overall_status):
+        display_report = copy.copy(report)
+        display_report.overall_status = combined_status
+        if combined_status == "NEEDS_REVIEW":
+            # No numeric score beside a needs-review headline (the legacy
+            # score was computed for a pass the canonical engine disputes).
+            display_report.score = None
+    _display(display_report, verbose)
     if notes:
         console.print("\n[bold]Not checked[/bold]")
         for note in notes:
