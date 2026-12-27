@@ -114,7 +114,7 @@ def colour_route_map(width: float) -> Drawing:
                    strokeColor=GOLD, strokeWidth=0.8, strokeOpacity=0.85))
 
     # size stop-points
-    for r, label in STOPS.items():
+    for r, _label in STOPS.items():
         rad = hole + r * band
         # white under-stroke so the dashes stay legible over the dark bands
         g.add(Circle(cx, cy, rad, fillColor=None, strokeColor=colors.white,
@@ -209,7 +209,7 @@ def growth_chart(width: float) -> Drawing:
 
     # stop-point pills, top right
     px = ml + pw
-    for r, label in sorted(STOPS.items(), reverse=True):
+    for _r, label in sorted(STOPS.items(), reverse=True):
         tw = len(label) * 4.0 + 10
         px -= tw + 5
         d.add(Rect(px, h - 15, tw, 10, fillColor=GOLD, strokeColor=None,
