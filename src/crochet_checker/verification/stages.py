@@ -36,7 +36,7 @@ _WEIGHTS = (
 _NO_BAND = ("lace", "thread", "cobweb")
 
 _HEADER = re.compile(
-    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?\s*[:.]?\s*(.*)$",
+    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?(?:\s*\([^)]*\))?\s*[:.]?\s*(.*)$",
     re.IGNORECASE,
 )
 _STATED = re.compile(r"\((\d+)\)\s*$")
@@ -748,7 +748,7 @@ def ended_yarn(text: str) -> list[str]:
             closed = False
             closed_label = ""
             continue
-        if line.startswith("|") or line.startswith(">"):
+        if line.startswith(("|", ">")):
             continue
         plain = re.sub(r"^[*_]+", "", line)
         is_round = bool(re.match(r"^(?:round|row|rnd)s?\b", plain, re.IGNORECASE))
@@ -835,7 +835,7 @@ def closed_piece(text: str) -> list[str]:
         if _section_break(line):
             closed = False
             continue
-        if line.startswith("|") or line.startswith(">"):
+        if line.startswith(("|", ">")):
             continue
         if re.search(r"\bdefect\b", line, re.IGNORECASE):
             continue
@@ -899,8 +899,7 @@ def second_start(text: str) -> list[str]:
             last_number = None
             continue
         if (
-            line.startswith("|")
-            or line.startswith(">")
+            line.startswith(("|", ">"))
             or _quoted_or_explained(line)
             or re.search(r"\bdefect\b", line, re.IGNORECASE)
         ):
@@ -928,7 +927,7 @@ def count_role(text: str) -> list[str]:
     errors = []
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith("|") or line.startswith(">") or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if line.startswith(("|", ">")) or re.search(r"\bdefect\b", line, re.IGNORECASE):
             continue
         if re.search(r"\bcounts\s+as\b", line, re.IGNORECASE) and re.search(
             r"\bdoes\s+not\s+count\b", line, re.IGNORECASE
@@ -946,7 +945,7 @@ def fasten_contradiction(text: str) -> list[str]:
     ban = re.compile(r"\b(?:do not|don't)\s+fasten\s+off\b", re.IGNORECASE)
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith("|") or line.startswith(">") or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if line.startswith(("|", ">")) or re.search(r"\bdefect\b", line, re.IGNORECASE):
             continue
         if ban.search(line) and re.search(r"\bfasten\s+off\b", ban.sub("", line), re.IGNORECASE):
             errors.append(
@@ -1504,6 +1503,8 @@ def chain_too_short(text: str) -> list[str]:
         chain = re.search(r"\bch\s+(\d+)\b", line, re.IGNORECASE)
         stated = _STATED.search(line.strip())
         if not chain or not stated:
+            continue
+        if _starts_with_turning_chain(line.strip()):
             continue
         length = int(chain.group(1))
         if length == 0:
@@ -2094,7 +2095,7 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
         if chain_line.search(raw):
             chain = chain_count.search(raw)
             stated = _STATED.search(raw.strip())
-            if chain and stated:
+            if chain and stated and not _starts_with_turning_chain(raw.strip()):
                 length = as_int(chain.group(1))
                 count = int(stated.group(1))
                 if length == 0:
@@ -2448,6 +2449,11 @@ def _piece_names(text: str) -> list[str]:
 
 def _piece_name(line: str) -> str | None:
     stripped = re.sub(r"^#{1,6}\s+", "", line.strip())
+    # A bracketed note after the name ("HEAD (cream)", "HORNS make 2
+    # (dark brown)") is not part of the piece name.
+    stripped = re.sub(r"\s*\([^()]*\)\s*:?\s*$", "", stripped).strip()
+    stripped = re.sub(r"\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
+                      flags=re.IGNORECASE).strip()
     match = re.match(
         r"^([A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,3})"
         r"(?:\s*\(make\s+\d+\))?\s*:?\s*$",
@@ -2463,6 +2469,19 @@ def _piece_name(line: str) -> str | None:
 
 def _is_piece_line(line: str) -> bool:
     return _piece_name(line) is not None
+
+
+def _starts_with_turning_chain(stripped: str) -> bool:
+    """True for "Rnd 1: Ch 1, sc in each ch around ..." lines.
+
+    The Ch 1 is a turning chain, not the foundation chain: the stitches
+    worked in each ch belong to the foundation chain written earlier, so
+    its length must not be judged against this line's stated total.
+    """
+    header = _HEADER.match(stripped)
+    body = header.group(3) if header else stripped
+    body = re.sub(r"^\s*\([^)]*\)\s*:?\s*", "", body)
+    return bool(re.match(r"\s*ch\s+1\s*,", body, re.IGNORECASE))
 
 
 def _declared_dialect(body: str) -> str | None:

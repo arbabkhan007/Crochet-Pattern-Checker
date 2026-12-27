@@ -24,10 +24,11 @@ _STOP = {
     "remaining", "rem", "stitch", "stitches", "space", "skip", "same", "or",
     "all", "end", "ends", "fasten", "off", "stuff", "sew", "attach",
     "chain", "chains", "foundation", "only", "along", "working", "worked",
-    "work", "into", "on", "one", "two", "three", "evenly", "spaced",
+    "work", "on", "one", "two", "three", "evenly", "spaced",
     "until", "base", "edge", "edges", "heel", "instep", "toe", "leg",
-    "round", "row", "make", "made", "using", "change", "changing",
+    "made", "using", "change", "changing",
     "do", "not", "times", "turning", "height", "towards",
+    "leave", "left", "both", "loop", "loops", "starting", "unworked",
 }
 _PLACEMENT = (
     "safety eye", "safety eyes", "eye", "eyes", "button", "buttons",
@@ -42,11 +43,11 @@ _HEIGHT = {
 }
 _POST = re.compile(r"\b((?:fp|bp)(?:sc|hdc|dc|tr|dtr))\b", re.IGNORECASE)
 _HEADER = re.compile(
-    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?\s*[:.]?\s*(.*)$",
+    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?(?:\s*\([^)]*\))?\s*[:.]?\s*(.*)$",
     re.IGNORECASE,
 )
 _PIECE = re.compile(
-    r"^(?:#{2,6}\s+.+|[A-Z][A-Za-z /,&-]{0,40}\s*\(make\s+\d+\)\s*:?)\s*$"
+    r"^(?:#{2,6}\s+.+|[A-Z][A-Za-z /,&-]{0,40}(?:\s*\(make\s+\d+\))?(?:\s*\([^()]*\))?\s*:?)\s*$"
 )
 _REPEAT = re.compile(
     r"^[\[(](.+)[\])]\s*(?:[x×]\s*(\d+)|(\d+)\s+times)\s*$",
@@ -135,14 +136,30 @@ class ModuloDriftChecker:
             if re.search(r"\binc\b", unit, re.IGNORECASE):
                 continue
             consumed = _unit_consumption(unit)
-            if not consumed or previous % consumed == 0:
+            if not consumed:
                 continue
-            leftover = previous % consumed
-            warnings.append(
-                f"Non-modulo consumption: {label} has {previous} incoming stitches, "
-                f"but the repeat consumes {consumed}. {leftover} stitch"
-                f"{'' if leftover == 1 else 'es'} would be left unworked."
-            )
+            # The repeat multiplier matters: "(2 sc, dec) x 6" on 18 stitches
+            # consumes 4 x 6 = 24, so it needs 6 MORE stitches — it does not
+            # leave a modulo remainder unworked.
+            repeat_count = int(match.group(2) or match.group(3))
+            total_consumed = consumed * repeat_count
+            if total_consumed > previous:
+                excess = total_consumed - previous
+                warnings.append(
+                    f"Repeat over-consumption: {label} repeats a unit consuming "
+                    f"{consumed} stitch{'' if consumed == 1 else 'es'} x {repeat_count} "
+                    f"= {total_consumed}, but only {previous} incoming "
+                    f"stitch{'' if previous == 1 else 'es'} "
+                    f"{'is' if previous == 1 else 'are'} available. "
+                    f"It needs {excess} more stitch{'' if excess == 1 else 'es'}."
+                )
+            elif total_consumed < previous:
+                leftover = previous - total_consumed
+                warnings.append(
+                    f"Non-modulo consumption: {label} has {previous} incoming stitches, "
+                    f"but the repeat consumes {total_consumed}. {leftover} stitch"
+                    f"{'' if leftover == 1 else 'es'} would be left unworked."
+                )
         return _messages(warnings)
 
 
@@ -456,6 +473,10 @@ def _instruction_tokens(text: str) -> list[str]:
         if not stripped or header is None:
             continue
         body = header.group(3)
+        # Bracketed notes such as "(both loops)" or "(ribbed cuff)" are
+        # prose, not abbreviation use; repeat groups "(sc, inc) x 6" stay.
+        body = re.sub(
+            r"\([^()]*\)(?!\s*(?:x\s*\d+|\d+\s+times)\b)", " ", body)
         for match in re.finditer(r"\d+-[A-Za-z0-9-]+", body):
             tokens.append(match.group(0))
         for match in re.finditer(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", body):

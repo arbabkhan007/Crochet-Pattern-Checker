@@ -26,7 +26,7 @@ REPEAT_BLOCK = re.compile(
 EACH_AROUND = re.compile(
     r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
     r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
-    r"each\s+(st|sts|ch)\s+(around|across)",
+    r"each\s+(st|sts|ch)(?:\s+(around|across))?",
     re.IGNORECASE,
 )
 
@@ -72,7 +72,7 @@ INCREASE_PATTERN = re.compile(
 # Row/Round header: "Row N:" or "Round N:" or "Rnd N:"
 # Also handles ranges: "Round 11-18:" or "Rows 3-5"
 ROW_HEADER = re.compile(
-    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?\s*[:\.]?\s*(.*)",
+    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?(?:\s*\([^)]*\))?\s*[:\.]?\s*(.*)",
     re.IGNORECASE,
 )
 

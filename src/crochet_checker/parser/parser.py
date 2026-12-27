@@ -598,6 +598,15 @@ class CrochetParser:
             part = part.strip()
             if not part:
                 continue
+            if re.match(r"join\b", part, flags=re.IGNORECASE):
+                # A join sentence ("Join with sl st to first sc. (20)")
+                # carries no countable operation, but its stated total
+                # belongs to the instruction before it.
+                _, join_count = self._extract_stated_count(part)
+                if (join_count is not None and instructions
+                        and instructions[-1].stated_stitch_count is None):
+                    instructions[-1].stated_stitch_count = join_count
+                continue
             inst = self._parse_single_instruction(part)
             if inst:
                 instructions.append(inst)
@@ -642,6 +651,8 @@ class CrochetParser:
 
         # Extract stated count if present
         clean_text, stated_count = self._extract_stated_count(text)
+        clean_text = re.sub(r"^\s*foundation\s*:\s*", "", clean_text,
+                            flags=re.IGNORECASE)
 
         instruction = Instruction(
             source_text=text,
@@ -814,6 +825,10 @@ class CrochetParser:
         if not text or re.fullmatch(r"turn|to join|join", text, flags=re.IGNORECASE):
             return []
         text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
+        if re.match(r"join\b", text, flags=re.IGNORECASE):
+            # "Join with sl st to first sc" closes the round; it neither
+            # consumes nor produces a countable stitch here.
+            return []
 
         temp = Instruction(source_text=text, normalized_text=text)
         if self._try_parse_chain_from_hook_across(text, temp):
@@ -887,7 +902,7 @@ class CrochetParser:
         each = re.match(
             r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
             r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
-            r"each\s+(st|sts|ch)\s+(around|across)",
+            r"each\s+(st|sts|ch)(?:\s+(around|across))?",
             text,
             re.IGNORECASE,
         )
@@ -895,7 +910,7 @@ class CrochetParser:
             stitch = self._resolve_stitch(each.group(1))
             if each.group(2).lower() == "ch":
                 into = "each_chain"
-            elif each.group(3).lower() == "across":
+            elif (each.group(3) or "").lower() == "across":
                 into = "each_stitch_across"
             else:
                 into = "each_stitch_around"
@@ -1290,7 +1305,7 @@ class CrochetParser:
             return False
 
         stitch = self._resolve_stitch(match.group(1))
-        where = match.group(3).lower() if match.lastindex and match.lastindex >= 3 else "around"
+        where = (match.group(3) or "around").lower()
         into = "each_stitch_around" if where == "around" else "each_stitch_across"
 
         # "each st around/across" means we don't know the exact count from the text
@@ -1402,7 +1417,7 @@ class CrochetParser:
         )
         if not match or not (
             re.search(r"\baround\b|\bacross\b", cleaned, flags=re.IGNORECASE)
-            or re.search(r"\beach\s+stitch", cleaned, flags=re.IGNORECASE)
+            or re.search(r"\beach\s+(?:stitch|sts?)\b", cleaned, flags=re.IGNORECASE)
         ):
             return False
         where = (match.group(2) or "around").lower()
@@ -1610,19 +1625,38 @@ def parse_instruction(text: str) -> Instruction:
 
 
 
+def _piece_heading_core(line: str) -> str:
+    """Strip trailing notes from a piece-heading candidate.
+
+    "HEAD (cream)", "HORNS make 2 (dark brown/gray)" and
+    "EARS (make 2)" all name a piece; the bracketed note (colour, make
+    count, working instructions) must not stop the name matching.
+    """
+    core = line.strip()
+    for _ in range(3):
+        stripped = re.sub(r"\s*\([^()]*\)\s*:?\s*$", "", core).strip()
+        stripped = re.sub(r"\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
+                          flags=re.IGNORECASE).strip()
+        if stripped == core:
+            break
+        core = stripped
+    return core.strip(" :")
+
+
 def _line_starts_new_section(line: str) -> bool:
     """True when a line starts another piece and must not join the previous round."""
     stripped = line.strip()
     if re.match(r"^#{2,6}\s+\S", stripped):
         return True
+    core = _piece_heading_core(stripped)
     if re.match(
         r"^[A-Z][A-Z\s,/&]{1,40}\s*(?:\(make\s+\d+\))?\s*:?\s*$",
-        stripped,
+        core,
     ):
         return True
     if re.match(
         r"^[A-Z][A-Za-z][A-Za-z\s,/&]{0,40}\s*\(make\s+\d+\)\s*:?\s*$",
-        stripped,
+        core,
     ):
         return True
     return False
@@ -1667,9 +1701,11 @@ def detect_pattern_pieces(text: str) -> list[dict]:
             continue
 
         heading = re.match('^(#{2,6})\\s+(.+)$', line_stripped)
+        core = _piece_heading_core(line_stripped)
+        make_hint = re.search(r"\bmake\s+(\d+)", line_stripped, re.IGNORECASE)
         caps = re.match(
             '^([A-Z][A-Z\\s,/&]+?)\\s*(?:\\(make\\s+(\\d+)\\))?\\s*:?\\s*$',
-            line_stripped,
+            core,
         )
         made = re.match(
             '^([A-Z][A-Za-z][A-Za-z\\s,/&]*?)\\s*\\(make\\s+(\\d+)\\)\\s*:?\\s*$',
@@ -1686,7 +1722,10 @@ def detect_pattern_pieces(text: str) -> list[dict]:
             if match is None:
                 continue
             name = match.group(1).strip()
-            make_count = int(match.group(2)) if match.group(2) else 1
+            if match is caps and make_hint:
+                make_count = int(make_hint.group(1))
+            else:
+                make_count = int(match.group(2)) if match.group(2) else 1
 
         if (
             name.upper() in non_piece_words

@@ -185,7 +185,9 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
                     finding_id=f"F{fid:03d}", source_location=source, rule_id="A1-conservation",
                     severity="error",
                     message=f"Stitch underflow at {source}: operation {step.name!r} requires "
-                            f"{consume} stitches but only {available + actual_consume} were available.",
+                            f"{consume} stitch{'' if consume == 1 else 'es'} but only "
+                            f"{available + actual_consume} "
+                            f"{'was' if available + actual_consume == 1 else 'were'} available.",
                     expected=consume, actual=available + actual_consume, root_cause_ids=root_cause_ids,
                 ))
                 status = "ERROR"
@@ -226,7 +228,8 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
             findings.append(Finding(
                 finding_id=f"F{fid:03d}", source_location=rkey, rule_id="A5-round-closure",
                 severity="error",
-                message=f"Round {rkey} ({rnd.kind}) ended with {available} unworked stitches; "
+                message=f"Round {rkey} ({rnd.kind}) ended with {available} unworked "
+                        f"stitch{'' if available == 1 else 'es'}; "
                         f"a closed round must consume all available stitches.",
                 expected=0, actual=available, root_cause_ids=[rkey],
             ))
@@ -482,6 +485,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         single_top = True
     pattern = Pattern(pid=pid)
     counts: dict = {}
+    prev_available = 0
+    emitted_any = False
 
     def seg_key(name: str) -> str:
         if single_top:
@@ -496,9 +501,17 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         if not items:
             continue
         pkey = seg_key(name)
-        available = 0
+        first_item, first_is_round = items[0]
+        first_num = (getattr(first_item, "round_number", None) if first_is_round
+                     else getattr(first_item, "row_number", None))
+        # A section whose numbering continues the previous section (the LEG
+        # of a stocking starting at Rnd 5 after CUFF) inherits its stitch
+        # count; a section restarting at 1 is a new independent piece.
+        continuation = bool(emitted_any and isinstance(first_num, int)
+                            and first_num != 1)
+        available = prev_available if continuation else 0
         for idx, (item, is_round) in enumerate(items):
-            piece_start = idx == 0
+            piece_start = idx == 0 and not continuation
             num = (getattr(item, "round_number", None) if is_round
                    else getattr(item, "row_number", None))
             rid = f"R{num}" if is_round else f"Row{num}"
@@ -514,8 +527,10 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
             sim_available = available
 
             def emit(opname, args=None, cons=0, prod=0):
+                # B023: emit is called only within this iteration, before
+                # steps/sim_available are rebound for the next round.
                 nonlocal produced, sim_available
-                steps.append(Step(name=opname, args=dict(args or {}), source=""))
+                steps.append(Step(name=opname, args=dict(args or {}), source=""))  # noqa: B023
                 sim_available -= cons
                 produced += prod
 
@@ -584,9 +599,26 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                                 emit(cname, {}, cons=cons, prod=prod)
                     continue
                 turning = bool(_TURN_RE.search(src))
-                for op in ops:
+                for op_idx, op in enumerate(ops):
                     st = str(getattr(getattr(op, "stitch_type", None), "value", ""))
                     if turning and st in ("chain", "turning_chain"):
+                        continue
+                    if (piece_start and op_idx == 0 and st == "chain"
+                            and int(getattr(op, "count", 0) or 0) > 0
+                            and len(ops) > 1 and not steps):
+                        # "Row 1: ch 7, sc 6 starting in 2nd ch from hook" is
+                        # the one-line form of a foundation chain followed by
+                        # a worked row: emit the chain as its own foundation
+                        # round so the worked stitches consume from it.
+                        n_foundation = int(getattr(op, "count", 0) or 0)
+                        pattern.rounds.append(Round(
+                            rid=rid, kind="joined" if is_round else "short_row",
+                            declared_end=None,
+                            steps=[Step(name="ch", args={"n": n_foundation},
+                                        source="")],
+                            piece=pkey, piece_start=True))
+                        sim_available += n_foundation
+                        piece_start = False
                         continue
                     emit_op(op)
             pattern.rounds.append(Round(
@@ -594,6 +626,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                 declared_end=declared, steps=steps, piece=pkey,
                 piece_start=piece_start))
             available = produced
+        prev_available = available
+        emitted_any = True
     return pattern if pattern.rounds else None
 
 
