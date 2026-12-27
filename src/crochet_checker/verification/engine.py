@@ -28,7 +28,7 @@ from .models import (
     TraceStep,
 )
 from .operations import get_operation, OpClass
-from .parser import ParseError, Pattern, Round, Step, parse_pattern
+from .parser import MAX_EXPANDED_STEPS, ParseError, Pattern, Round, Step, parse_pattern
 
 
 # Operations that, at the very start of round 1, establish the working set
@@ -517,7 +517,11 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         from crochet_checker.parser import CrochetParser
 
         parsed = CrochetParser().parse(text)
-    except Exception:
+    except Exception as exc:
+        # Resource-limit errors (audit C1) must surface as a clear parse
+        # failure, not be swallowed into a generic translation failure.
+        if getattr(exc, "is_resource_limit", False):
+            raise ParseError(str(exc)) from exc
         return None
     usable = [p for p in (getattr(parsed, "pieces", None) or [])
               if getattr(p, "rounds", None) or getattr(p, "rows", None)]
@@ -551,6 +555,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
     counts: dict = {}
     prev_available = 0
     emitted_any = False
+    emitted_total = 0
 
     def seg_key(name: str) -> str:
         if single_top:
@@ -602,7 +607,17 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
             def emit(opname, args=None, cons=0, prod=0):
                 # B023: emit is called only within this iteration, before
                 # steps/sim_available are rebound for the next round.
-                nonlocal produced, sim_available
+                nonlocal produced, sim_available, emitted_total
+                emitted_total += 1
+                if emitted_total > MAX_EXPANDED_STEPS:
+                    # Audit C1: stated counts can drive the emit loops far
+                    # beyond what the repeat caps anticipated. Fail loudly
+                    # instead of expanding without bound.
+                    err = ParseError(
+                        f"pattern expands to more than {MAX_EXPANDED_STEPS} steps"
+                    )
+                    err.is_resource_limit = True
+                    raise err
                 steps.append(Step(name=opname, args=dict(args or {}), source=""))  # noqa: B023
                 sim_available -= cons
                 produced += prod
@@ -769,7 +784,15 @@ def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
     except ParseError as exc:
         translated = None
         if not _looks_like_dsl(text):
-            translated = _translate_natural_pattern(text, pid)
+            try:
+                translated = _translate_natural_pattern(text, pid)
+            except ParseError as limit_exc:
+                return EngineTrace(
+                    pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
+                    findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
+                                      severity="error", message=f"Parse failure: {limit_exc}",
+                                      root_cause_ids=[pid])],
+                )
         if translated is None:
             # Axiom A11: parser failure must not become a false success.
             return EngineTrace(

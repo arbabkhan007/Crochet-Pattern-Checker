@@ -34,6 +34,7 @@ from .validator import (
     ValidationError,
     ValidationReport,
     ValidationResult,
+    apply_empty_pattern_verdict,
     validate_pattern,
 )
 
@@ -104,6 +105,7 @@ __all__ = [
     "ValidationFinding",
     "ValidationReport",
     "ValidationResult",
+    "apply_empty_pattern_verdict",
     "audit_publication_quality",
     "compare_pdf_anchors",
     "validate_four_layers",

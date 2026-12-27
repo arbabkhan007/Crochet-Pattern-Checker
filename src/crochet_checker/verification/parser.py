@@ -24,6 +24,20 @@ class ParseError(Exception):
     pass
 
 
+# Resource limits (audit C1): repeats are expanded eagerly into Step lists,
+# so counts are capped before any expansion happens. Legitimate patterns
+# stay orders of magnitude below these bounds; exceeding them is a clear
+# parse error, never an unbounded allocation.
+MAX_REPEAT_COUNT = 10_000
+MAX_EXPANDED_STEPS = 100_000
+
+
+def _limit_error(message: str) -> ParseError:
+    err = ParseError(message)
+    err.is_resource_limit = True
+    return err
+
+
 @dataclass
 class Step:
     name: str
@@ -99,6 +113,16 @@ def _maybe_repeat(tokens, pos, round_id):
 
 def _append_block(steps, block, repeat):
     """Append `block` (a list of Steps) `repeat` times with fresh source locations."""
+    where = block[0].source if block else "pattern"
+    if repeat > MAX_REPEAT_COUNT:
+        raise _limit_error(
+            f"{where}: repeat count {repeat} exceeds maximum {MAX_REPEAT_COUNT}"
+        )
+    if len(steps) + len(block) * repeat > MAX_EXPANDED_STEPS:
+        raise _limit_error(
+            f"{where}: repeat expansion would exceed maximum "
+            f"{MAX_EXPANDED_STEPS} steps in one round"
+        )
     for _ in range(repeat):
         for s in block:
             steps.append(Step(name=s.name, args=dict(s.args), source=f"{s.source}"))
@@ -211,6 +235,7 @@ def parse_pattern(text: str, pid: str = "pattern") -> Pattern:
     explicit_piece = False
     pending_piece_start = False
     auto_index = 1
+    total_steps = 0
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -234,6 +259,11 @@ def parse_pattern(text: str, pid: str = "pattern") -> Pattern:
         body = line[m.end():]
         tokens = _tokenize(body)
         steps, _ = _parse_body(tokens, 0, set(), rid, 0)
+        total_steps += len(steps)
+        if total_steps > MAX_EXPANDED_STEPS:
+            raise _limit_error(
+                f"{pid}: pattern expands to more than {MAX_EXPANDED_STEPS} steps"
+            )
         piece_start = False
         if pending_piece_start:
             piece_start = True

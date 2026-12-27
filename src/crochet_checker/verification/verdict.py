@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..validation.validator import RULESET_ID, validate_pattern
+from ..validation.validator import (
+    RULESET_ID,
+    apply_empty_pattern_verdict,
+    validate_pattern,
+)
 
 from .stages import run_stages
 from .limits import purchase_blockers, unread_notes
@@ -70,7 +74,7 @@ class Verdict:
 
 def verify_pattern(text: str) -> Verdict:
     """Run the deterministic checker and label the engines that did not run."""
-    report = validate_pattern(text)
+    report = apply_empty_pattern_verdict(validate_pattern(text))
     return Verdict(
         status=str(report.overall_status),
         score=None if report.score is None else int(report.score),

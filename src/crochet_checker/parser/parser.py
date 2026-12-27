@@ -36,6 +36,20 @@ class ParseError(Exception):
         super().__init__(message)
 
 
+# Resource limits (audit C1): repeat blocks are expanded eagerly into
+# instruction.operations, so counts are capped before any expansion happens.
+# Legitimate patterns stay orders of magnitude below these bounds; exceeding
+# them is a clear parse error, never an unbounded allocation.
+MAX_REPEAT_COUNT = 10_000
+MAX_EXPANDED_OPERATIONS = 100_000
+
+
+def _repeat_limit_error(message: str, source_text: str = "") -> ParseError:
+    err = ParseError(message, source_text=source_text)
+    err.is_resource_limit = True
+    return err
+
+
 class CrochetParser:
     """
     Parses crochet pattern text into structured Pattern objects.
@@ -1191,6 +1205,16 @@ class CrochetParser:
         instruction.repeat_unit = unit_ops
         instruction.repeat_count = repeat_count
 
+        if (
+            repeat_count > MAX_REPEAT_COUNT
+            or len(unit_ops) * repeat_count > MAX_EXPANDED_OPERATIONS
+        ):
+            raise _repeat_limit_error(
+                f"repeat count {repeat_count} exceeds maximum {MAX_REPEAT_COUNT} "
+                f"or expands to more than {MAX_EXPANDED_OPERATIONS} operations",
+                source_text=text,
+            )
+
         # Also store expanded operations
         instruction.operations = []
         for _ in range(repeat_count):
@@ -1232,6 +1256,15 @@ class CrochetParser:
         instruction.is_repeat_block = True
         instruction.repeat_unit = unit_ops
         instruction.repeat_count = count
+        if (
+            count > MAX_REPEAT_COUNT
+            or len(unit_ops) * count > MAX_EXPANDED_OPERATIONS
+        ):
+            raise _repeat_limit_error(
+                f"repeat count {count} exceeds maximum {MAX_REPEAT_COUNT} "
+                f"or expands to more than {MAX_EXPANDED_OPERATIONS} operations",
+                source_text=text,
+            )
         instruction.operations = []
         for _ in range(count):
             for op in unit_ops:

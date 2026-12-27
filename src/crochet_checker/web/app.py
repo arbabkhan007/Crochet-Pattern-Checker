@@ -28,7 +28,7 @@ from ..simulation.geometry_map import geometry_map_svg, written_geometry
 from ..simulation.stitch_sim import stitch_model_obj
 from ..simulation.stitch_sim import simulate_stitches, stitch_map_svg
 from .import_url import ImportError_, import_pattern_page
-from ..validation import validate_pattern
+from ..validation import apply_empty_pattern_verdict, validate_pattern
 from ..visualization import measure_pattern, render_2d_preview
 from ..axioms import get_axiom_set, list_crafts, verify_pattern_axioms
 
@@ -107,7 +107,7 @@ async def index():
 async def check_pattern(request: CheckRequest):
     try:
         pattern = CrochetParser().parse(request.pattern_text)
-        report = validate_pattern(pattern)
+        report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
         return {
             "status": report.overall_status,
@@ -168,7 +168,7 @@ async def upload_pattern(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Could not read file") from None
     try:
         pattern = CrochetParser().parse(text)
-        report = validate_pattern(pattern)
+        report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
         return {
             "status": report.overall_status,

@@ -958,6 +958,33 @@ def _group_consecutive_notes(notes: list[str]) -> list[str]:
     return grouped
 
 
+def apply_empty_pattern_verdict(report: ValidationReport) -> ValidationReport:
+    """Downgrade a PASS report over text with no countable stitches (audit H3).
+
+    ``validate_pattern`` is also the oracle for single-sentence phrase-rule
+    checks, where a fragment with no parseable rounds legitimately reports
+    PASS when no rule fires. Full-pattern surfaces (web checker, verdict
+    API) must not present that as a earned 100/100: when nothing was
+    counted, the honest verdict is NEEDS_REVIEW with no score.
+    """
+    if (
+        report.overall_status == "PASS"
+        and report.stitch_count == 0
+        and not report.stitch_counts
+    ):
+        report.overall_status = "NEEDS_REVIEW"
+        report.score = None
+        report.valid = False
+        report.warnings.append(
+            _CompatFinding(
+                "No pattern instructions found in the text; nothing could be checked.",
+                "warning",
+                "",
+            )
+        )
+    return report
+
+
 def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationReport:
     """
     Validate raw pattern text or a parsed Pattern object and return the
