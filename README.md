@@ -70,6 +70,10 @@ The web app includes checking, visualization, gauge/yarn, conversion, and report
 | `examples/baby_booties.txt` | `ERROR` (four findings) |
 | `examples/intentionally_broken_pattern.txt` | `ERROR` (four findings, including over-consumption) |
 | `examples/mini_sphere.txt` | `ERROR` (four findings) and one warning |
+| `examples/fire_goat_2027.txt` | `NEEDS_REVIEW` (no errors or warnings; 39 rounds take their counts from the stated totals, so the score is withheld) |
+| `examples/ns16_mini_stocking.txt` | `NEEDS_REVIEW` (no errors; one short-row warning; 7 rounds take their counts from the stated totals, so the score is withheld) |
+
+The two multi-piece examples deserve a note. `fire_goat_2027` passes the canonical verification engine (`VERIFIED_PASS` with no findings), but the legacy validator marks it `NEEDS_REVIEW` because in 39 rounds the stitch operators are not all countable from the text alone and the count is taken from the writer's stated total. `ns16_mini_stocking` fails the canonical engine (`VERIFIED_FAIL`): its heel-flap pickup rows and foot pickups work into stitches the text never establishes as countable operations, so those sections are reported rather than silently passed. The errors in `baby_booties`, `mini_sphere` and `intentionally_broken_pattern` above are expected.
 
 These are regression examples, not independent craft review or proof of general coverage. The golden fixture set is deliberately small and remains provisional; see `tests/golden_fixtures/README.md`.
 
