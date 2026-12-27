@@ -44,6 +44,13 @@ Status: PASS  |  Score: 100/100
 ...
 ```
 
+The web UI (`crochet-check serve`) at desktop and phone widths:
+
+<p><img src="docs/images/web-ui-desktop.png" alt="Web UI on a desktop screen" width="720"></p>
+<p><img src="docs/images/web-ui-mobile.png" alt="Web UI on a phone screen" width="260"></p>
+
+Screenshots are static renders of the served page; run the app for the interactive checker.
+
 PDF output may require WeasyPrint and its system libraries. See the project configuration for the supported optional dependencies.
 
 ## Count-safety example

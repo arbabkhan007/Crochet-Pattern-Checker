@@ -155,7 +155,15 @@ async def import_url(request: ImportUrlRequest):
 @app.post("/api/upload")
 async def upload_pattern(file: UploadFile = File(...)):
     try:
-        text = (await file.read()).decode("utf-8")
+        content = await file.read()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read file") from None
+    # Same ceiling as /api/check's pattern_text limit: huge uploads are
+    # rejected before any parsing work happens.
+    if len(content) > 200_000:
+        raise HTTPException(status_code=413, detail="File too large")
+    try:
+        text = content.decode("utf-8")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read file") from None
     try:

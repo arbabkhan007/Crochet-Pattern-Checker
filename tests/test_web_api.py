@@ -99,5 +99,5 @@ def test_frontend_serves_new_tabs():
     assert response.status_code == 200
     html = response.text
     assert "Gauge" in html
-    assert "US â†” UK" in html
+    assert "US ↔ UK" in html
     assert "Report" in html

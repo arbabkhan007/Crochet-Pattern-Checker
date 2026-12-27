@@ -1,6 +1,6 @@
 """Modern single-page UI for the Crochet Pattern Checker.
 
-Tabs: Check Â· Visualize Â· Gauge Â· Convert Â· Report.
+Tabs: Check · Visualize · Gauge · Convert · Report.
 Dark-mode aware, responsive, no external assets.
 """
 
@@ -10,7 +10,7 @@ HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Crochet Pattern Checker â€” validate, visualize, publish</title>
+<title>Crochet Pattern Checker — validate, visualize, publish</title>
 <style>
 :root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#7c3aed;--accent2:#db2777;--ok:#16a34a;--warn:#ca8a04;--err:#dc2626;--radius:14px}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--ink:#e5e7eb;--muted:#94a3b8;--line:#1f2937}}
@@ -58,33 +58,33 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 </style></head>
 <body>
 <header>
-<h1>ðŸ§¶ Crochet Pattern Checker</h1>
-<p>Validate stitch counts, visualize, and publish â€” deterministic, no AI guesswork.</p>
-<p><a href="/consensus">Multi-AI written review dashboard</a> Â· <a href="/docs">API docs</a> Â· <a href="/api/health">Health</a></p>
+<h1> Crochet Pattern Checker</h1>
+<p>Validate stitch counts, visualize, and publish — deterministic, no AI guesswork.</p>
+<p><a href="/consensus">Multi-AI written review dashboard</a> · <a href="/docs">API docs</a> · <a href="/api/health">Health</a></p>
 </header>
 <div class="wrap">
 <nav class="tabs" role="tablist">
-<button role="tab" aria-selected="true" data-tab="check">âœ“ Check</button>
-<button role="tab" aria-selected="false" data-tab="viz">ðŸ“Š Visualize</button>
-<button role="tab" aria-selected="false" data-tab="gauge">ðŸ“ Gauge &amp; Yarn</button>
-<button role="tab" aria-selected="false" data-tab="convert">ðŸ”€ US â†” UK</button>
-<button role="tab" aria-selected="false" data-tab="report">ðŸ“„ Report</button>
+<button role="tab" aria-selected="true" data-tab="check">✓ Check</button>
+<button role="tab" aria-selected="false" data-tab="viz"> Visualize</button>
+<button role="tab" aria-selected="false" data-tab="gauge"> Gauge &amp; Yarn</button>
+<button role="tab" aria-selected="false" data-tab="convert"> US ↔ UK</button>
+<button role="tab" aria-selected="false" data-tab="report"> Report</button>
 </nav>
 
 <section id="tab-check">
 <div class="grid">
 <div class="card">
 <h2>Enter your pattern</h2>
-<div class="drop" id="drop">ðŸ“ Drop a .txt file or click to upload<input type="file" id="file" accept=".txt" hidden></div>
+<div class="drop" id="drop"> Drop a .txt file or click to upload<input type="file" id="file" accept=".txt" hidden></div>
 <textarea id="pattern" placeholder="Round 1: 6 sc into magic ring (6)&#10;Round 2: inc x 6 (12)&#10;Round 3: (sc, inc) x 6 (18)&#10;Round 4: (2 sc, inc) x 6 (24)"></textarea>
 <div>
 <button class="btn" onclick="checkPattern()">Check pattern</button>
 <button class="btn secondary" onclick="loadExample()">Load example</button>
 <button class="btn secondary" onclick="copyPattern()">Copy</button>
 </div>
-<p class="muted">Paste US rounds/rows. The checker counts stitches and reports contradictions â€” it does not guess from photos.</p>
+<p class="muted">Paste US rounds/rows. The checker counts stitches and reports contradictions — it does not guess from photos.</p>
 </div>
-<div class="card"><h2>Results</h2><div id="results"><p class="muted">Enter a pattern and click â€œCheck patternâ€.</p></div></div>
+<div class="card"><h2>Results</h2><div id="results"><p class="muted">Enter a pattern and click “Check pattern”.</p></div></div>
 </div>
 </section>
 
@@ -102,7 +102,7 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <section id="tab-gauge" hidden>
 <div class="grid">
 <div class="card">
-<h2>Gauge â†’ finished size</h2>
+<h2>Gauge → finished size</h2>
 <label>Stitches in piece</label><input id="gSt" type="number" value="40" min="1">
 <label>Rows in piece</label><input id="gRows" type="number" value="40" min="1">
 <label>Stitches per 4 in (swatch)</label><input id="gSts" type="number" value="20" min="1">
@@ -115,7 +115,7 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <label>Total stitches</label><input id="ySt" type="number" value="1000" min="0">
 <label>Stitch</label><select id="yStitch"><option>sc</option><option>hdc</option><option>dc</option><option>tr</option></select>
 <button class="btn" onclick="calcYarn()">Estimate yarn</button>
-<label>Yarn weight (0â€“7 or name)</label><input id="hWeight" value="worsted">
+<label>Yarn weight (0–7 or name)</label><input id="hWeight" value="worsted">
 <button class="btn secondary" onclick="calcHook()">Recommend hook</button>
 <div id="yarnOut" style="margin-top:.8rem"></div>
 </div>
@@ -124,9 +124,9 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 
 <section id="tab-convert" hidden>
 <div class="card">
-<h2>US â†” UK terminology</h2>
+<h2>US ↔ UK terminology</h2>
 <label>Direction</label>
-<select id="convDir"><option value="us-to-uk">US â†’ UK</option><option value="uk-to-us">UK â†’ US</option></select>
+<select id="convDir"><option value="us-to-uk">US → UK</option><option value="uk-to-us">UK → US</option></select>
 <label>Pattern text</label>
 <textarea id="convIn" placeholder="Round 1: 6 sc into magic ring (6)"></textarea>
 <button class="btn" onclick="convertTerms()">Convert</button>
@@ -145,7 +145,7 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 </div>
 </section>
 </div>
-<footer>Crochet Pattern Checker Â· deterministic written-pattern checks Â· <code>crochet-check serve</code> to run locally</footer>
+<footer>Crochet Pattern Checker · deterministic written-pattern checks · <code>crochet-check serve</code> to run locally</footer>
 <script>
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;').replaceAll("'",'&#39;');
@@ -165,7 +165,7 @@ function loadExample(){$('pattern').value="Round 1: 6 sc into magic ring (6)\nRo
 function copyPattern(){navigator.clipboard.writeText($('pattern').value)}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Request failed');return d}
 function badge(s){s=String(s);const c=s.includes('PASS')&&!s.includes('WARN')?'pass':s.includes('WARN')?'warn':'err';return `<span class="badge ${c}">${esc(s)}</span>`}
-async function checkPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('results');out.innerHTML='<p class="muted">Checkingâ€¦</p>';
+async function checkPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('results');out.innerHTML='<p class="muted">Checking…</p>';
 try{const d=await post('/api/check',{pattern_text:t});
 let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2rem;font-weight:800">${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</div></div>
 <div class="stats"><div class="stat"><b>${d.rounds}</b><span>Rounds</span></div><div class="stat"><b>${d.max_stitches}</b><span>Max stitches</span></div>
@@ -174,16 +174,16 @@ let h=`<div style="text-align:center">${badge(d.status)}<div style="font-size:2r
 if(d.errors?.length)h+=`<div class="errs"><b>Errors (${d.errors.length})</b><ul>${d.errors.map(e=>`<li>[${esc(e.location)}] ${esc(e.message)}</li>`).join('')}</ul></div>`;
 if(d.warnings?.length)h+=`<div class="warns"><b>Warnings (${d.warnings.length})</b><ul>${d.warnings.map(w=>`<li>[${esc(w.location)}] ${esc(w.message)}</li>`).join('')}</ul></div>`;
 out.innerHTML=h}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
-async function renderPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Renderingâ€¦</p>';
+async function renderPattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Rendering…</p>';
 try{const d=await post('/api/render',{pattern_text:t});out.innerHTML=d.svg+(d.stitch_svg?`<p class="muted">Stitch map: ${d.stitches} written stitches.</p>${d.stitch_svg}`:'')+(d.geometry_svg?`<p class="muted">Geometry map. ${esc(d.geometry_note||'')}</p>${d.geometry_svg}`:'')}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
-async function simulatePattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Simulatingâ€¦</p>';
+async function simulatePattern(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');const out=$('vizOut');out.innerHTML='<p class="muted">Simulating…</p>';
 try{const d=await post('/api/simulate',{pattern_text:t});out.innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.shape)}</b><span>Shape</span></div><div class="stat"><b>${Math.round(d.confidence*100)}%</b><span>Confidence</span></div><div class="stat"><b>${d.vertices}</b><span>Vertices</span></div><div class="stat"><b>${d.faces}</b><span>Faces</span></div></div><p class="muted">${esc(d.note||'')}</p>`+(d.assembly_svg||'')}catch(e){out.innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function calcGauge(){try{const d=await post('/api/gauge',{stitches:+$('gSt').value,rows:+$('gRows').value,sts_per_4in:+$('gSts').value,rows_per_4in:+$('gRows4').value});
 $('gaugeOut').innerHTML=`<div class="stats"><div class="stat"><b>${d.width_in}"</b><span>Width (${d.width_cm} cm)</span></div><div class="stat"><b>${d.height_in}"</b><span>Height (${d.height_cm} cm)</span></div></div><p class="muted">${esc(d.note)}</p>`}catch(e){$('gaugeOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function calcYarn(){try{const d=await post('/api/yarn',{total_stitches:+$('ySt').value,stitch:$('yStitch').value});
 $('yarnOut').innerHTML=`<div class="stats"><div class="stat"><b>${d.yards} yd</b><span>Yardage (${d.metres} m)</span></div><div class="stat"><b>${d.balls_100g}</b><span>100 g balls</span></div></div><p class="muted">${esc(d.note)}</p>`}catch(e){$('yarnOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function calcHook(){try{const r=await fetch('/api/hooks?weight='+encodeURIComponent($('hWeight').value));const d=await r.json();if(!r.ok)throw new Error(d.detail);
-$('yarnOut').innerHTML=`<div class="stats"><div class="stat"><b>${d.hook_mm_low}â€“${d.hook_mm_high} mm</b><span>Hook (${esc(d.hook_us)})</span></div><div class="stat"><b>${d.gauge_sts_per_4in?.join('â€“')||'â€”'}</b><span>Sts / 4 in</span></div></div><p class="muted">Weight ${d.weight_number} Â· ${esc(d.weight_name)}. ${esc(d.source)}</p>`}catch(e){$('yarnOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
+$('yarnOut').innerHTML=`<div class="stats"><div class="stat"><b>${d.hook_mm_low}–${d.hook_mm_high} mm</b><span>Hook (${esc(d.hook_us)})</span></div><div class="stat"><b>${d.gauge_sts_per_4in?.join('–')||'—'}</b><span>Sts / 4 in</span></div></div><p class="muted">Weight ${d.weight_number} · ${esc(d.weight_name)}. ${esc(d.source)}</p>`}catch(e){$('yarnOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function convertTerms(){const t=$('convIn').value;if(!t.trim())return alert('Enter pattern text');
 try{const d=await post('/api/convert',{pattern_text:t,direction:$('convDir').value});$('convOut').textContent=d.converted;$('convOut').dataset.text=d.converted}catch(e){$('convOut').textContent=e.message}}
 function copyConverted(){navigator.clipboard.writeText($('convOut').dataset.text||'')}
@@ -192,7 +192,7 @@ async function makeReport(){const t=$('pattern').value;if(!t.trim())return alert
 try{const d=await post('/api/report',{pattern_text:t});download(d.html,'pattern-report.html');
 $('reportOut').innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.status)}</b><span>Status</span></div><div class="stat"><b>${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</b><span>Score</span></div></div><p class="muted">Report downloaded. Stitch-count ladder included.</p>`}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 async function makePdf(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
-try{const d=await post('/api/pdf',{pattern_text:t,template:'craft'});download(d.html,'pattern-sheet.html');$('reportOut').innerHTML='<p class="muted">Printable sheet downloaded (HTML â€” open and print).</p>'}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
+try{const d=await post('/api/pdf',{pattern_text:t,template:'craft'});download(d.html,'pattern-sheet.html');$('reportOut').innerHTML='<p class="muted">Printable sheet downloaded (HTML — open and print).</p>'}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 </script>
 </body>
 </html>
