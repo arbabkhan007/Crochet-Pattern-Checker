@@ -22,9 +22,10 @@ REPEAT_BLOCK = re.compile(
     re.IGNORECASE,
 )
 
-# Pattern: "sc in each st around"
+# Pattern: "sc in each st around", optionally counted: "2 sc in each st
+# around" (audit H1a) works the stitch twice into every available stitch.
 EACH_AROUND = re.compile(
-    r"(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
+    r"(?:(\d+)\s+)?(sc|hdc|dc|tr|sl\s*st|inc)\s+in\s+"
     r"(?:(?:BLO|FLO|back\s+loops?\s+only|front\s+loops?\s+only)\s+of\s+)?"
     r"each\s+(st|sts|ch)(?:\s+(around|across))?",
     re.IGNORECASE,
@@ -32,7 +33,9 @@ EACH_AROUND = re.compile(
 
 # Pattern: "sc in each st around (N)" or "sc around (N)"
 STATED_COUNT = re.compile(
-    r"(?:\((\d+)\)|\[(\d+)\])\s*$",
+    # A trailing "after N stitches" clause ("[12] after 6 stitches", audit
+    # H1a) restates the previous round's count; it is not part of the count.
+    r"(?:\((\d+)\)|\[(\d+)\])\s*(?:after\s+\d+\s+stitches)?\s*$",
     re.IGNORECASE,
 )
 

@@ -865,6 +865,33 @@ def _needs_previous_round(instruction) -> bool:
     return bool((targets & set(_CONTEXT_TARGETS)) - local_targets)
 
 
+_ORDINAL_WORDS = {
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6,
+    "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10, "eleventh": 11,
+    "twelfth": 12,
+}
+
+
+def _chain_skip_from_source(source: str) -> int:
+    """Chains skipped to reach an ordinal target ("in 4th ch from hook" -> 3)."""
+    match = re.search(
+        r"\b(\d+)(?:st|nd|rd|th)\s+(?:ch|chain)\s+from\s+hook\b",
+        source,
+        re.IGNORECASE,
+    )
+    if match:
+        return max(int(match.group(1)) - 1, 0)
+    match = re.search(
+        r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+        r"eleventh|twelfth)\s+(?:ch|chain)\s+from\s+hook\b",
+        source,
+        re.IGNORECASE,
+    )
+    if match:
+        return _ORDINAL_WORDS[match.group(1).lower()] - 1
+    return 0
+
+
 def _produced_with_context(instruction, previous: int | None) -> int:
     """Count stitches produced, expanding context-dependent operations.
 
@@ -886,7 +913,10 @@ def _produced_with_context(instruction, previous: int | None) -> int:
 
     remaining = 0 if previous is None else previous
     total = 0
-    skips_first_chain = bool(re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", instruction.source_text or "", re.IGNORECASE))
+    # Audit H1a/H2: any ordinal ("dc in 4th ch from hook") skips n-1 chains,
+    # and a counted contextual stitch ("2 sc in each st around") produces
+    # `count` stitches per available stitch.
+    chain_skip = _chain_skip_from_source(instruction.source_text or "")
     for op in ops:
         target = getattr(op, "into_stitch", None)
         if target == "foundation":
@@ -894,16 +924,16 @@ def _produced_with_context(instruction, previous: int | None) -> int:
             remaining = op.count
             continue
         if target == "foundation_chain":
-            remaining = max(int(op.count) - (1 if skips_first_chain else 0), 0)
+            remaining = max(int(op.count) - chain_skip, 0)
             continue
         if target == "join":
             continue
         if target in _CONTEXT_TARGETS:
             per = STITCH_PRODUCTION.get(op.stitch_type, 1)
             sites = remaining
-            if target == "each_chain" and not has_foundation_chain and skips_first_chain:
-                sites = max(sites - 1, 0)
-            total += sites * per
+            if target == "each_chain" and not has_foundation_chain and chain_skip:
+                sites = max(sites - chain_skip, 0)
+            total += sites * per * max(1, int(getattr(op, "count", 1) or 1))
             remaining = 0
             continue
         per = STITCH_PRODUCTION.get(op.stitch_type, 1)

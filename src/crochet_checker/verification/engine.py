@@ -655,7 +655,22 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                 sim_available += n
                 piece_start = False
 
-            for inst in insts:
+            # Audit H1c: "*sc, inc; repeat from * around" arrives as two
+            # instructions (the starred unit, then the repeat-from clause).
+            # Mark the unit as a fill instruction and skip the clause.
+            _skip_insts: set = set()
+            _fill_insts: set = set()
+            for _j, _candidate in enumerate(insts):
+                _csrc = str(getattr(_candidate, "source_text", "") or "")
+                if _csrc.strip().startswith("*") and _j + 1 < len(insts):
+                    _nsrc = str(getattr(insts[_j + 1], "source_text", "") or "")
+                    if re.search(r"repeat\s+from\s+\*", _nsrc) and "around" in _nsrc:
+                        _fill_insts.add(_j)
+                        _skip_insts.add(_j + 1)
+
+            for inst_i, inst in enumerate(insts):
+                if inst_i in _skip_insts:
+                    continue
                 src = str(getattr(inst, "source_text", "") or "")
                 ops = list(getattr(inst, "operations", []) or [])
                 repeat_unit = getattr(inst, "repeat_unit", None)
@@ -665,6 +680,24 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                         for op in repeat_unit:
                             emit_op(op)
                     continue
+                # Audit H1b/H1c: "(sc, inc) around" and "*sc, inc; repeat from
+                # * around" repeat the unit until the available stitches are
+                # consumed (any remainder stays unworked for the executor to
+                # report), instead of emitting the unit exactly once.
+                _is_fill = inst_i in _fill_insts or bool(
+                    re.search(r"\)\s*around(?:\s*[\(\[]\d+[\]\)])?\s*\.?\s*$", src.strip())
+                )
+                if _is_fill and ops:
+                    _unit_consume = 0
+                    for _op in ops:
+                        _st = str(getattr(getattr(_op, "stitch_type", None), "value", ""))
+                        _unit_consume += _CANON_CP.get(_CANON_OP.get(_st), (0, 0))[0] * max(
+                            1, int(getattr(_op, "count", 1) or 1))
+                    if _unit_consume > 0:
+                        for _ in range(sim_available // _unit_consume):
+                            for _op in ops:
+                                emit_op(_op)
+                        continue
                 stypes = {str(getattr(getattr(o, "stitch_type", None), "value", ""))
                           for o in ops}
                 if piece_start and idx == 0 and "magic_ring" in stypes:
@@ -711,11 +744,28 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                         cons, prod = _CANON_CP.get(cname, (0, 0))
                         skip_one = _ordinal_chain_skip(src) or 0
                         repeats = max(0, sim_available - skip_one)
+                        if skip_one:
+                            # Audit H2 rule: the chains skipped to the ordinal
+                            # target ("dc in 4th ch from hook") are consumed by
+                            # the turning chain. Round totals count worked
+                            # stitches only, turning chains excluded — the
+                            # same convention as ordinary row turns.
+                            emit("skip", {"n": skip_one}, cons=skip_one, prod=0)
                         if st == "skip":
                             emit("skip", {"n": repeats}, cons=repeats, prod=0)
                         else:
-                            for _ in range(repeats):
-                                emit(cname, {}, cons=cons, prod=prod)
+                            # Audit H1a: "2 sc in each st around" works the
+                            # stitch `count` times into every available stitch
+                            # (one consume, count-times produce: multi_into).
+                            op_count = max(1, int(getattr(main_op, "count", 1) or 1))
+                            if op_count > 1 and cons == 1:
+                                for _ in range(repeats):
+                                    emit("multi_into", {"produce": prod * op_count},
+                                         cons=1, prod=prod * op_count)
+                            else:
+                                for _ in range(repeats):
+                                    for _ in range(op_count):
+                                        emit(cname, {}, cons=cons, prod=prod)
                     continue
                 turning = bool(_TURN_RE.search(src))
                 for op_idx, op in enumerate(ops):

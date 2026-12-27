@@ -29,6 +29,7 @@ _STOP = {
     "made", "using", "change", "changing",
     "do", "not", "times", "turning", "height", "towards",
     "leave", "left", "both", "loop", "loops", "starting", "unworked",
+    "after",
 }
 _PLACEMENT = (
     "safety eye", "safety eyes", "eye", "eyes", "button", "buttons",

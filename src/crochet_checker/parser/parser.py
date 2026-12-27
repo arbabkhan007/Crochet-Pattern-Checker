@@ -1312,10 +1312,21 @@ class CrochetParser:
         return self._parse_operation_sequence(text)
 
     def _try_parse_chain_from_hook_across(self, text: str, instruction: Instruction) -> bool:
-        """Parse first-chain-from-hook phrasing as a chain-context operation."""
+        """Parse first-chain-from-hook phrasing as a chain-context operation.
+
+        Any ordinal is accepted (audit H2): "dc in 4th ch from hook and in
+        each ch across" is the standard foundation-row phrasing for taller
+        stitches, not just "sc in 2nd ch ...". The adapter consumes the
+        skipped chains via the same ordinal found in the source text.
+        """
+        ordinal = (
+            r"(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|"
+            r"seventh|eighth|ninth|tenth|eleventh|twelfth)"
+        )
         match = re.search(
             r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
-            r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+"
+            + ordinal
+            + r"\s+(?:ch|chain)\s+from\s+hook\s+and\s+"
             r"(?:in\s+)?(?:(?:each|every)\s+(?:ch|chain)\s+)?across\b",
             text.strip().rstrip("."),
             re.IGNORECASE,
@@ -1324,7 +1335,8 @@ class CrochetParser:
             # A frequently used shortened form omits "each chain" after "and".
             match = re.search(
                 r"\b(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
-                r"(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\s+and\s+(?:in\s+)?across\b",
+                + ordinal
+                + r"\s+(?:ch|chain)\s+from\s+hook\s+and\s+(?:in\s+)?across\b",
                 text.strip().rstrip("."),
                 re.IGNORECASE,
             )
@@ -1361,16 +1373,19 @@ class CrochetParser:
         if not match:
             return False
 
-        stitch = self._resolve_stitch(match.group(1))
-        where = (match.group(3) or "around").lower()
+        count = int(match.group(1)) if match.group(1) else 1
+        stitch = self._resolve_stitch(match.group(2))
+        where = (match.group(4) or "around").lower()
         into = "each_stitch_around" if where == "around" else "each_stitch_across"
 
         # "each st around/across" means we don't know the exact count from the text
-        # The count depends on the previous round's stitch count
+        # The count depends on the previous round's stitch count. A leading
+        # count ("2 sc in each st around", audit H1a) is preserved so context
+        # expansion multiplies by it.
         instruction.operations = [
             ParsedOperation(
                 stitch_type=stitch,
-                count=1,  # Will be expanded based on context
+                count=count,
                 into_stitch=into,
             )
         ]
