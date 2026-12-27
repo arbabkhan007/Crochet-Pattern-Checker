@@ -285,6 +285,15 @@ def test_spoken_counts_bare_dual_hook_labels_resolve():
     assert not any("Hook M/N" in e for e in errors), errors
 
 
+def test_spoken_counts_unknown_hook_label_is_silent():
+    # A label with no Craft Yarn Council nominal in any form (raw, folded,
+    # or bare-dual prefix) must not produce an invented hook-gap error.
+    errors, _warnings = stages.spoken_counts(
+        "Use hook K-99 (20 mm) for this pattern.\n"
+    )
+    assert not any("Hook K-99" in e for e in errors), errors
+
+
 def test_spoken_counts_written_count_mismatch():
     errors, _warnings = stages.spoken_counts(
         "The 12-stitch edge is written as 10.\n"
