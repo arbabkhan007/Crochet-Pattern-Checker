@@ -24,7 +24,7 @@ def _patterns_source() -> Path:
 
 PATTERNS_SOURCE = _patterns_source()
 pytestmark = pytest.mark.skipif(
-    not PATTERNS_SOURCE.is_dir(),
+    not PATTERNS_SOURCE.is_dir() or not any(PATTERNS_SOURCE.glob("*.md")),
     reason="pattern masters not present (repo or release-input cache)",
 )
 
