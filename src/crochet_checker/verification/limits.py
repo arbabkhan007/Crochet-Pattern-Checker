@@ -41,7 +41,9 @@ def has_unparsed_repeat_suffix(body: str) -> bool:
     requires the parser to indicate incomplete coverage before reporting it.
     """
     candidate = body.strip().rstrip(".").strip()
-    stated = re.search(r"\s*\(\d+\)\s*$", candidate)
+    # A stated ending total may be parenthesised "(18)" or bracketed
+    # "[18]" (the common amigurumi style, optionally with "sts").
+    stated = re.search(r"\s*(?:\(\d+(?:\s*sts?)?\)|\[\d+(?:\s*sts?)?\])\s*$", candidate)
     if stated:
         candidate = candidate[: stated.start()].rstrip()
 
