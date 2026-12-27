@@ -3,6 +3,14 @@ EXECUTION_ERROR+axiom-FAIL -> VERIFIED_FAIL derivation (engine.py:294), and
 the natural-language skip emission in the each-stitch clause (engine.py:700).
 
 Honestly unreachable (documented, not faked):
+- engine.py:66-69: dead duplicate of the foundation-chain branch at 54-58
+  (inside ``if is_foundation:``); a foundation ``ch`` returns at 58 and can
+  never reach the second copy at 64-69.
+- engine.py:294 (base PASS + axiom FAIL -> VERIFIED_FAIL): every reachable
+  axiom FAIL (A1/A5/A6) coincides with an error finding or underflow, i.e.
+  base != VERIFIED_PASS, so line 291 fires instead; A2/A3/A4/A8/A11/A12
+  cannot fail on executor-built traces. The reachable sibling (291) is
+  tested below.
 - engine.py:327 (A1 remaining-input invariant) and 379-383 (A7 dependency
   break): ``execute_pattern`` builds trace steps/summaries correctly by
   construction, so these can only fire on hand-fabricated traces.
@@ -49,7 +57,7 @@ def test_foundation_chain_end_to_end():
 
 
 # ---------------------------------------------------------------------------
-# _derive_status: base EXECUTION_ERROR + axiom FAIL -> VERIFIED_FAIL (294)
+# _derive_status: base EXECUTION_ERROR + axiom FAIL -> VERIFIED_FAIL (291)
 # ---------------------------------------------------------------------------
 
 def test_declared_mismatch_becomes_verified_fail_via_axiom():

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import crochet_checker.parser.parser as parser_module
 from crochet_checker.verification import limits, regression
 
 
@@ -28,10 +27,14 @@ def test_parser_coverage_notes_survive_parser_exception(monkeypatch):
         def _parse_instruction_text(self, body, line):
             raise ValueError("synthetic parser failure")
 
-    monkeypatch.setattr(parser_module, "CrochetParser", _RaisingParser)
-    # Body has no repeat suffix, so the line contributes no note and the
-    # function returns quietly instead of propagating the exception.
-    assert limits.parser_coverage_notes("Round 1: sc 6\n") == []
+    monkeypatch.setattr(limits, "CrochetParser", _RaisingParser)
+    # The exception degrades the line to "not fully parsed" and the function
+    # reports it as a manual-review note instead of propagating (92-93).
+    notes = limits.parser_coverage_notes("Round 1: sc 6\n")
+    assert notes == [
+        "Line 1: parser could not fully interpret this instruction; "
+        "review manually: Round 1: sc 6"
+    ]
 
 
 def test_regression_skip_without_finding_reports_failure(monkeypatch):

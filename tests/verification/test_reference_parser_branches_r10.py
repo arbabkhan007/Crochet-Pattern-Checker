@@ -8,6 +8,10 @@ per-field divergence reporting in ``compare_normalized``
 canonical parser body parser (parser.py:175).
 
 Honestly unreachable (documented, not faked):
+- parser.py:175 (rparen-kind return): shadowed by the loop-top
+  ``if kind in end_types: return`` (line 118) — a ')' inside a group is
+  caught there; outside a group it raises at line 176. The group test below
+  covers the real 118-119 return path.
 - parser.py:183 (loop fallthrough): every token kind the tokenizer can
   produce is dispatched above it.
 - parser.py:222 / reference.py:201 (malformed PIECE header): the line is
@@ -62,7 +66,8 @@ def test_reference_foundation_chain():
 
 
 # ---------------------------------------------------------------------------
-# canonical parser: group closing returns to the caller (parser.py:175)
+# canonical parser: group closing returns to the caller (parser.py:118-119;
+# the rparen-kind return at 175 is shadowed by the end_types check)
 # ---------------------------------------------------------------------------
 
 def test_canonical_parser_group_expands_repeats():
@@ -163,3 +168,44 @@ def test_compare_normalized_reports_findings_mismatch():
     agree, diffs = compare_normalized(eng, ref)
     assert not agree
     assert any("findings missing in engine" in d and "A1-conservation" in d for d in diffs), diffs
+
+
+def test_compare_normalized_reports_status_mismatch():
+    eng = _engine_trace([_engine_step()])
+    eng.status = "VERIFIED_FAIL"
+    agree, diffs = compare_normalized(eng, _independent([_ref_step()]))
+    assert not agree
+    assert any("status: engine=VERIFIED_FAIL ref=VERIFIED_PASS" in d for d in diffs), diffs
+
+
+def test_compare_normalized_reports_ending_mismatch():
+    ref = _independent([_ref_step()])
+    ref.ending_count = 99
+    agree, diffs = compare_normalized(_engine_trace([_engine_step()]), ref)
+    assert not agree
+    assert any("ending: engine=6 ref=99" in d for d in diffs), diffs
+
+
+def test_compare_normalized_reports_step_count_mismatch():
+    agree, diffs = compare_normalized(
+        _engine_trace([_engine_step()]),
+        _independent([_ref_step(), _ref_step(source="R1:op1")]),
+    )
+    assert not agree
+    assert any("step count: engine=1 ref=2" in d for d in diffs), diffs
+
+
+def test_compare_normalized_reports_consume_mismatch():
+    agree, diffs = compare_normalized(
+        _engine_trace([_engine_step(consume=2)]), _independent([_ref_step()])
+    )
+    assert not agree
+    assert any("step[0] consume: engine=2 ref=1" in d for d in diffs), diffs
+
+
+def test_compare_normalized_reports_findings_missing_in_reference():
+    eng = _engine_trace([_engine_step()], findings=[("R1:op0", "A9-unsupported")])
+    agree, diffs = compare_normalized(eng, _independent([_ref_step()]))
+    assert not agree
+    assert any("findings missing in reference" in d and "A9-unsupported" in d
+               for d in diffs), diffs
