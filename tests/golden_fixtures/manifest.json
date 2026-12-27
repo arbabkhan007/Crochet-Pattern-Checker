@@ -7,7 +7,7 @@
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "9e23907245afc0d70c32f1265b0a02cd93350a76c1eb54d24c9c19c0bb7d7304"
+      "sha256": "762ff5339d3ceb155fce07cb2fc9fb36eac7ead97fccd488e1991c19e0e7df2a"
     },
     {
       "path": "src/crochet_checker/validation/count_assessment.py",
@@ -47,7 +47,7 @@
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "2f869f63f1c20535f2eb6c567b4084e7327792968da029e5021e7c9086aa6527"
+      "sha256": "bd7444207d29b3345a95c32bbbee880b76691a8547b9c439bcefada28465aaf2"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",
