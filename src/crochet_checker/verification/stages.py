@@ -1950,11 +1950,11 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
         re.IGNORECASE,
     )
     written = re.compile(
-        rf"\b{token}-stitch\b.{0,80}?\bwritten\s+as\s+{token}\b",
+        rf"\b{token}-stitch\b.{{0,80}}?\bwritten\s+as\s+{token}\b",
         re.IGNORECASE,
     )
     steel = re.compile(
-        rf"\bsteel\s+hook\s+{token}\b[^.\n]{0,40}?\blarger\s+than\s+(?:a\s+)?steel\s+hook\s+{token}\b",
+        rf"\bsteel\s+hook\s+{token}\b[^.\n]{{0,40}}?\blarger\s+than\s+(?:a\s+)?steel\s+hook\s+{token}\b",
         re.IGNORECASE,
     )
     reverse = re.compile(r"\breverse\s+sc\s+worked\s+forward\b", re.IGNORECASE)
