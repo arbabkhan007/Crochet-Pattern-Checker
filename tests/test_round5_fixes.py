@@ -72,7 +72,9 @@ def test_count_messages_agree_in_number():
 
 
 def test_needs_review_withholds_score():
-    report = validate_pattern(_example("fire_goat_2027.txt"))
+    # ns16_mini_stocking still has assumed counts (fire_goat_2027 became
+    # fully verified in the phase round, so it no longer serves here).
+    report = validate_pattern(_example("ns16_mini_stocking.txt"))
     assert report.overall_status == "NEEDS_REVIEW"
     assert report.errors == []
     assert report.score is None
@@ -86,7 +88,7 @@ def test_pass_still_reports_score_100():
 
 
 def test_verdict_withholds_score_for_needs_review():
-    verdict = verify_pattern(_example("fire_goat_2027.txt"))
+    verdict = verify_pattern(_example("ns16_mini_stocking.txt"))
     assert verdict.status == "NEEDS_REVIEW"
     assert verdict.score is None
 
@@ -97,9 +99,9 @@ def test_cli_shows_withheld_score_not_100():
     from crochet_checker.cli import cli
 
     result = CliRunner().invoke(
-        cli, ["check", str(EXAMPLES / "fire_goat_2027.txt")]
+        cli, ["check", str(EXAMPLES / "ns16_mini_stocking.txt")]
     )
-    assert "Score: withheld" in result.output
+    assert "Score: not scored" in result.output
     assert "100/100" not in result.output
 
 

@@ -7,7 +7,7 @@
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "2278c5c948cb80ff264aa14da58e994b50fcddbdfe99b93734da7b6c18570b7f"
+      "sha256": "b05dec735c2c7d51ffcf9b187f87eb761aa1791ab712b82cadd81c271e4275fe"
     },
     {
       "path": "src/crochet_checker/validation/count_assessment.py",
@@ -31,11 +31,11 @@
     },
     {
       "path": "src/crochet_checker/verification/limits.py",
-      "sha256": "3cd35f3bb9f22d2499b507d05c64ec933bd17728c8ac9048b23f359f24fdad3e"
+      "sha256": "0631566901ed43095395d7e518586fe5fdd084c12a96300adfae2548d9ce1b5f"
     },
     {
       "path": "src/crochet_checker/verification/verdict.py",
-      "sha256": "f9841e7ef04b381789a9ade47154766231d4480ade1f55ad721e479cbcb3cdfa"
+      "sha256": "5ccee5d156b56b9bf3940170d37cbca8b439a03bc8ec62e703e2dc8f7d8edb27"
     },
     {
       "path": "src/crochet_checker/verification/batch.py",
