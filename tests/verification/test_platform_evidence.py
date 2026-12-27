@@ -503,3 +503,295 @@ def test_fabricated_ci_artifacts_rejected_outside_trusted_context(
         assert run.platform_status[label] == "REJECTED_INVALID"
     assert any("provenance not established" in c.detail for c in _fails(run)), \
         _fails(run)
+
+
+# ---- targeted validation branches (round 10) ---------------------------------
+
+
+def test_validate_rejects_non_object_artifact(tmp_path):
+    probs = _validate_artifact(tmp_path / "platform-linux.json", [1, 2])
+    assert probs == ["platform-linux.json: artifact is not a JSON object"]
+
+
+def test_validate_rejects_bad_platform_label_early(tmp_path):
+    doc = _valid_artifact("linux")
+    doc["platform"] = "plan9"
+    probs = _validate_artifact(tmp_path / "platform-plan9.json", doc)
+    assert probs == ["platform-plan9.json: invalid platform label 'plan9'"]
+
+
+def test_validate_filename_must_match_label(tmp_path):
+    doc = _valid_artifact("linux")
+    probs = _validate_artifact(tmp_path / "platform-windows.json", doc)
+    assert any("file name does not match platform label 'linux'" in p for p in probs)
+
+
+def test_validate_zero_total_summary_rejected(tmp_path):
+    doc = _valid_artifact("linux")
+    doc["test_results"]["summary"] = {
+        "total": 0, "passed": 0, "failed": 0, "incomplete": 0}
+    probs = _validate_artifact(tmp_path / "platform-linux.json", doc)
+    assert any("test summary total must be > 0" in p for p in probs)
+
+
+def test_validate_malformed_summary_rejected(tmp_path):
+    doc = _valid_artifact("linux")
+    doc["test_results"]["summary"] = {
+        "total": "abc", "passed": 1, "failed": 0, "incomplete": 0}
+    probs = _validate_artifact(tmp_path / "platform-linux.json", doc)
+    assert any("malformed test summary" in p for p in probs)
+
+
+def test_validate_naive_timestamp_rejected(tmp_path):
+    doc = _valid_artifact("linux", generated_at="2026-01-01T00:00:00")
+    probs = _validate_artifact(tmp_path / "platform-linux.json", doc)
+    assert any("lacks timezone info" in p for p in probs)
+
+
+def test_read_artifact_unparseable_and_missing_return_none(tmp_path):
+    bad = tmp_path / "platform-linux.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert vmod._read_artifact(bad) is None
+    assert vmod._read_artifact(tmp_path / "missing.json") is None
+    good = _write(tmp_path, "linux", _valid_artifact("linux"))
+    assert vmod._read_artifact(good)["platform"] == "linux"
+
+
+# ---- trusted CI context + provenance consistency (round 10) ------------------
+
+_SHA40 = "a" * 40
+
+
+def _ci_env(**overrides):
+    env = {
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_RUN_ID": "555001",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_REPOSITORY": _REPO_SLUG,
+        "GITHUB_SHA": _SHA40,
+        "GITHUB_WORKFLOW": _WF_NAME,
+        "GITHUB_WORKFLOW_REF": _WF_REF,
+        "GITHUB_JOB": "machine-verification-aggregate",
+    }
+    env.update(overrides)
+    return env
+
+
+def test_trusted_context_rejects_non_actions_env():
+    ctx, reason = vmod._trusted_ci_context({})
+    assert ctx is None and "not running inside GitHub Actions" in reason
+
+
+def test_trusted_context_missing_fields_named():
+    ctx, reason = vmod._trusted_ci_context({"GITHUB_ACTIONS": "true"})
+    assert ctx is None and "GITHUB_SHA" in reason and "incomplete" in reason
+
+
+def test_trusted_context_bad_sha_rejected():
+    ctx, reason = vmod._trusted_ci_context(_ci_env(GITHUB_SHA="xyz"))
+    assert ctx is None and "is not a 40-char commit sha" in reason
+
+
+def test_trusted_context_valid_env():
+    ctx, reason = vmod._trusted_ci_context(_ci_env())
+    assert reason == ""
+    assert ctx["run_id"] == "555001" and ctx["sha"] == _SHA40
+
+
+def _provenance_doc(**ci_overrides):
+    doc = _valid_artifact("linux", revision=_SHA40, commit_sha=_SHA40,
+                          run_id="555001")
+    doc["ci"].update(ci_overrides)
+    return doc
+
+
+def _provenance_probs(tmp_path, doc, env, monkeypatch):
+    # Origin authentication itself is covered by the provenance fakes above;
+    # stub it out to isolate the env-consistency checks.
+    monkeypatch.setattr(
+        "crochet_checker.verification.provenance.authenticate_artifact_origin",
+        lambda *args, **kwargs: [])
+    return vmod._validate_provenance(tmp_path / "platform-linux.json", doc, env)
+
+
+def test_provenance_consistent_artifact_passes(tmp_path, monkeypatch):
+    probs = _provenance_probs(tmp_path, _provenance_doc(), _ci_env(), monkeypatch)
+    assert probs == []
+
+
+def test_provenance_workflow_mismatch_rejected(tmp_path, monkeypatch):
+    doc = _provenance_doc(workflow="Other Workflow")
+    probs = _provenance_probs(tmp_path, doc, _ci_env(), monkeypatch)
+    assert any("workflow identity" in p for p in probs)
+
+
+def test_provenance_workflow_ref_mismatch_rejected(tmp_path, monkeypatch):
+    env = _ci_env(
+        GITHUB_WORKFLOW_REF=f"{_REPO_SLUG}/.github/workflows/tests.yml@refs/heads/dev")
+    probs = _provenance_probs(tmp_path, _provenance_doc(), env, monkeypatch)
+    assert any("workflow_ref" in p and "does not match" in p for p in probs)
+
+
+def test_provenance_workflow_ref_wrong_file_rejected(tmp_path, monkeypatch):
+    wrong = f"{_REPO_SLUG}/.github/workflows/other.yml@refs/heads/main"
+    doc = _provenance_doc(workflow_ref=wrong)
+    probs = _provenance_probs(
+        tmp_path, doc, _ci_env(GITHUB_WORKFLOW_REF=wrong), monkeypatch)
+    assert any("does not reference the expected workflow file" in p for p in probs)
+
+
+def test_provenance_unknown_platform_label_rejected(tmp_path, monkeypatch):
+    doc = _provenance_doc()
+    doc["platform"] = "plan9"
+    probs = _provenance_probs(tmp_path, doc, _ci_env(), monkeypatch)
+    assert any("unknown platform label" in p for p in probs)
+
+
+# ---- aggregation rejection + consistency branches (round 10) -----------------
+
+
+def _direct_aggregate(tmp_path, monkeypatch, *, modify=None, raw_files=None):
+    """Aggregate pre-written artifacts with provenance stubbed out.
+
+    Field validation still runs for real; only GitHub-origin authentication
+    is stubbed (covered separately above), which is what makes the
+    cross-artifact consistency checks reachable.
+    """
+    art = tmp_path / "artifacts"
+    for label in REQUIRED_PLATFORMS:
+        doc = _valid_artifact(label)
+        if modify is not None:
+            modify(label, doc)
+        _write(art, label, doc)
+    for name, text in (raw_files or {}).items():
+        (art / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(vmod, "_validate_provenance", lambda *a, **k: [])
+    run = _run()
+    _stage_platform_aggregation(
+        run, str(tmp_path), str(art), False,
+        own_artifact_dir=str(tmp_path / "own"))
+    return run
+
+
+def _platform_checks(run, name):
+    return [c for c in run.checks if c.category == "platform" and c.name == name]
+
+
+def _consistency_details(run):
+    return [c.detail for c in _platform_checks(run, "cross_platform_consistency")]
+
+
+def test_aggregation_source_revision_mismatch_fails(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "windows":
+            doc["source_revision"] = "b" * 40
+            doc["ci"]["commit_sha"] = "b" * 40
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("source_revision mismatch" in d for d in _consistency_details(run))
+
+
+def test_aggregation_engine_version_mismatch_fails(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "macos":
+            doc["engine_version"] = "0.0.0-test"
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("engine_version mismatch" in d for d in _consistency_details(run))
+
+
+def test_aggregation_axiom_version_mismatch_fails(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "macos":
+            doc["axiom_version"] = "0-test"
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("axiom_version mismatch" in d for d in _consistency_details(run))
+
+
+def test_aggregation_corpus_hash_mismatch_fails(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "windows":
+            doc["fixture_corpus_hash"] = "sha256:" + "c" * 64
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("fixture_corpus mismatch" in d for d in _consistency_details(run))
+
+
+def test_aggregation_mixed_run_ids_fail(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "windows":
+            doc["ci"]["run_id"] = "999"
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("stale/mixed CI run ids" in d for d in _consistency_details(run))
+
+
+def test_aggregation_stale_timestamps_fail(tmp_path, monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    def modify(label, doc):
+        if label == "linux":
+            doc["generated_at"] = (now - timedelta(days=3)).isoformat()
+        elif label == "windows":
+            doc["generated_at"] = (now - timedelta(days=2)).isoformat()
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert any("stale artifact timestamps span" in d
+               for d in _consistency_details(run))
+
+
+def test_aggregation_failing_platform_verdict_fails(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "windows":
+            doc["platform_verdict"] = FinalVerdict.MACHINE_VERIFIED_FAIL.value
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert run.platform_status["windows"] == "VERIFIED_FAIL"
+    found = _platform_checks(run, "all_platforms_pass")
+    assert found and found[0].status == "FAIL"
+    assert "failing platforms: ['windows']" in found[0].detail
+
+
+def test_aggregation_incomplete_platform_verdict_status(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "windows":
+            doc["platform_verdict"] = \
+                FinalVerdict.MACHINE_VERIFICATION_INCOMPLETE.value
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert run.platform_status["windows"] == "VERIFIED_INCOMPLETE"
+    found = _platform_checks(run, "all_platforms_pass")
+    assert found and found[0].status == "FAIL"
+
+
+def test_aggregation_unparseable_named_artifact_rejected(tmp_path, monkeypatch):
+    run = _direct_aggregate(
+        tmp_path, monkeypatch, raw_files={"platform-linux.json": "{broken"})
+    assert run.platform_status["linux"] == "REJECTED_INVALID"
+    assert any("unparseable artifact JSON" in c.detail for c in run.checks)
+
+
+def test_aggregation_unparseable_unknown_platform_file_rejected(tmp_path, monkeypatch):
+    run = _direct_aggregate(
+        tmp_path, monkeypatch, raw_files={"platform-plan9.json": "{broken"})
+    assert any("platform-plan9.json: unparseable artifact JSON" in c.detail
+               for c in run.checks)
+    assert run.platform_status["linux"] == "VERIFIED_PASS"
+
+
+def test_aggregation_non_object_artifact_rejected(tmp_path, monkeypatch):
+    run = _direct_aggregate(
+        tmp_path, monkeypatch, raw_files={"platform-windows.json": "[1, 2]"})
+    assert run.platform_status["windows"] == "REJECTED_INVALID"
+    assert any("artifact is not a JSON object" in c.detail for c in run.checks)
+
+
+def test_aggregation_unknown_label_artifact_rejected(tmp_path, monkeypatch):
+    def modify(label, doc):
+        if label == "macos":
+            doc["platform"] = "plan9"
+
+    run = _direct_aggregate(tmp_path, monkeypatch, modify=modify)
+    assert run.platform_status["macos"] == "REJECTED_INVALID"
+    assert any("unknown/missing platform label" in c.detail for c in run.checks)
