@@ -15,8 +15,8 @@ DOCS = ROOT / "docs"
 LESSONS = ROOT / "consensus_lessons"
 VIEWPOINTS = (
     "wrong_benchmarks.md",
-    "gemini_corrected.md",
-    "chatgpt_corrected.md",
+    "tests/fixtures/benchmark/gemini_corrected.md",
+    "tests/fixtures/benchmark/chatgpt_corrected.md",
 )
 NOISE = (
     "Undefined abbreviation",
@@ -102,7 +102,8 @@ def main() -> int:
 
     viewpoint_rows = []
     for filename in VIEWPOINTS:
-        text = (DOCS / filename).read_text(encoding="utf-8")
+        path = (ROOT / filename) if "/" in filename else (DOCS / filename)
+        text = path.read_text(encoding="utf-8")
         pieces = [("whole file", text), *split_patterns(text)]
         for title, body in pieces:
             report = validate_pattern(body)
@@ -141,8 +142,8 @@ def write_report(proved: list[dict], rows: list[dict]) -> None:
         "The three viewpoints stay unedited:",
         "",
         "- `docs/wrong_benchmarks.md`",
-        "- `docs/gemini_corrected.md`",
-        "- `docs/chatgpt_corrected.md`",
+        "- `tests/fixtures/benchmark/gemini_corrected.md`",
+        "- `tests/fixtures/benchmark/chatgpt_corrected.md`",
         "",
         "The mechanical gate requires `wrong.txt` not to be a clean pass and `corrected.txt` to pass with no errors or warnings. This status comparison does not prove that the intended defect was detected or that the answer key is independently correct; those fixture reviews remain open.",
         "",

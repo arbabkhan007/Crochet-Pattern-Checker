@@ -35,8 +35,9 @@ def test_example_statuses_stay_locked():
 
 
 def test_benchmark_findings_are_in_the_source():
-    gemini = validate_pattern((ROOT / "docs" / "gemini_corrected.md").read_text(encoding="utf-8"))
-    chatgpt = validate_pattern((ROOT / "docs" / "chatgpt_corrected.md").read_text(encoding="utf-8"))
+    fixtures = ROOT / "tests" / "fixtures" / "benchmark"
+    gemini = validate_pattern((fixtures / "gemini_corrected.md").read_text(encoding="utf-8"))
+    chatgpt = validate_pattern((fixtures / "chatgpt_corrected.md").read_text(encoding="utf-8"))
     assert gemini.overall_status == "NEEDS_REVIEW"
     assert len(gemini.errors) == 0 and len(gemini.warnings) == 1
     assert gemini.not_checked
