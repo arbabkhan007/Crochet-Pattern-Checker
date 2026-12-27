@@ -6,7 +6,7 @@ from scripts.md_to_pdf import S, build_colorway_swatches, inline, parse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "NS17_US_ONLY" / "NS01_Hamish_the_Highland_Cow.md"
+SOURCE = ROOT / "products" / "NS17_US_ONLY" / "NS01_Hamish_the_Highland_Cow.md"
 
 
 def _rendered_tables(markdown: str):

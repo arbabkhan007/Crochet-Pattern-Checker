@@ -28,7 +28,7 @@ Thank you for contributing! Please read our guidelines.
 - `src/crochet_checker/` — the checker itself: `parser/` (written-pattern parsing), `verification/` (canonical engine, verdict, release gate), `validation/` (legacy validator, count assessment, execution checks), `ast/` + `engine/` (unrolling and stitch consumption), `lexer/` + `model/` (text and data model), plus `api/`, `web/`, `pdf/`, `ai/`, and `visualization/` presentation layers.
 - `tests/` — pytest suite, including `tests/golden_fixtures/` (locked expected findings), `tests/verification/` and `tests/validation/` (engine and validator contracts), and entry-point parity tests.
 - `examples/` — small regression patterns referenced by the README table; keep that table in sync (a test checks it).
-- `tools/` — maintainer utilities (test runners, fixture fetchers); `tools/legacy/` holds archived one-off scripts kept for reference.
+- `tools/` — maintainer utilities (test runners, fixture fetchers, the accuracy harness).
 - `docs/reports/` — generated report artifacts retained for reference; new generated reports belong in temp folders, not tracked paths.
 - `web/` — the web studio front end; `scripts/`, `benchmarks/`, `evals/`, `schemas/` — supporting tooling and datasets.
 - Storefront material (SEO/strategy documents and finished product patterns such as the `*_FINAL.md` files and `NovalityStore_*` documents) currently lives at the repository root and in collection folders such as `novality_kits/` and `final_patterns/`; moving it is tracked as future cleanup, to be done last.
