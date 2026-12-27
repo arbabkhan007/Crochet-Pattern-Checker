@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from .. import __version__
 from ..calculators import (
@@ -42,12 +45,91 @@ app = FastAPI(
     ),
 )
 
+def _cors_origins() -> list[str]:
+    """Cross-origin allowlist from CROCHET_CORS_ORIGINS (comma-separated).
+
+    Empty by default: the API is same-origin only (the bundled frontend is
+    served by this app). Set the env var to expose it to a known web front
+    end; "*" remains available as an explicit opt-in for local development.
+    """
+    raw = os.environ.get("CROCHET_CORS_ORIGINS", "")
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins(),
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type"],
 )
+
+
+class _RateLimiter:
+    """Sliding-window limiter: at most `limit` hits per key per minute."""
+
+    def __init__(self, limit_per_minute: int):
+        self.limit = max(1, int(limit_per_minute))
+        self._hits: dict[str, list[float]] = {}
+
+    def allow(self, key: str, now: float) -> bool:
+        window = [t for t in self._hits.get(key, []) if now - t < 60.0]
+        if len(window) >= self.limit:
+            self._hits[key] = window
+            return False
+        window.append(now)
+        self._hits[key] = window
+        return True
+
+
+def _rate_limit_per_minute() -> int:
+    try:
+        return int(os.environ.get("CROCHET_RATE_LIMIT_PER_MINUTE", "300"))
+    except ValueError:
+        return 300
+
+
+rate_limiter = _RateLimiter(_rate_limit_per_minute())
+app.state.rate_limiter = rate_limiter
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """429 for abusive POST rates per client IP (audit M2)."""
+
+    def __init__(self, app, limiter: _RateLimiter):
+        super().__init__(app)
+        self.limiter = limiter
+
+    async def dispatch(self, request, call_next):
+        if request.method == "POST":
+            key = request.client.host if request.client else "unknown"
+            if not self.limiter.allow(key, time.monotonic()):
+                return JSONResponse(
+                    {"detail": "Rate limit exceeded; retry shortly."},
+                    status_code=429,
+                    headers={"Retry-After": "60"},
+                )
+        return await call_next(request)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Baseline browser hardening headers on every response (audit M2)."""
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+        )
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
+
+
+app.add_middleware(RateLimitMiddleware, limiter=rate_limiter)
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Optional web companion ("studio"). Built from web/studio with `npm run build`.
 # Mounted only when the bundle exists, so the API works with or without it.

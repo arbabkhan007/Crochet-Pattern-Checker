@@ -75,7 +75,8 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <div class="grid">
 <div class="card">
 <h2>Enter your pattern</h2>
-<div class="drop" id="drop"> Drop a .txt file or click to upload<input type="file" id="file" accept=".txt" hidden></div>
+<div class="drop" id="drop"> Drop a .txt file or click to upload<input type="file" id="file" accept=".txt" hidden aria-label="Upload a pattern text file"></div>
+<label for="pattern">Pattern instructions</label>
 <textarea id="pattern" placeholder="Round 1: 6 sc into magic ring (6)&#10;Round 2: inc x 6 (12)&#10;Round 3: (sc, inc) x 6 (18)&#10;Round 4: (2 sc, inc) x 6 (24)"></textarea>
 <div>
 <button class="btn" onclick="checkPattern()">Check pattern</button>
@@ -93,7 +94,7 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <h2>Pattern diagram</h2>
 <div>
 <button class="btn" onclick="renderPattern()">Render diagram</button>
-<button class="btn secondary" onclick="simulatePattern()">3D simulate</button>
+<button class="btn secondary" onclick="simulatePattern()">Estimate shape from counts (flat diagram)</button>
 </div>
 <div class="svg-box" id="vizOut"><p class="muted">Diagrams appear here.</p></div>
 </div>
@@ -103,19 +104,19 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <div class="grid">
 <div class="card">
 <h2>Gauge → finished size</h2>
-<label>Stitches in piece</label><input id="gSt" type="number" value="40" min="1">
-<label>Rows in piece</label><input id="gRows" type="number" value="40" min="1">
-<label>Stitches per 4 in (swatch)</label><input id="gSts" type="number" value="20" min="1">
-<label>Rows per 4 in (swatch)</label><input id="gRows4" type="number" value="20" min="1">
+<label for="gSt">Stitches in piece</label><input id="gSt" type="number" value="40" min="1">
+<label for="gRows">Rows in piece</label><input id="gRows" type="number" value="40" min="1">
+<label for="gSts">Stitches per 4 in (swatch)</label><input id="gSts" type="number" value="20" min="1">
+<label for="gRows4">Rows per 4 in (swatch)</label><input id="gRows4" type="number" value="20" min="1">
 <button class="btn" onclick="calcGauge()">Calculate size</button>
 <div id="gaugeOut" style="margin-top:.8rem"></div>
 </div>
 <div class="card">
 <h2>Yarn &amp; hook</h2>
-<label>Total stitches</label><input id="ySt" type="number" value="1000" min="0">
-<label>Stitch</label><select id="yStitch"><option>sc</option><option>hdc</option><option>dc</option><option>tr</option></select>
+<label for="ySt">Total stitches</label><input id="ySt" type="number" value="1000" min="0">
+<label for="yStitch">Stitch</label><select id="yStitch"><option>sc</option><option>hdc</option><option>dc</option><option>tr</option></select>
 <button class="btn" onclick="calcYarn()">Estimate yarn</button>
-<label>Yarn weight (0–7 or name)</label><input id="hWeight" value="worsted">
+<label for="hWeight">Yarn weight (0–7 or name)</label><input id="hWeight" value="worsted">
 <button class="btn secondary" onclick="calcHook()">Recommend hook</button>
 <div id="yarnOut" style="margin-top:.8rem"></div>
 </div>
@@ -125,9 +126,9 @@ code{background:var(--bg);padding:.1rem .35rem;border-radius:6px}
 <section id="tab-convert" hidden>
 <div class="card">
 <h2>US ↔ UK terminology</h2>
-<label>Direction</label>
+<label for="convDir">Direction</label>
 <select id="convDir"><option value="us-to-uk">US → UK</option><option value="uk-to-us">UK → US</option></select>
-<label>Pattern text</label>
+<label for="convIn">Pattern text</label>
 <textarea id="convIn" placeholder="Round 1: 6 sc into magic ring (6)"></textarea>
 <button class="btn" onclick="convertTerms()">Convert</button>
 <button class="btn secondary" onclick="copyConverted()">Copy result</button>
@@ -191,7 +192,7 @@ function download(html,name){const b=new Blob([html],{type:'text/html'});const a
 async function makeReport(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
 try{const d=await post('/api/report',{pattern_text:t});download(d.html,'pattern-report.html');
 $('reportOut').innerHTML=`<div class="stats"><div class="stat"><b>${esc(d.status)}</b><span>Status</span></div><div class="stat"><b>${d.score_text || (d.score == null ? 'not scored' : d.score + '/100')}</b><span>Score</span></div></div><p class="muted">Report downloaded. Stitch-count ladder included.</p>`}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
-async function makePdf(){const t=$('pattern').value;if(!t.trim())return alert('Enter a pattern');
+async function makePdf(){const t=$('pattern').value;$('reportOut').innerHTML='';if(!t.trim())return alert('Enter a pattern');
 try{const d=await post('/api/pdf',{pattern_text:t,template:'craft'});download(d.html,'pattern-sheet.html');$('reportOut').innerHTML='<p class="muted">Printable sheet downloaded (HTML — open and print).</p>'}catch(e){$('reportOut').innerHTML=`<div class="errs">${esc(e.message)}</div>`}}
 </script>
 </body>
