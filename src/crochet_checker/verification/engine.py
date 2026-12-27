@@ -454,6 +454,53 @@ _CANON_CP = {
 _TURN_RE = re.compile(r"^\s*ch\s+\d+\s*,?\s*turn\b", re.IGNORECASE)
 _EACH_RE = re.compile(
     r"\beach\s+(?:st|ch|stitch|chain)\b.{0,40}\b(?:around|across)\b", re.IGNORECASE)
+_ORDINAL_WORDS = {
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
+    "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
+    "eleventh": 11, "twelfth": 12,
+}
+_FOUNDATION_LINE_RE = re.compile(
+    r"^foundation(?:\s+(?:chain|row|round))?\s*[:\-]?\s*ch\s*(\d+)\b", re.IGNORECASE)
+
+
+def _ordinal_chain_skip(src: str) -> Optional[int]:
+    """Chains skipped before the first worked stitch, from an ordinal
+    target such as "2nd ch from hook" or "third ch from hook".
+
+    Returns the number of foundation chains that stay unworked before the
+    first stitch ("in 2nd ch" -> 1), or None when src names no ordinal
+    chain target.
+    """
+    if not src:
+        return None
+    match = re.search(r"\b(\d+)\s*(?:st|nd|rd|th)\s+(?:ch|chain)\b", src, re.IGNORECASE)
+    if match:
+        return max(0, int(match.group(1)) - 1)
+    match = re.search(
+        r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)"
+        r"\s+(?:ch|chain)\b",
+        src, re.IGNORECASE)
+    if match:
+        return max(0, _ORDINAL_WORDS[match.group(1).lower()] - 1)
+    return None
+
+
+def _foundation_preamble(text: str) -> Optional[tuple]:
+    """A standalone "Foundation: Ch N ..." line before Round/Row 1.
+
+    Returns (chain count, stated count) or None. The legacy parser drops
+    such a line when it appears before any piece/round context, so the
+    adapter synthesises the foundation round itself; when the parser did
+    keep it (a headed piece), the caller detects that and skips this.
+    """
+    for raw in text.splitlines():
+        line = raw.strip().strip("#").strip(" *`").strip()
+        match = _FOUNDATION_LINE_RE.match(line)
+        if match:
+            n = int(match.group(1))
+            stated = re.search(r"\(\s*(\d+)(?:\s*sts?)?\s*\)", line)
+            return (n, int(stated.group(1)) if stated else n)
+    return None
 
 
 def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
@@ -483,6 +530,23 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         segments = [("", list(getattr(parsed, "rounds", []) or []),
                      list(getattr(parsed, "rows", []) or []))]
         single_top = True
+    # A standalone foundation line the legacy parser dropped (no piece
+    # heading before it) still establishes the first piece's working set.
+    # If the parser kept it as an instruction (headed pieces), that item
+    # establishes the chain itself and synthesis must not double-count it.
+    preamble = _foundation_preamble(text)
+    if preamble is not None:
+        for _name, _rounds, _rows in segments:
+            for _item in list(_rounds) + list(_rows):
+                for _inst in getattr(_item, "instructions", []) or []:
+                    _src = str(getattr(_inst, "source_text", "") or "").strip()
+                    if _FOUNDATION_LINE_RE.match(_src.strip("#").strip(" *`").strip()):
+                        preamble = None
+                        break
+                if preamble is None:
+                    break
+            if preamble is None:
+                break
     pattern = Pattern(pid=pid)
     counts: dict = {}
     prev_available = 0
@@ -501,6 +565,13 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         if not items:
             continue
         pkey = seg_key(name)
+        preamble_n = 0
+        if preamble is not None and not emitted_any:
+            preamble_n, preamble_declared = preamble
+            pattern.rounds.append(Round(
+                rid="Foundation", kind="joined", declared_end=preamble_declared,
+                steps=[Step(name="ch", args={"n": preamble_n}, source="")],
+                piece=pkey, piece_start=True))
         first_item, first_is_round = items[0]
         first_num = (getattr(first_item, "round_number", None) if first_is_round
                      else getattr(first_item, "row_number", None))
@@ -509,9 +580,9 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
         # count; a section restarting at 1 is a new independent piece.
         continuation = bool(emitted_any and isinstance(first_num, int)
                             and first_num != 1)
-        available = prev_available if continuation else 0
+        available = prev_available if continuation else preamble_n
         for idx, (item, is_round) in enumerate(items):
-            piece_start = idx == 0 and not continuation
+            piece_start = idx == 0 and not continuation and not preamble_n
             num = (getattr(item, "round_number", None) if is_round
                    else getattr(item, "row_number", None))
             rid = f"R{num}" if is_round else f"Row{num}"
@@ -525,6 +596,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
             steps: List[Step] = []
             produced = 0
             sim_available = available
+            foundation_round = None
+            foundation_n_item = 0
 
             def emit(opname, args=None, cons=0, prod=0):
                 # B023: emit is called only within this iteration, before
@@ -550,6 +623,21 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                 for _ in range(count):
                     emit(cname, {}, cons=cons, prod=prod)
 
+            def emit_foundation_chain(n):
+                # Emit a foundation chain as its own foundation round (the
+                # executor's piece-start round establishes the working set;
+                # worked stitches in the current round consume from it).
+                nonlocal foundation_round, foundation_n_item, piece_start, sim_available
+                foundation_round = Round(
+                    rid=rid, kind="joined" if is_round else "short_row",
+                    declared_end=None,
+                    steps=[Step(name="ch", args={"n": n}, source="")],
+                    piece=pkey, piece_start=True)
+                pattern.rounds.append(foundation_round)
+                foundation_n_item = n
+                sim_available += n
+                piece_start = False
+
             for inst in insts:
                 src = str(getattr(inst, "source_text", "") or "")
                 ops = list(getattr(inst, "operations", []) or [])
@@ -571,7 +659,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                     continue
                 if piece_start and idx == 0 and ops and stypes <= {"chain", "turning_chain"}:
                     n = sum(int(getattr(o, "count", 0) or 0) for o in ops)
-                    emit("ch", {"n": n}, cons=0, prod=n)
+                    if n > 0:
+                        emit_foundation_chain(n)
                     continue
                 into_vals = {str(getattr(o, "into_stitch", "") or "") for o in ops}
                 if _EACH_RE.search(src) or (into_vals & {"each_stitch_around",
@@ -586,11 +675,24 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                     if main_op is None and ops:
                         main_op = ops[0]
                     if main_op is not None:
+                        if piece_start:
+                            # A foundation chain merged into this instruction
+                            # ("ch 20, sc in 2nd ch from hook, sc in each ch
+                            # across") precedes the each-stitch clause: emit
+                            # it as its own foundation round first so the
+                            # each-expansion below counts from the chain,
+                            # minus the chains skipped to the ordinal target.
+                            for pre_op in ops:
+                                if pre_op is main_op:
+                                    break
+                                pst = str(getattr(getattr(pre_op, "stitch_type", None), "value", ""))
+                                if pst == "chain" and int(getattr(pre_op, "count", 0) or 0) > 0:
+                                    emit_foundation_chain(int(getattr(pre_op, "count", 0) or 0))
+                                    break
                         st = str(getattr(getattr(main_op, "stitch_type", None), "value", ""))
                         cname = _CANON_OP.get(st, st or "unknown")
                         cons, prod = _CANON_CP.get(cname, (0, 0))
-                        skip_one = 1 if (re.search(r"\bsecond\b", src, re.IGNORECASE)
-                                         and re.search(r"\bch\b", src, re.IGNORECASE)) else 0
+                        skip_one = _ordinal_chain_skip(src) or 0
                         repeats = max(0, sim_available - skip_one)
                         if st == "skip":
                             emit("skip", {"n": repeats}, cons=repeats, prod=0)
@@ -603,6 +705,19 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                     st = str(getattr(getattr(op, "stitch_type", None), "value", ""))
                     if turning and st in ("chain", "turning_chain"):
                         continue
+                    if st == "slip_stitch" and str(getattr(op, "into_stitch", "") or "") == "join":
+                        # "sl st to join" closes the foundation ring into
+                        # itself: it neither consumes a chain stitch nor
+                        # produces a new one (the chain count stands).
+                        continue
+                    ordinal_skip = _ordinal_chain_skip(src)
+                    if (st in ("chain", "turning_chain") and op_idx > 0
+                            and ordinal_skip is not None):
+                        # The ordinal chain named as a target after the first
+                        # worked stitch ("Sc in 2nd ch from hook") is a
+                        # reference to a foundation chain, not an extra
+                        # worked chain stitch.
+                        continue
                     if (piece_start and op_idx == 0 and st == "chain"
                             and int(getattr(op, "count", 0) or 0) > 0
                             and len(ops) > 1 and not steps):
@@ -610,22 +725,29 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                         # the one-line form of a foundation chain followed by
                         # a worked row: emit the chain as its own foundation
                         # round so the worked stitches consume from it.
-                        n_foundation = int(getattr(op, "count", 0) or 0)
-                        pattern.rounds.append(Round(
-                            rid=rid, kind="joined" if is_round else "short_row",
-                            declared_end=None,
-                            steps=[Step(name="ch", args={"n": n_foundation},
-                                        source="")],
-                            piece=pkey, piece_start=True))
-                        sim_available += n_foundation
-                        piece_start = False
+                        emit_foundation_chain(int(getattr(op, "count", 0) or 0))
                         continue
+                    apply_ordinal_skip = (
+                        ordinal_skip is not None and foundation_n_item > 0
+                        and produced == 0 and sim_available > 0)
                     emit_op(op)
-            pattern.rounds.append(Round(
-                rid=rid, kind="joined" if is_round else "short_row",
-                declared_end=declared, steps=steps, piece=pkey,
-                piece_start=piece_start))
-            available = produced
+                    if apply_ordinal_skip:
+                        # First stitch worked into the Nth foundation chain:
+                        # the skipped chains before it stay unworked.
+                        sim_available -= ordinal_skip
+            if not steps and foundation_round is not None:
+                # The item was only a foundation chain (plus a joining slip
+                # stitch): the foundation round IS this round, so it carries
+                # the declared count and the next round works into the chain.
+                if declared is not None:
+                    foundation_round.declared_end = declared
+                available = foundation_n_item
+            else:
+                pattern.rounds.append(Round(
+                    rid=rid, kind="joined" if is_round else "short_row",
+                    declared_end=declared, steps=steps, piece=pkey,
+                    piece_start=piece_start))
+                available = produced
         prev_available = available
         emitted_any = True
     return pattern if pattern.rounds else None
