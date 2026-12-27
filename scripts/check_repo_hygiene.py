@@ -1,4 +1,11 @@
-"""Fail CI if machine-local environments or generated caches are tracked."""
+"""Fail CI if machine-local environments or generated caches are tracked.
+
+Also fails if an archive (zip/tar/7z/...) is tracked under ``src/``:
+transfer bundles and generated artifacts do not belong inside the
+importable package tree (an earlier build-input transfer zip shipped
+there unnoticed). Archives elsewhere (e.g. product deliverables under
+``final_patterns/``) are legitimate repository content.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +23,26 @@ FORBIDDEN_DIRECTORY_NAMES = {
     "node_modules",
 }
 FORBIDDEN_SUFFIXES = {".pyc", ".pyo"}
+ARCHIVE_SUFFIXES = {".zip", ".tar", ".tgz", ".tar.gz", ".7z", ".rar"}
+
+
+def _is_src_archive(path: str) -> bool:
+    """True when an archive file is tracked anywhere under ``src/``."""
+    parts = path.split("/")
+    if not parts or parts[0] != "src":
+        return False
+    return path.lower().endswith(tuple(ARCHIVE_SUFFIXES))
+
+
+def find_offenders(tracked: list[str]) -> list[str]:
+    """Tracked paths that violate the hygiene rules."""
+    return [
+        path
+        for path in tracked
+        if any(part in FORBIDDEN_DIRECTORY_NAMES for part in path.split("/"))
+        or path.endswith(tuple(FORBIDDEN_SUFFIXES))
+        or _is_src_archive(path)
+    ]
 
 
 def main() -> int:
@@ -29,12 +56,7 @@ def main() -> int:
         for item in result.stdout.split(b"\0")
         if item
     ]
-    offenders = [
-        path
-        for path in tracked
-        if any(part in FORBIDDEN_DIRECTORY_NAMES for part in path.split("/"))
-        or path.endswith(tuple(FORBIDDEN_SUFFIXES))
-    ]
+    offenders = find_offenders(tracked)
 
     if offenders:
         print("Tracked local environments or generated files found:", file=sys.stderr)
