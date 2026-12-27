@@ -623,16 +623,18 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                 for _ in range(count):
                     emit(cname, {}, cons=cons, prod=prod)
 
-            def emit_foundation_chain(n):
+            def emit_foundation_chain(n, _rid=rid, _is_round=is_round, _piece=pkey):
                 # Emit a foundation chain as its own foundation round (the
                 # executor's piece-start round establishes the working set;
                 # worked stitches in the current round consume from it).
+                # Loop variables are bound as defaults: this is only ever
+                # called within the current iteration, before rebinding.
                 nonlocal foundation_round, foundation_n_item, piece_start, sim_available
                 foundation_round = Round(
-                    rid=rid, kind="joined" if is_round else "short_row",
+                    rid=_rid, kind="joined" if _is_round else "short_row",
                     declared_end=None,
                     steps=[Step(name="ch", args={"n": n}, source="")],
-                    piece=pkey, piece_start=True)
+                    piece=_piece, piece_start=True)
                 pattern.rounds.append(foundation_round)
                 foundation_n_item = n
                 sim_available += n

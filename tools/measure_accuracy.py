@@ -196,7 +196,7 @@ def main() -> int:
           f"{'canonical':16} {'legacy lines':14} {'canon lines':12} "
           f"{'expected':9} ok")
     for (name, expected, category, legacy, canonical, ok,
-         legacy_lines, canonical_lines, lines_ok) in result["rows"]:
+         legacy_lines, canonical_lines, _lines_ok) in result["rows"]:
         expected_lines = LABELS[name][2]
         print(f"{name:36} {expected:8} {category:34} {legacy:16} "
               f"{canonical:16} {_fmt_lines(legacy_lines):14} "
