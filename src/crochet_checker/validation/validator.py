@@ -6,6 +6,7 @@ Implements the multi-pass compiler design for comprehensive pattern validation
 import re
 from dataclasses import dataclass, field
 from enum import Enum as _Enum
+from functools import lru_cache
 from typing import Any
 
 from ..ast.nodes import InstructionNode, PatternNode
@@ -653,44 +654,79 @@ class ValidationReport:
         }
 
 
+@lru_cache(maxsize=8)
+def _source_line_index(
+    source_text: str,
+) -> tuple[tuple[str, ...], dict[int, int], dict[int, int], dict[int, int]]:
+    """Raw lines plus first-header-index maps for one source text.
+
+    Built once per source text (audit M1): the previous implementation
+    re-sanitised the whole pattern and re-scanned every line through
+    ``is_row_header`` for every single finding, which made validation
+    quadratic in pattern size. Maps are keyed by header number and give
+    the first matching header in document order, split by header kind:
+    any header, Row headers only, and non-Row headers only.
+    """
+    from ..parser.grammar import is_row_header
+    from ..parser.normalizer import sanitize_pattern_text
+
+    lines = tuple(source_text.splitlines())
+    first_any: dict[int, int] = {}
+    first_row: dict[int, int] = {}
+    first_round: dict[int, int] = {}
+    for index, candidate in enumerate(sanitize_pattern_text(source_text).splitlines()):
+        clean = candidate.strip()
+        for marker in ("- ", "* ", "+ "):
+            if clean.startswith(marker):
+                clean = clean[len(marker) :].strip()
+                break
+        is_header, header_type, header_number, _, _ = is_row_header(clean)
+        if not is_header or header_number is None:
+            continue
+        first_any.setdefault(header_number, index)
+        if header_type.lower() == "row":
+            first_row.setdefault(header_number, index)
+        else:
+            first_round.setdefault(header_number, index)
+    return lines, first_any, first_row, first_round
+
+
 def _finding_source(message: str, source_text: str) -> tuple[str | None, str | None]:
     """Resolve source location and source line when a finding exposes one."""
-    lines = source_text.splitlines()
     line_match = re.match(r"^Line (\d+):", message)
+    label_match = (
+        None
+        if line_match
+        else re.match(r"^(Round/row|Round|Row|Rnd) (\d+)\b", message, re.IGNORECASE)
+    )
+    if not line_match and not label_match:
+        return None, None
+
+    try:
+        lines, first_any, first_row, first_round = _source_line_index(source_text)
+    except Exception:
+        lines = tuple(source_text.splitlines())
+        first_any = first_row = first_round = {}
+
     if line_match:
         number = int(line_match.group(1))
         source_line = lines[number - 1].strip() if number <= len(lines) else None
         return f"Line {number}", source_line
 
-    label_match = re.match(r"^(Round/row|Round|Row|Rnd) (\d+)\b", message, re.IGNORECASE)
-    if not label_match:
-        return None, None
-
+    assert label_match is not None  # narrowed above
     label = label_match.group(1)
     number = int(label_match.group(2))
     location = f"{label} {number}"
-    try:
-        from ..parser.grammar import is_row_header
-        from ..parser.normalizer import sanitize_pattern_text
-
-        sanitized = sanitize_pattern_text(source_text).splitlines()
-        for index, candidate in enumerate(sanitized):
-            clean = candidate.strip()
-            for marker in ("- ", "* ", "+ "):
-                if clean.startswith(marker):
-                    clean = clean[len(marker) :].strip()
-                    break
-            is_header, header_type, header_number, _, _ = is_row_header(clean)
-            if not is_header or header_number != number:
-                continue
-            if label.lower() == "row" and header_type.lower() != "row":
-                continue
-            if label.lower() == "round" and header_type.lower() == "row":
-                continue
-            if index < len(lines):
-                return location, lines[index].strip()
-    except Exception:
-        pass
+    table = (
+        first_row
+        if label.lower() == "row"
+        else first_round
+        if label.lower() == "round"
+        else first_any
+    )
+    index = table.get(number)
+    if index is not None and index < len(lines):
+        return location, lines[index].strip()
     return location, None
 
 
