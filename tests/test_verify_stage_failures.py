@@ -279,7 +279,7 @@ def test_compute_metrics_skips_malformed_fixture(tmp_path):
 def test_compute_metrics_empty_registry_is_not_verified(tmp_path, monkeypatch):
     corpus = tmp_path / "corpus"
     corpus.mkdir()
-    monkeypatch.setattr(vmod, "list_supported", lambda: [])
+    monkeypatch.setattr(vmod, "list_supported", list)
     run = _run(str(corpus))
     scores = _compute_metrics(run)
     assert scores.metric_completeness == "NOT_VERIFIED"
@@ -372,7 +372,9 @@ def test_run_gate_corpus_crash_is_fail_evidence_and_continues(tmp_path, monkeypa
             f"{run.verdict}\n{run.scope}\n", encoding="utf-8")
         return []
 
-    noop = lambda *args, **kwargs: None
+    def noop(*args, **kwargs):
+        return None
+
     monkeypatch.setattr(vmod, "_stage_corpus", boom)
     for name in ("_stage_axioms", "_stage_independent", "_stage_canonical",
                  "_stage_cross_entry_point", "_stage_production_entry_points",
