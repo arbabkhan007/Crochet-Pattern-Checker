@@ -1790,14 +1790,28 @@ def detect_pattern_pieces(text: str) -> list[dict]:
             name = re.split('\\s*\\(', raw_name, maxsplit=1)[0].strip(" :")
             make_count = int(make_match.group(1)) if make_match else 1
         else:
-            match = caps if caps is not None else made
-            if match is None:
-                continue
-            name = match.group(1).strip()
-            if match is caps and make_hint:
-                make_count = int(make_hint.group(1))
+            label = re.match(
+                r"^piece(?:\s*:|\s+)\s*(.+?)\s*:?\s*$", line_stripped, re.IGNORECASE
+            )
+            if label:
+                # Explicit "PIECE: Head" / "Piece Head (make 2)" heading
+                # (audit M5): the caps regex misses mixed-case names.
+                name = re.sub(
+                    r"\s*\(make\s+\d+\)\s*:?\s*$",
+                    "",
+                    label.group(1),
+                    flags=re.IGNORECASE,
+                ).strip(" :")
+                make_count = int(make_hint.group(1)) if make_hint else 1
             else:
-                make_count = int(match.group(2)) if match.group(2) else 1
+                match = caps if caps is not None else made
+                if match is None:
+                    continue
+                name = match.group(1).strip()
+                if match is caps and make_hint:
+                    make_count = int(make_hint.group(1))
+                else:
+                    make_count = int(match.group(2)) if match.group(2) else 1
 
         if (
             name.upper() in non_piece_words

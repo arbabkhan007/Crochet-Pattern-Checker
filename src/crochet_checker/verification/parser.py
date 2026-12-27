@@ -217,7 +217,7 @@ def _expect_int(tokens, pos, round_id):
     return pos + 1, val
 
 
-_PIECE_RE = re.compile(r"^PIECE\s+(.+?)\s*:?$", re.IGNORECASE)
+_PIECE_RE = re.compile(r"^PIECE(?:\s*:|\s+)\s*(.+?)\s*:?$", re.IGNORECASE)
 
 
 def _piece_segment_key(base: str, counts: dict) -> str:

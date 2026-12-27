@@ -173,7 +173,7 @@ def _ref_parse_body(tokens, pos, end_types, rid, depth):
     return steps, pos
 
 
-_REF_PIECE_RE = re.compile(r"^PIECE\s+(.+?)\s*:?$", re.IGNORECASE)
+_REF_PIECE_RE = re.compile(r"^PIECE(?:\s*:|\s+)\s*(.+?)\s*:?$", re.IGNORECASE)
 
 
 def _ref_segment_key(base: str, counts: dict) -> str:
