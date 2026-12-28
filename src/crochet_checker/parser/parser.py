@@ -1940,13 +1940,49 @@ def _line_starts_new_section(line: str) -> bool:
     return False
 
 
+_TITLE_HEADING_STITCH_WORDS = {
+    "sc", "dc", "hdc", "tr", "dtr", "ch", "sl", "st", "sts", "inc", "dec",
+    "slst", "hdc2tog", "dc2tog", "sc2tog", "invdec", "sk", "sp", "tog",
+    "yo", "rep", "mr",
+}
+_ROUND_HEADER_START_RE = re.compile(
+    r"[^A-Za-z0-9]{0,4}(?:rounds?|rnds?|rows?)\b", re.IGNORECASE
+)
+
+
+def _is_title_piece_heading(bare: str, lines: list[str], index: int) -> bool:
+    """True for a bare title line ("Head:", "Body - brown") before a round.
+
+    Mirrors the source-scan heading test (short, no stitch vocabulary, no
+    sentence ending) and additionally requires the next content line to be
+    a round/row header, so prose titles and study notes never split a
+    piece. Markdown, ALL-CAPS, and "(make N)" headings are handled by the
+    main detector branches.
+    """
+    if not bare or len(bare) > 64 or bare.endswith("."):
+        return False
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9'&() /-]*:?$", bare):
+        return False
+    words = {word.lower() for word in re.findall(r"[A-Za-z]+", bare)}
+    if words & _TITLE_HEADING_STITCH_WORDS:
+        return False
+    for following in lines[index + 1:]:
+        following = following.strip()
+        if not following:
+            continue
+        return bool(_ROUND_HEADER_START_RE.match(following))
+    return False
+
+
 def detect_pattern_pieces(text: str) -> list[dict]:
     """
     Detect piece boundaries in multi-piece patterns.
 
     A piece line must be a markdown heading (## or deeper), an ALL-CAPS
-    name, or a line with an explicit make count. A bare title such as
-    "Amigurumi Bunny" is not a piece.
+    name, a line with an explicit make count, or a bare title line
+    ("Head:", "**Body**", "Body - brown") directly before a round/row
+    header. A bare title with no round following it (such as a pattern
+    title above the materials list) is not a piece.
 
     Returns list of dicts with:
     - name: piece name (e.g., "HEAD", "ARMS")
@@ -2008,16 +2044,24 @@ def detect_pattern_pieces(text: str) -> list[dict]:
                     label.group(1),
                     flags=re.IGNORECASE,
                 ).strip(" :")
+                if name.isdigit():
+                    # "Piece 2" / "Piece 2:" enumerate pieces by number.
+                    name = f"Piece {name}"
                 make_count = int(make_hint.group(1)) if make_hint else 1
             else:
                 match = caps if caps is not None else made
                 if match is None:
-                    continue
-                name = match.group(1).strip()
-                if match is caps and make_hint:
-                    make_count = int(make_hint.group(1))
+                    bare = line_stripped.strip("*_").strip()
+                    if not _is_title_piece_heading(bare, lines, i):
+                        continue
+                    name = _piece_heading_core(bare)
+                    make_count = 1
                 else:
-                    make_count = int(match.group(2)) if match.group(2) else 1
+                    name = match.group(1).strip()
+                    if match is caps and make_hint:
+                        make_count = int(make_hint.group(1))
+                    else:
+                        make_count = int(match.group(2)) if match.group(2) else 1
 
         if (
             name.upper() in non_piece_words

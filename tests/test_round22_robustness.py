@@ -279,3 +279,48 @@ def test_hdc_dec_times_passes_both_engines():
 
 def test_hdc_dec_times_wrong_count_fails():
     assert_both_fail(START + "Round 3: hdc dec x 6 (7)")
+
+
+# --- Item 9: piece headings -----------------------------------------------------
+
+def _two_pieces(first_heading, second_heading, second_count="12"):
+    return (
+        f"{first_heading}\n"
+        "Round 1: 6 sc into magic ring (6)\n"
+        "Round 2: inc x 6 (12)\n"
+        f"{second_heading}\n"
+        "Round 1: 6 sc into magic ring (6)\n"
+        f"Round 2: inc x 6 ({second_count})\n"
+    )
+
+
+def test_head_colon_heading_passes_both_engines():
+    assert_both_pass(_two_pieces("Head:", "Head:"))
+
+
+def test_head_colon_heading_wrong_count_fails():
+    assert_both_fail(_two_pieces("Head:", "Head:", second_count="13"))
+
+
+def test_bold_body_heading_passes_both_engines():
+    assert_both_pass(_two_pieces("**Body**", "**Body**"))
+
+
+def test_bold_body_heading_wrong_count_fails():
+    assert_both_fail(_two_pieces("**Body**", "**Body**", second_count="13"))
+
+
+def test_piece_number_headings_pass_both_engines():
+    assert_both_pass(_two_pieces("Piece 1:", "Piece 2:"))
+
+
+def test_piece_number_headings_wrong_count_fails():
+    assert_both_fail(_two_pieces("Piece 1:", "Piece 2:", second_count="13"))
+
+
+def test_body_color_heading_passes_both_engines():
+    assert_both_pass(_two_pieces("Body - brown", "Body - brown"))
+
+
+def test_body_color_heading_wrong_count_fails():
+    assert_both_fail(_two_pieces("Body - brown", "Body - brown", second_count="13"))
