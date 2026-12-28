@@ -88,7 +88,7 @@ ROW_HEADER = re.compile(
     # An optional bullet ("- ", "• ", "* ") or enumeration ("1) ", "2. ")
     # prefix precedes
     # the header word; capture groups are unchanged.
-    r"^(?:[-•*]\s+|\d{1,3}[.)]\s+)?(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?(?:\s*\([^)]*\))?\s*[:\.]?\s*(.*)",
+    r"^(?:[-•*]\s*|\d{1,3}[.)]\s*)?(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?(?:\s*\([^)]*\))?\s*[:\.]?\s*(.*)",
     re.IGNORECASE,
 )
 

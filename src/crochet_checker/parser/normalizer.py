@@ -233,4 +233,15 @@ def sanitize_pattern_text(raw_text: str) -> str:
     # starts a token (preceded by whitespace) comments out the rest of the
     # line; URLs ("https://...") keep theirs because ':' precedes the "//".
     text = re.sub(r"(?<!\S)//.*$", "", text, flags=re.MULTILINE)
+    # List markers on round/row lines ("• Round 1:", "1) Round 1:", with
+    # or without a following space) are packaging, not pattern content:
+    # strip them so every downstream header recognizer sees the plain
+    # header. The lookahead keeps prose bullets ("• Round up the yarn")
+    # and enumerations that do not precede a header untouched.
+    text = re.sub(
+        r"^\s*(?:[•\-*]\s*|\d{1,3}[.)]\s*)(?=(?:rounds?|rnds?|rows?|r)\.?\s*\d+\b)",
+        "",
+        text,
+        flags=re.MULTILINE | re.IGNORECASE,
+    )
     return text
