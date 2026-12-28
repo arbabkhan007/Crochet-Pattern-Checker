@@ -343,11 +343,29 @@ def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern
         f"{len(dec)} decrease steps; net must be -1.",
         calculated_state={"bad": bad_dec})
 
-    # A4 — Repeat semantics: no step dropped during expansion/execution.
+    # A4 — Repeat semantics: no step dropped during expansion/execution,
+    # and no round/row header repeated within a piece (the written
+    # sequence cannot be followed as numbered when a number repeats).
+    # The header scan runs on the source text, shared with the main
+    # validator, so both engines reject the same repetitions.
     dropped = [s["rid"] for s in summaries if s["parsed"] != s["executed"]]
-    add("A4", AxiomStatus.PASS.value if not dropped else AxiomStatus.FAIL.value,
-        "Parser expands repeats/groups fully; every parsed step is executed.",
-        calculated_state={"dropped_rounds": dropped},
+    repeated_headers: list[str] = []
+    source_text = getattr(pattern, "source_text", "") or ""
+    if source_text:
+        try:
+            from ..parser.sequence_scan import find_repeated_numbered_headers
+
+            repeats, _header_count = find_repeated_numbered_headers(source_text)
+            repeated_headers = [f"{kind} {number}" for kind, number in repeats]
+        except Exception:
+            repeated_headers = []
+    sequence_bad = dropped or repeated_headers
+    a4_evidence = "Parser expands repeats/groups fully; every parsed step is executed."
+    if repeated_headers:
+        a4_evidence += f" Repeated headers within a piece: {repeated_headers}."
+    add("A4", AxiomStatus.PASS.value if not sequence_bad else AxiomStatus.FAIL.value,
+        a4_evidence,
+        calculated_state={"dropped_rounds": dropped, "repeated_headers": repeated_headers},
         input_state={"parsed": sum(s["parsed"] for s in summaries)},
         actual_state={"executed": sum(s["executed"] for s in summaries)})
 
@@ -554,7 +572,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     break
             if preamble is None:
                 break
-    pattern = Pattern(pid=pid)
+    pattern = Pattern(pid=pid, source_text=text)
     counts: dict = {}
     prev_available = 0
     emitted_any = False

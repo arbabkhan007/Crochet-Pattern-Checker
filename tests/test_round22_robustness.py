@@ -130,3 +130,38 @@ def test_legit_range_still_expands():
         "Round 1: 6 sc into magic ring (6)\nRounds 2-4: sc around (6)"
     )
     assert [r.round_number for r in parsed.rounds] == [1, 2, 3, 4]
+
+
+# --- Shared helpers for P1/P2 engine-agreement cases ------------------------
+
+def assert_both_fail(text):
+    report = validate_pattern(text)
+    assert not report.is_valid, f"validate_pattern passed: {text!r}"
+    trace = verify_text(text)
+    assert trace.status != "VERIFIED_PASS", f"verify_text passed: {text!r}"
+
+
+def assert_both_pass(text):
+    report = validate_pattern(text)
+    assert report.is_valid, f"validate_pattern failed: {text!r} -> {_messages(report)}"
+    trace = verify_text(text)
+    assert trace.status == "VERIFIED_PASS", f"verify_text failed: {text!r} -> {trace.status}"
+
+
+START = "Round 1: 6 sc into magic ring (6)\nRound 2: inc x 6 (12)\n"
+
+
+# --- Item 3: repeated later round number ------------------------------------
+
+def test_repeated_round_number_fails_both_engines():
+    assert_both_fail(START + "Round 3: sc around (12)\nRound 3: sc around (12)")
+
+
+def test_repeated_round9_fails_both_engines():
+    assert_both_fail(
+        START + "Round 3: sc around (12)\nRound 9: sc around (12)\nRound 9: sc around (12)"
+    )
+
+
+def test_single_round9_and_valid_sequence_pass():
+    assert_both_pass(START + "Round 3: sc around (12)\nRound 4: sc around (12)")

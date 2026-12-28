@@ -62,6 +62,10 @@ class Round:
 class Pattern:
     pid: str
     rounds: list[Round] = field(default_factory=list)
+    # Original written text when built from natural language, so engine
+    # checks that scan written lines (e.g. repeated headers) can run.
+    # Empty for canonical DSL patterns, whose headers the DSL parser owns.
+    source_text: str = ""
 
 
 _TOKEN_RE = re.compile(
