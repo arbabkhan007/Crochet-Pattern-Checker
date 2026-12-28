@@ -12,8 +12,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
+import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -85,6 +87,17 @@ def load_manifest() -> tuple[dict, str]:
         or source.get("raw_base") != expected_base
     ):
         raise ValueError("input manifest is not pinned to the reviewed source commit")
+    archive_url = source.get("archive_url")
+    if archive_url is not None:
+        expected_prefix = (
+            f"https://github.com/{EXPECTED_REPOSITORY}/releases/download/"
+        )
+        if (
+            not isinstance(archive_url, str)
+            or not archive_url.startswith(expected_prefix)
+            or not archive_url.endswith(".zip")
+        ):
+            raise ValueError("archive_url must be a GitHub release asset URL")
     if manifest.get("schema_version") != 1:
         raise ValueError("unsupported input manifest schema")
     files = manifest.get("files")
@@ -120,6 +133,64 @@ def verify_file(path: Path, item: dict) -> bool:
         return False
     digest, size = sha256_and_size(path)
     return digest == item["sha256"] and size == item["size_bytes"]
+
+
+def _fetch_archive(url: str, cache_root: Path, items: list[dict]) -> tuple[int, int]:
+    """Download the release archive and install verified files into cache.
+
+    Every extracted file is verified against its pinned SHA-256/size
+    before it moves into the cache, so the archive bytes themselves need
+    no separate pin (any faithful re-zip of the same files verifies).
+    Returns (files installed, archive bytes downloaded).
+    """
+    request = Request(
+        url,
+        headers={"User-Agent": "Crochet-Pattern-Checker-release-input-fetcher/1"},
+    )
+    with tempfile.TemporaryDirectory(prefix="release-inputs-archive-") as tmp:
+        staging = Path(tmp)
+        archive_path = staging / "archive.zip"
+        with urlopen(request, timeout=300) as response, archive_path.open("wb") as out:
+            while True:
+                block = response.read(CHUNK_SIZE)
+                if not block:
+                    break
+                out.write(block)
+        downloaded = archive_path.stat().st_size
+        extracted = staging / "extracted"
+        with zipfile.ZipFile(archive_path) as bundle:
+            for member in bundle.infolist():
+                if member.is_dir():
+                    continue
+                relative = safe_relative_path(member.filename)
+                if (member.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise ValueError(
+                        f"refusing symlink member in archive: {member.filename}"
+                    )
+                target = extracted.joinpath(*relative.parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.open(member) as src, target.open("wb") as dst:
+                    while True:
+                        block = src.read(CHUNK_SIZE)
+                        if not block:
+                            break
+                        dst.write(block)
+        installed = 0
+        for item in items:
+            relative = safe_relative_path(item["path"])
+            staged = extracted.joinpath(*relative.parts)
+            if not verify_file(staged, item):
+                raise RuntimeError(
+                    f"archive content mismatch for {relative.as_posix()}"
+                )
+            dest = resolve_target(cache_root, relative)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            # copyfile, not os.replace: the staging dir may live on a
+            # different filesystem than the cache (e.g. /tmp tmpfs).
+            shutil.copyfile(staged, dest)
+            os.chmod(dest, 0o644)
+            installed += 1
+        return installed, downloaded
 
 
 def fetch_item(
@@ -244,6 +315,40 @@ def main() -> int:
         print(f"Pinned source: {EXPECTED_REPOSITORY} at {EXPECTED_COMMIT}")
         print(f"Cache root: {cache_root}")
         print(f"Group(s): {', '.join(sorted(selected_groups))}; files: {len(selected)}")
+        archive_url = manifest.get("source", {}).get("archive_url")
+        if archive_url and not args.dry_run:
+            try:
+                installed, downloaded = _fetch_archive(
+                    archive_url, cache_root, selected
+                )
+            except Exception as exc:
+                print(
+                    f"WARNING: release archive fetch failed ({exc}); "
+                    "falling back to per-file downloads.",
+                    file=sys.stderr,
+                )
+            else:
+                ok = sum(
+                    1
+                    for item in selected
+                    if verify_file(
+                        resolve_target(
+                            cache_root, safe_relative_path(item["path"])
+                        ),
+                        item,
+                    )
+                )
+                print(
+                    f"[archive] installed {installed} file(s) from the "
+                    f"release archive ({downloaded} bytes); {ok} verified "
+                    "in cache"
+                )
+                print(
+                    f"Summary: {ok} verified, {installed} fetched, "
+                    f"0 missing; {downloaded} bytes downloaded or needed"
+                )
+                return 0
+
         totals = {"ok": 0, "missing": 0, "fetched": 0, "bytes": 0}
         for item in selected:
             status, size = fetch_item(item, raw_base, cache_root, args.dry_run)

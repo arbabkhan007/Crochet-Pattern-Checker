@@ -3,7 +3,9 @@
   "source": {
     "repository": "arbabkhan007/Crochet-Pattern-Checker",
     "commit": "9dbdfab5cf05e68a2136897f9739a0d81cc54114",
-    "raw_base": "https://raw.githubusercontent.com/arbabkhan007/Crochet-Pattern-Checker/9dbdfab5cf05e68a2136897f9739a0d81cc54114/"
+    "raw_base": "https://raw.githubusercontent.com/arbabkhan007/Crochet-Pattern-Checker/9dbdfab5cf05e68a2136897f9739a0d81cc54114/",
+    "archive_url": "https://github.com/arbabkhan007/Crochet-Pattern-Checker/releases/download/release-inputs-v1/release-inputs-v1.zip",
+    "archive_tag": "release-inputs-v1"
   },
   "groups": {
     "ns01-images": {
