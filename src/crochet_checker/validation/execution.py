@@ -101,8 +101,8 @@ _STITCH_EFFECT_CACHE: dict[tuple, tuple[int | None, int | None]] = {}
 
 
 def _stitch_effect_memo(operation: ParsedOperation):
-    """_stitch_effect keyed by (stitch_type, count) -- its only inputs."""
-    key = (operation.stitch_type, operation.count)
+    """_stitch_effect keyed by (stitch_type, count, multi-into) -- its inputs."""
+    key = (operation.stitch_type, operation.count, operation.into_stitch == "next_multi")
     hit = _STITCH_EFFECT_CACHE.get(key)
     if hit is None:
         hit = _stitch_effect(operation)
@@ -122,6 +122,9 @@ def _stitch_effect(operation: ParsedOperation) -> tuple[int | None, int | None]:
         return 0, 0
     if stitch_type == StitchType.SKIP:
         return operation.count, 0
+    if str(operation.into_stitch or "") == "next_multi":
+        # N stitches worked into the single next stitch: consume 1.
+        return (1, operation.count) if operation.count > 0 else (0, 0)
     consumed_per = STITCH_CONSUMPTION.get(stitch_type)
     produced_per = STITCH_PRODUCTION.get(stitch_type)
     if consumed_per is None or produced_per is None:

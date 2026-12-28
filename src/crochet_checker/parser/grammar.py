@@ -19,7 +19,7 @@ COUNT_STITCH = re.compile(
 
 # Pattern: "(stuff) x N" or "(stuff) × N"
 REPEAT_BLOCK = re.compile(
-    r"[\(\[]([^)\]]+)[\)\]]\s*(?:[x×]\s*(\d+)|\s+(\d+)\s+times)",
+    r"[\(\[]([^)\]]+)[\)\]]\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×]|\s+(\d+)\s+times)",
     re.IGNORECASE,
 )
 
@@ -36,7 +36,7 @@ EACH_AROUND = re.compile(
 STATED_COUNT = re.compile(
     # A trailing "after N stitches" clause ("[12] after 6 stitches", audit
     # H1a) restates the previous round's count; it is not part of the count.
-    r"(?:\((\d+)\)|\[(\d+)\])\s*(?:after\s+\d+\s+stitches)?\s*$",
+    r"(?:\(\s*(\d+)(?:\s*(?:sts?|stitches?))?\s*\)|\[\s*(\d+)(?:\s*(?:sts?|stitches?))?\s*\])\s*(?:after\s+\d+\s+stitches)?\s*$",
     re.IGNORECASE,
 )
 

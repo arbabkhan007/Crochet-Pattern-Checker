@@ -690,6 +690,11 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     if count:
                         emit("skip", {"n": count}, cons=count, prod=0)
                     return
+                if str(getattr(op, "into_stitch", "") or "") == "next_multi":
+                    # N stitches worked into the single next stitch.
+                    if count > 0:
+                        emit("multi_into", {"produce": count}, cons=1, prod=count)
+                    return
                 cname = _CANON_OP.get(st)
                 if cname is None:
                     for _ in range(max(1, count)):
@@ -725,7 +730,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 _csrc = str(getattr(_candidate, "source_text", "") or "")
                 if _csrc.strip().startswith("*") and _j + 1 < len(insts):
                     _nsrc = str(getattr(insts[_j + 1], "source_text", "") or "")
-                    if re.search(r"repeat\s+from\s+\*", _nsrc) and "around" in _nsrc:
+                    if re.search(r"(?:repeat|rep)\s+from\s+\*", _nsrc) and "around" in _nsrc:
                         _fill_insts.add(_j)
                         _skip_insts.add(_j + 1)
 
@@ -746,7 +751,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 # consumed (any remainder stays unworked for the executor to
                 # report), instead of emitting the unit exactly once.
                 _is_fill = inst_i in _fill_insts or bool(
-                    re.search(r"(?:\)|repeat\s+from\s+\*)\s*around(?:\s*[\(\[]\d+[\]\)])?\s*\.?\s*$", src.strip())
+                    re.search(r"(?:[\]\)]|(?:repeat|rep)\s+from\s+\*)\s*around(?:\s*[\(\[]\d+(?:\s*(?:sts?|stitches?))?[\]\)])?\s*\.?\s*$", src.strip())
                 ) or (
                     getattr(inst, "is_repeat_block", False)
                     and getattr(inst, "repeat_count", None) is None
@@ -756,6 +761,9 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     _unit_consume = 0
                     for _op in ops:
                         _st = str(getattr(getattr(_op, "stitch_type", None), "value", ""))
+                        if str(getattr(_op, "into_stitch", "") or "") == "next_multi":
+                            _unit_consume += 1
+                            continue
                         _unit_consume += _CANON_CP.get(_CANON_OP.get(_st), (0, 0))[0] * max(
                             1, int(getattr(_op, "count", 1) or 1))
                     if _unit_consume > 0:

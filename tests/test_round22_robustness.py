@@ -221,3 +221,61 @@ def test_instructionless_zero_round_fails_both_engines():
 
 def test_nonzero_chain_passes_both_engines():
     assert_both_pass("Round 1: ch 10, sl st to join (10)")
+
+
+# --- Item 8: common valid Round 3 forms -----------------------------------------
+
+def test_rep_from_asterisk_passes_both_engines():
+    assert_both_pass(START + "Round 3: *sc in next st, 2 sc in next st; rep from * around (18)")
+
+
+def test_rep_from_asterisk_wrong_count_fails():
+    assert_both_fail(START + "Round 3: *sc in next st, 2 sc in next st; rep from * around (17)")
+
+
+def test_group_6x_suffix_passes_both_engines():
+    assert_both_pass(START + "Round 3: (sc in next st, inc) 6x (18)")
+
+
+def test_group_6x_suffix_wrong_count_fails():
+    assert_both_fail(START + "Round 3: (sc in next st, inc) 6x (19)")
+
+
+def test_prefix_multiplier_bracket_count_passes_both_engines():
+    assert_both_pass(START + "Round 3: 6 x (sc, inc) [18]")
+
+
+def test_prefix_multiplier_bracket_count_wrong_count_fails():
+    assert_both_fail(START + "Round 3: 6 x (sc, inc) [17]")
+
+
+def test_bracket_around_sts_passes_both_engines():
+    assert_both_pass(START + "Round 3: [sc, inc] around. (18 sts)")
+
+
+def test_bracket_around_sts_wrong_count_fails():
+    assert_both_fail(START + "Round 3: [sc, inc] around. (19 sts)")
+
+
+def test_sc2tog_around_passes_both_engines():
+    assert_both_pass(START + "Round 3: sc2tog around (6)")
+
+
+def test_sc2tog_around_wrong_count_fails():
+    assert_both_fail(START + "Round 3: sc2tog around (7)")
+
+
+def test_dec_around_passes_both_engines():
+    assert_both_pass(START + "Round 3: dec around (6)")
+
+
+def test_dec_around_wrong_count_fails():
+    assert_both_fail(START + "Round 3: dec around (5)")
+
+
+def test_hdc_dec_times_passes_both_engines():
+    assert_both_pass(START + "Round 3: hdc dec x 6 (6)")
+
+
+def test_hdc_dec_times_wrong_count_fails():
+    assert_both_fail(START + "Round 3: hdc dec x 6 (7)")

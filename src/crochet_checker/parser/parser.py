@@ -721,7 +721,7 @@ class CrochetParser:
 
         if len(parts) == 1:
             # Try splitting on semicolons
-            parts = re.split(r"\s*;(?!\s*repeat\s+from\s+\*\s+(?:around|\d+\s+times|[x×]\s*\d+))\s*", text, flags=re.IGNORECASE)
+            parts = re.split(r"\s*;(?!\s*(?:repeat|rep)\s+from\s+\*\s+(?:around|\d+\s+times|[x×]\s*\d+))\s*", text, flags=re.IGNORECASE)
 
         return [p.strip() for p in parts if p.strip()]
 
@@ -1034,7 +1034,7 @@ class CrochetParser:
             return []
 
         times = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s*[x×]\s*(\d+)",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)",
             text,
             re.IGNORECASE,
         )
@@ -1258,7 +1258,7 @@ class CrochetParser:
             instruction.confidence = 0.9
             return True
 
-        wrapped = self._wrapping_repeat(text)
+        wrapped = self._wrapping_repeat(text) or self._prefix_repeat(text)
         if wrapped:
             repeat_text, repeat_count = wrapped
             unit_ops = self._operations_for_repeat_unit(repeat_text)
@@ -1270,7 +1270,7 @@ class CrochetParser:
             if not match:
                 return False
             repeat_text = match.group(1)
-            repeat_count = int(match.group(2) or match.group(3))
+            repeat_count = int(match.group(2) or match.group(3) or match.group(4))
             unit_ops = self._parse_operation_sequence(repeat_text)
         if not unit_ops:
             return False
@@ -1311,7 +1311,7 @@ class CrochetParser:
         """
         stripped = text.strip().rstrip(".").strip()
         around = re.fullmatch(
-            r"\*(.+?);\s*repeat\s+from\s+\*\s+around",
+            r"\*(.+?);\s*(?:repeat|rep)\s+from\s+\*\s+around",
             stripped,
             flags=re.IGNORECASE,
         )
@@ -1332,7 +1332,7 @@ class CrochetParser:
         if not match:
             # "*sc, inc; repeat from * 6 times" is the same fixed repeat.
             match = re.fullmatch(
-                r"\*(.+?);\s*repeat\s+from\s+\*\s+(?:(\d+)\s+times|[x×]\s*(\d+))",
+                r"\*(.+?);\s*(?:repeat|rep)\s+from\s+\*\s+(?:(\d+)\s+times|[x×]\s*(\d+))",
                 stripped,
                 flags=re.IGNORECASE,
             )
@@ -1390,13 +1390,36 @@ class CrochetParser:
             return None
         tail = stripped[end + 1 :].strip()
         count_match = re.fullmatch(
-            r"(?:[x×]\s*(\d+)|(\d+)\s+times)",
+            r"(?:[x×]\s*(\d+)|(\d+)\s*[x×]|(\d+)\s+times)",
             tail,
             flags=re.IGNORECASE,
         )
         if not count_match:
             return None
-        return stripped[1:end], int(count_match.group(1) or count_match.group(2))
+        return stripped[1:end], int(count_match.group(1) or count_match.group(2) or count_match.group(3))
+
+    def _prefix_repeat(self, text: str) -> tuple[str, int] | None:
+        """Return the inside and count for a leading-count repeat ("6 x (sc, inc)")."""
+        stripped = text.strip().rstrip(".").strip()
+        prefix = re.match(r"(\d+)\s*[x×]\s*", stripped, flags=re.IGNORECASE)
+        if not prefix:
+            return None
+        rest = stripped[prefix.end():]
+        if not rest or rest[0] not in "([":
+            return None
+        depth = 0
+        end = None
+        for index, char in enumerate(rest):
+            if char in "([":
+                depth += 1
+            elif char in ")]":
+                depth -= 1
+                if depth == 0:
+                    end = index
+                    break
+        if end is None or rest[end + 1 :].strip():
+            return None
+        return rest[1:end], int(prefix.group(1))
 
     def _operations_for_repeat_unit(self, text: str) -> list[ParsedOperation]:
         """Parse a repeat unit, including a repeat nested inside it."""
@@ -1474,10 +1497,16 @@ class CrochetParser:
         The unit repeats until the incoming stitches are used up; the
         multiplier is resolved against the previous round by the validator
         (repeat_count stays None). Single-stitch units of count 1 keep the
-        legacy each_stitch_around marker form.
+        legacy each_stitch_around marker form. Decrease units (consume 2)
+        use the repeat-block form instead, so the multiplier resolves
+        against the incoming count rather than one decrease per stitch.
         """
         instruction.confidence = 0.9
-        if len(unit_ops) == 1 and unit_ops[0].count == 1:
+        if (
+            len(unit_ops) == 1
+            and unit_ops[0].count == 1
+            and unit_ops[0].stitch_type != StitchType.DECREASE
+        ):
             instruction.operations = [
                 unit_ops[0].model_copy(
                     update={
@@ -1499,7 +1528,7 @@ class CrochetParser:
 
     def _try_parse_compact_around_repeat(self, text: str, instruction: Instruction) -> bool:
         """Parse compact forms such as '[inc] around' using actual row context."""
-        match = re.fullmatch(r"\s*[\[(]\s*([^\])]+?)\s*[\])]\s+around\s*", text.strip().rstrip("."), re.IGNORECASE)
+        match = re.fullmatch(r"\s*[\[(]\s*([^\])]+?)\s*[\])]\s+around(?:\s*[\(\[]\s*\d+(?:\s*(?:sts?|stitches?))?\s*[\)\]])?\s*", text.strip().rstrip("."), re.IGNORECASE)
         if not match:
             return False
         unit = self._parse_operation_sequence(match.group(1))
@@ -1601,7 +1630,7 @@ class CrochetParser:
     ) -> bool:
         """Try to parse 'stitch x N' style instructions like 'dec x 6'."""
         match = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s*[x×]\s*(\d+)",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)",
             text,
             re.IGNORECASE,
         )
@@ -1618,12 +1647,13 @@ class CrochetParser:
     def _try_parse_shorthand_around(self, text: str, instruction: Instruction) -> bool:
         """Parse 'sc around' and 'sc in each stitch' as one stitch per loop.
 
-        A decrease is not included. 'dec around' consumes two loops each time,
-        so treating it as one decrease per stitch would invent the wrong count.
+        Decreases ('dec around', 'sc2tog around', 'hdc dec around') take
+        the around-repeat form instead: each repetition consumes two
+        loops, so the one-per-stitch marker would invent the wrong count.
         """
         cleaned = text.strip().rstrip(".")
         match = re.match(
-            r"(sc|hdc|dc|tr|sl\s*st|inc)"
+            r"((?:hdc|dc|tr|sc)\s+dec|sc2tog|dc2tog|hdc2tog|sc|hdc|dc|tr|sl\s*st|inc|dec)"
             r"(?:\s+in\s+each\s+(?:stitch(?:es)?|sts?))?"
             r"(?:\s+(around|across))?\s*$",
             cleaned,
@@ -1635,9 +1665,15 @@ class CrochetParser:
         ):
             return False
         where = (match.group(2) or "around").lower()
+        stitch = self._resolve_stitch(match.group(1))
+        if stitch == StitchType.DECREASE:
+            self._set_around_repeat(
+                instruction, [ParsedOperation(stitch_type=stitch, count=1)]
+            )
+            return True
         instruction.operations = [
             ParsedOperation(
-                stitch_type=self._resolve_stitch(match.group(1)),
+                stitch_type=stitch,
                 count=1,
                 into_stitch=(
                     "each_stitch_around" if where == "around" else "each_stitch_across"
@@ -1707,11 +1743,28 @@ class CrochetParser:
                 continue
             part = re.sub(r"^(?:BLO|FLO)\s+", "", part, flags=re.IGNORECASE)
 
+            # "2 sc in next st": N stitches worked into the single next
+            # stitch (consume 1, produce N), unlike "sc in next 3 sts".
+            multi_into = re.fullmatch(
+                r"(\d+)\s+(sc|hdc|dc|tr)\s+in\s+(?:the\s+)?next\s+(?:st|stitch)\b",
+                part,
+                flags=re.IGNORECASE,
+            )
+            if multi_into:
+                ops.append(
+                    ParsedOperation(
+                        stitch_type=self._resolve_stitch(multi_into.group(2)),
+                        count=int(multi_into.group(1)),
+                        into_stitch="next_multi",
+                    )
+                )
+                continue
+
             # Preserve explicitly counted groups in either common word order.
             patterns = (
-                (r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b", 2, 1),
-                (r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\b", 1, 2),
-                (r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
+                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
             )
             parsed = False
             for pattern, stitch_group, count_group in patterns:
@@ -1740,7 +1793,7 @@ class CrochetParser:
                 continue
 
             bare = re.fullmatch(
-                r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)",
+                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)",
                 part,
                 flags=re.IGNORECASE,
             )
@@ -1759,7 +1812,7 @@ class CrochetParser:
 
     def _resolve_stitch(self, abbrev: str) -> StitchType:
         """Resolve an abbreviation string to a StitchType."""
-        normalized = abbrev.lower().strip()
+        normalized = " ".join(abbrev.lower().split())
 
         # Direct mapping
         direct = {
@@ -1775,6 +1828,11 @@ class CrochetParser:
             "dec": StitchType.DECREASE,
             "sc2tog": StitchType.DECREASE,
             "dc2tog": StitchType.DECREASE,
+            "hdc2tog": StitchType.DECREASE,
+            "hdc dec": StitchType.DECREASE,
+            "dc dec": StitchType.DECREASE,
+            "tr dec": StitchType.DECREASE,
+            "sc dec": StitchType.DECREASE,
         }
 
         if normalized in direct:

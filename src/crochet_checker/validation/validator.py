@@ -960,10 +960,14 @@ def _around_unit_consumption(instruction) -> int | None:
         return None
     from ..model.stitch import STITCH_CONSUMPTION
 
-    consumed = sum(
-        STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(getattr(op, "count", 1) or 1)
-        for op in instruction.repeat_unit
-    )
+    def _unit_consume(op) -> int:
+        if getattr(op, "into_stitch", None) == "next_multi":
+            return 1 if int(getattr(op, "count", 1) or 1) > 0 else 0
+        return STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(
+            getattr(op, "count", 1) or 1
+        )
+
+    consumed = sum(_unit_consume(op) for op in instruction.repeat_unit)
     return consumed or None
 
 

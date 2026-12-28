@@ -39,6 +39,9 @@ class Instruction(BaseModel):
 
     @staticmethod
     def _operation_consumed(op: ParsedOperation) -> int:
+        if op.into_stitch == "next_multi":
+            # N stitches worked into the single next stitch.
+            return 1 if op.count > 0 else 0
         if op.into_stitch in ("foundation", "foundation_chain", "join"):
             return 0
         return op.stitches_consumed
