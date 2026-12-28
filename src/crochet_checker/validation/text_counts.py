@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
+from functools import lru_cache
 
 from ..model.pattern import Pattern, PatternMetadata, PatternPiece
 from ..model.row import Round, Row
@@ -51,10 +52,25 @@ def _stated_count(body: str) -> tuple[str, int | None]:
     return parse_body.rstrip(" ,."), count
 
 
+_COUNT_CACHE: dict[str, tuple[str, int | None]] = {}
+_FLUSH_PREP_CACHE: dict[str, str] = {}
+
+
+def _stated_count_memoized(body: str) -> tuple[str, int | None]:
+    """_stated_count with a bounded per-process memo (pure function)."""
+    hit = _COUNT_CACHE.get(body)
+    if hit is None:
+        hit = _stated_count(body)
+        if len(_COUNT_CACHE) < 8192:
+            _COUNT_CACHE[body] = hit
+    return hit
+
+
 def _has_open_group(text: str) -> bool:
     return text.count("[") > text.count("]") or text.count("(") > text.count(")")
 
 
+@lru_cache(maxsize=4096)
 def _instruction_text(body: str) -> str:
     value = body.strip()
     value = re.sub(r"^\([^)]*\)\s*:\s*", "", value)
@@ -65,6 +81,7 @@ def _instruction_text(body: str) -> str:
 def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round | Row]]]]:
     """Build a small Pattern model while preserving written mixed chronology."""
     parser = CrochetParser()
+    line_parse_cache: dict[tuple[str, str], list] = {}
     groups: OrderedDict[str, dict[str, list]] = OrderedDict()
     current_component = "Pattern"
     current_level = 0
@@ -75,22 +92,28 @@ def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round
         if pending is None:
             return
         body = _instruction_text("\n".join(pending["body_lines"]))
-        parse_body, stated = _stated_count(body)
-        parse_body = re.sub(
-            r"\((?:working|leaving|held|remaining|outer|inner|partial|fork|rejoining)\b[^)]*\)",
-            " ",
-            parse_body,
-            flags=re.IGNORECASE,
-        )
-        parse_body = re.sub(
-            r"^\s*(?:switch|change)\s+(?:to\s+)?(?:color|colour)\b[^,.;:]*[,.;:]\s*",
-            "",
-            parse_body,
-            flags=re.IGNORECASE,
-        )
-        # A first color/setup sentence is discarded above. This trims only
-        # trailing narrative after the first complete stitch-work sentence.
-        parse_body = re.split(r"\.\s+(?=[A-Z])", parse_body, maxsplit=1)[0]
+        parse_body, stated = _stated_count_memoized(body)
+        prep_hit = _FLUSH_PREP_CACHE.get(parse_body)
+        if prep_hit is None:
+            cleaned = re.sub(
+                r"\((?:working|leaving|held|remaining|outer|inner|partial|fork|rejoining)\b[^)]*\)",
+                " ",
+                parse_body,
+                flags=re.IGNORECASE,
+            )
+            cleaned = re.sub(
+                r"^\s*(?:switch|change)\s+(?:to\s+)?(?:color|colour)\b[^,.;:]*[,.;:]\s*",
+                "",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+            # A first color/setup sentence is discarded above. This trims only
+            # trailing narrative after the first complete stitch-work sentence.
+            cleaned = re.split(r"\.\s+(?=[A-Z])", cleaned, maxsplit=1)[0]
+            if len(_FLUSH_PREP_CACHE) < 8192:
+                _FLUSH_PREP_CACHE[parse_body] = cleaned
+            prep_hit = cleaned
+        parse_body = prep_hit
         logical_lines: list[str] = []
         for physical_line in parse_body.splitlines():
             if logical_lines and _has_open_group(logical_lines[-1]):
@@ -101,7 +124,17 @@ def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round
         for instruction_line in logical_lines:
             cleaned_line = _instruction_text(instruction_line)
             if cleaned_line:
-                instructions.extend(parser._parse_instruction_text(cleaned_line, pending["source"]))
+                cache_key = (cleaned_line, pending["source"])
+                cached = line_parse_cache.get(cache_key)
+                if cached is None:
+                    parsed_line = parser._parse_instruction_text(
+                        cleaned_line, pending["source"]
+                    )
+                    if len(line_parse_cache) < 8192:
+                        line_parse_cache[cache_key] = parsed_line
+                    instructions.extend(parsed_line)
+                else:
+                    instructions.extend(inst.model_copy() for inst in cached)
         if stated is not None and instructions:
             instructions[-1] = instructions[-1].model_copy(update={"stated_stitch_count": stated})
 

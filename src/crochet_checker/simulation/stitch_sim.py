@@ -347,6 +347,7 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
     raw: list[MappedStitch] = []
     cursor = 0
     foundation_chain_sites: int | None = None
+    foundation_consumed = 0
     number = getattr(unit, "round_number", None)
     if number is None:
         number = getattr(unit, "row_number", 0)
@@ -392,8 +393,16 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
                 if into == "each_chain":
                     source = instruction.source_text or getattr(unit, "source_text", "") or ""
                     offset = _chain_hook_offset(source)
+                    foundation_already_consumed = False
                     if foundation_chain_sites is not None:
-                        available = max(foundation_chain_sites - offset, 0)
+                        # Sites already worked by an earlier each_chain op in
+                        # this round (e.g. the ordinal "sc in 2nd ch from
+                        # hook" clause beside "sc in each ch across") are
+                        # not available again.
+                        foundation_already_consumed = foundation_consumed > 0
+                        available = max(
+                            foundation_chain_sites - offset - foundation_consumed, 0
+                        )
                         first_parent = None
                     else:
                         first_parent = cursor + offset
@@ -402,7 +411,8 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
                     if per <= 0:
                         per = 1 if kind == StitchType.CHAIN else 0
                     if available == 0 or per == 0:
-                        flags["unmatched"] = True
+                        if not foundation_already_consumed:
+                            flags["unmatched"] = True
                         cursor = previous_count if first_parent is not None else cursor
                         continue
                     for index in range(available):
@@ -417,6 +427,8 @@ def _expand(unit, previous_count: int, piece: str, copy_index: int):
                             add(kind.value, parents, kind != StitchType.CHAIN)
                     if first_parent is not None:
                         cursor = previous_count
+                    else:
+                        foundation_consumed += available
                     continue
                 if into in _EACH:
                     remaining = max(previous_count - cursor, 0)

@@ -159,6 +159,8 @@ def _horizontal_intervals(raw: str) -> list[tuple[float | None, float | None, st
 
 def attachment_bounds_from_text(text: str) -> list[FeatureBounds]:
     """Extract explicit round and stitch/angle intervals from placement lines."""
+    if not _PLACEMENT.search(text):
+        return []
     found: list[FeatureBounds] = []
     for line_number, raw in enumerate(text.splitlines(), start=1):
         if not _PLACEMENT.search(raw):
@@ -420,6 +422,12 @@ def _color_runs(body: str) -> tuple[tuple[int, str], ...]:
 
 def spiral_colorwork_findings(text: str) -> list[AdvancedFinding]:
     """Warn only for four or more consecutive, identical explicit spiral color runs."""
+    if not re.search(
+        r"\b(?:continuous\s+spiral|unjoined\s+spiral|worked\s+in\s+an?\s+unjoined\s+spiral)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return []
     findings: list[AdvancedFinding] = []
     shift_every_round = re.compile(
         r"\bjogless\b|\b(?:shift|offset|move\s+the\s+start)\b[^.\n]{0,80}"

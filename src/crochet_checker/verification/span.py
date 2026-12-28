@@ -541,14 +541,22 @@ _COMPILED = tuple(
 
 def span_findings(text: str) -> tuple[list[str], list[str]]:
     errors: list[str] = []
+    # Per-line results are pure functions of the line text; memoize so
+    # repetitive patterns (thousands of near-identical rounds) are not
+    # rescanned phrase-by-phrase for every repetition.
+    cache: dict[str, list[str]] = {}
     for raw in text.splitlines():
-        if _skip(raw):
-            continue
-        line = raw.strip()
-        for pattern, item in _COMPILED:
-            if pattern.search(line):
-                errors.append(_phrase_message(item))
-        errors.extend(_line_errors(line))
+        hit = cache.get(raw)
+        if hit is None:
+            hit = []
+            if not _skip(raw):
+                line = raw.strip()
+                for pattern, item in _COMPILED:
+                    if pattern.search(line):
+                        hit.append(_phrase_message(item))
+                hit.extend(_line_errors(line))
+            cache[raw] = hit
+        errors.extend(hit)
     return _unique(errors), []
 
 
@@ -2719,12 +2727,22 @@ def _hook_gap_match(raw: str, millimetres: str) -> list[str]:
     ]
 
 
+_WEIGHT_PATTERNS = tuple(
+    (
+        name,
+        allowed,
+        re.compile(rf"(?<![a-z]){re.escape(name)}(?:\s+weight)?\s*\((\d+)\)"),
+    )
+    for name, allowed in WEIGHTS
+)
+
+
 def _weight_number(line: str) -> list[str]:
     low = line.lower()
     occupied: list[tuple[int, int]] = []
     errors = []
-    for name, allowed in WEIGHTS:
-        for match in re.finditer(rf"(?<![a-z]){re.escape(name)}(?:\s+weight)?\s*\((\d+)\)", low):
+    for name, allowed, pattern in _WEIGHT_PATTERNS:
+        for match in pattern.finditer(low):
             span = match.span()
             if any(start <= span[0] and span[1] <= end for start, end in occupied):
                 continue

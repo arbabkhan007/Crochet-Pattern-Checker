@@ -113,12 +113,15 @@ def test_pass_score_text_is_numeric():
 def test_unverified_lines_are_grouped():
     report = validate_pattern(_example("ns16_mini_stocking.txt"))
     notes = report.not_checked
-    assert any(note.startswith("Lines 8") for note in notes)
+    # Lines 8-9 (the cuff foundation ring rounds) verify outright since the
+    # foundation-chain seeding fix; the first unverified group is the LEG
+    # continuation at lines 12-13, which must still collapse into a range.
+    assert any(note.startswith("Lines 12") for note in notes)
     assert not any(
-        note.startswith("Line 8:") and "count calculation" in note for note in notes
+        note.startswith("Line 12:") and "count calculation" in note for note in notes
     )
     assert not any(
-        note.startswith("Line 9:") and "count calculation" in note for note in notes
+        note.startswith("Line 13:") and "count calculation" in note for note in notes
     )
 
 

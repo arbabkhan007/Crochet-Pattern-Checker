@@ -488,11 +488,43 @@ def batch_names() -> list[str]:
     return [rule.title.lower() for rule in RULES]
 
 
+_COMPILED_RULES = tuple(
+    (rule, re.compile(rule.pattern, re.IGNORECASE)) for rule in RULES
+)
+_PROHIBITION = re.compile(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", re.IGNORECASE)
+
+
+def _line_hits(line: str) -> frozenset[str]:
+    """Slugs whose phrase matches this one line (quoted/prohibited skip)."""
+    if line.lstrip().startswith(">"):
+        return frozenset()
+    prohibited = _PROHIBITION.search(line) is not None
+    return frozenset(
+        rule.slug
+        for rule, pattern in _COMPILED_RULES
+        if (rule.allow_prohibition or not prohibited) and pattern.search(line)
+    )
+
+
 def batch_findings(text: str) -> tuple[list[str], list[str]]:
+    """One pass over the distinct lines (formerly one full scan per rule).
+
+    Each rule still reports at most once and in RULES order.
+    """
+    hit: set[str] = set()
+    cache: dict[str, frozenset[str]] = {}
+    for line in text.splitlines():
+        found = cache.get(line)
+        if found is None:
+            found = _line_hits(line)
+            cache[line] = found
+        hit |= found
+        if len(hit) == len(RULES):
+            break
     errors: list[str] = []
     warnings: list[str] = []
     for rule in RULES:
-        if _hit(text, rule):
+        if rule.slug in hit:
             if rule.slug == "hook_huge":
                 warnings.append(rule.message)
             else:
@@ -501,17 +533,7 @@ def batch_findings(text: str) -> tuple[list[str], list[str]]:
 
 
 def _hit(text: str, rule: PhraseRule) -> bool:
-    compiled = re.compile(rule.pattern, re.IGNORECASE)
-    for line in text.splitlines():
-        if line.lstrip().startswith(">"):
-            continue
-        if not rule.allow_prohibition and re.search(
-            r"\bdo not\b|\bdon't\b|\bshould\s+not\b", line, re.IGNORECASE
-        ):
-            continue
-        if compiled.search(line):
-            return True
-    return False
+    return any(rule.slug in _line_hits(line) for line in text.splitlines())
 
 
 def _unique(items: list[str]) -> list[str]:

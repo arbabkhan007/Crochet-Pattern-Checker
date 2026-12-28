@@ -43,6 +43,29 @@ class ValidationResult:
     stitch_count_report: dict | None = None
 
 
+@lru_cache(maxsize=4096)
+def _parse_round_instructions_cached(raw_text: str):
+    """Parse one round with the live instruction parser, not the unroller.
+
+    Continuity checks ask for the same round text several times per
+    validation; identical rounds (common in generated patterns) parse once.
+    Callers treat the returned instructions as read-only.
+    """
+    from ..parser.grammar import is_row_header
+    from ..parser.parser import CrochetParser
+
+    # Bold and code markers hide headers. A single asterisk is a repeat
+    # marker, as in "*sc, inc* 6 times", and must not be deleted.
+    from ..parser.normalizer import sanitize_pattern_text
+
+    cleaned = sanitize_pattern_text(raw_text or "").strip()
+    if not cleaned:
+        return None
+    header, _header_type, _number, rest, _end = is_row_header(cleaned)
+    text = rest if header else cleaned
+    return CrochetParser()._parse_instruction_text(text, cleaned)
+
+
 class PatternValidator:
     """Main validator implementing multi-pass compiler design"""
 
@@ -297,19 +320,7 @@ class PatternValidator:
 
     def _parsed_round_instructions(self, raw_text: str):
         """Parse one round with the live instruction parser, not the unroller."""
-        from ..parser.grammar import is_row_header
-        from ..parser.parser import CrochetParser
-
-        # Bold and code markers hide headers. A single asterisk is a repeat
-        # marker, as in "*sc, inc* 6 times", and must not be deleted.
-        from ..parser.normalizer import sanitize_pattern_text
-
-        cleaned = sanitize_pattern_text(raw_text or "").strip()
-        if not cleaned:
-            return None
-        header, _header_type, _number, rest, _end = is_row_header(cleaned)
-        text = rest if header else cleaned
-        return CrochetParser()._parse_instruction_text(text, cleaned)
+        return _parse_round_instructions_cached(raw_text or "")
 
     def _context_consumed(self, instructions, previous) -> int:
         """Loops a round works into, expanding 'each st around'."""
@@ -319,6 +330,13 @@ class PatternValidator:
 
         total = 0
         for instruction in instructions:
+            unit_consumed = _around_unit_consumption(instruction)
+            if unit_consumed:
+                # '(unit) around' tiles the previous round once per full
+                # unit; it does not consume the whole round per op.
+                if previous is not None:
+                    total += (previous // unit_consumed) * unit_consumed
+                continue
             for op in instruction.operations:
                 value = getattr(op.stitch_type, "value", "")
                 target = getattr(op, "into_stitch", None)
@@ -928,6 +946,27 @@ def _chain_skip_from_source(source: str) -> int:
     return 0
 
 
+def _around_unit_consumption(instruction) -> int | None:
+    """Stitches one '(unit) around' repetition consumes, or None.
+
+    Applies only to around repeats (is_repeat_block with repeat_count
+    None); single-stitch units keep the legacy context-op accounting.
+    """
+    if not (
+        getattr(instruction, "is_repeat_block", False)
+        and getattr(instruction, "repeat_count", None) is None
+        and getattr(instruction, "repeat_unit", None)
+    ):
+        return None
+    from ..model.stitch import STITCH_CONSUMPTION
+
+    consumed = sum(
+        STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(getattr(op, "count", 1) or 1)
+        for op in instruction.repeat_unit
+    )
+    return consumed or None
+
+
 def _produced_with_context(instruction, previous: int | None) -> int:
     """Count stitches produced, expanding context-dependent operations.
 
@@ -946,6 +985,17 @@ def _produced_with_context(instruction, previous: int | None) -> int:
         return instruction.total_stitches_produced
 
     from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
+
+    unit_consumed = _around_unit_consumption(instruction)
+    if unit_consumed:
+        if previous is None:
+            return instruction.total_stitches_produced
+        produced_unit = sum(
+            STITCH_PRODUCTION.get(op.stitch_type, 1)
+            * int(getattr(op, "count", 1) or 1)
+            for op in instruction.repeat_unit
+        )
+        return (previous // unit_consumed) * produced_unit
 
     remaining = 0 if previous is None else previous
     total = 0
@@ -1145,6 +1195,7 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                     ):
                         round_unverified = True
                         continue
+                    available_before = available
                     computed = _produced_with_context(instruction, available)
                     produced_this_round += computed
                     if _needs_previous_round(instruction):
@@ -1152,9 +1203,32 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                     elif available is not None:
                         available -= instruction.total_stitches_consumed
 
+                    round_label = str(
+                        getattr(item, "round_number", getattr(item, "row_number", "?"))
+                    )
                     stated = getattr(instruction, "stated_stitch_count", None)
+                    # '(unit) around' must tile the available stitches; any
+                    # remainder is reported whether or not a count is stated
+                    # (the canonical engine fails the same inputs).
+                    unit_consumed = _around_unit_consumption(instruction)
+                    if unit_consumed and available_before:
+                        remainder = available_before % unit_consumed
+                        if remainder:
+                            message = (
+                                f"{item_kind} {round_label}: repeating the unit "
+                                f"around leaves {remainder} "
+                                f"{'stitch' if remainder == 1 else 'stitches'} unworked "
+                                f"(previous round has {available_before}); "
+                                "the unit does not tile the round."
+                            )
+                            if message not in errors:
+                                errors.append(message)
+                                error_locations[message] = f"{item_kind} {number}"
                     if stated is None:
                         continue
+                    round_label = str(
+                        getattr(item, "round_number", getattr(item, "row_number", "?"))
+                    )
                     if computed != stated:
                         round_label = str(
                             getattr(item, "round_number", getattr(item, "row_number", "?"))

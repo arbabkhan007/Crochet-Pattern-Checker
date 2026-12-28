@@ -22,7 +22,7 @@ from ..calculators import (
     shape_from_counts,
     stitch_count_chart,
 )
-from ..parser.parser import CrochetParser
+from ..parser.parser import CrochetParser, parse_pattern
 from ..pdf import TEMPLATES, PDFConfig, PDFGenerator
 from ..report import build_report
 from ..simulation import analyze_pattern_shape, simulate_surface
@@ -197,7 +197,9 @@ async def index():
 @app.post("/api/check")
 async def check_pattern(request: CheckRequest):
     try:
-        pattern = CrochetParser().parse(request.pattern_text)
+        # Cached parse: validate_pattern reuses the same Pattern object,
+        # so a near-limit request parses its rounds only once.
+        pattern = parse_pattern(request.pattern_text)
         report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
         return {

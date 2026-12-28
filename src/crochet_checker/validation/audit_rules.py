@@ -29,7 +29,7 @@ _STOP = {
     "made", "using", "change", "changing",
     "do", "not", "times", "turning", "height", "towards",
     "leave", "left", "both", "loop", "loops", "starting", "unworked",
-    "after",
+    "after", "repeat",
 }
 _PLACEMENT = (
     "safety eye", "safety eyes", "eye", "eyes", "button", "buttons",
@@ -181,6 +181,8 @@ class PostStitchFoundationValidator:
         return None
 
     def validate(self, text: str) -> list[str]:
+        if not _POST.search(text):
+            return []
         errors = []
         previous_height = None
         for line in text.splitlines():
@@ -284,6 +286,8 @@ class SeamCountChecker:
     """Flag a seam that sews one stitch count to a different stitch count."""
 
     def check(self, text: str) -> list[str]:
+        if not re.search(r"\b(?:sew|cinch|graft|attach)", text, re.IGNORECASE):
+            return []
         errors = []
         for line in text.splitlines():
             for pattern in (_SEAM_COUNT, _SEAM_HYPHEN):
@@ -517,6 +521,8 @@ def _round_counts(text: str):
         ]
     else:
         groups = [parsed.rounds or parsed.rows]
+    last_count_key: tuple[str, int | None] | None = None
+    last_count_total = 0
     for group in groups:
         previous = None
         last_number = None
@@ -526,18 +532,23 @@ def _round_counts(text: str):
                 previous = None
             if isinstance(number, int):
                 last_number = number
-            total = 0
-            available = previous
-            for instruction in getattr(item, "instructions", []) or []:
-                total += _produced_with_context(instruction, available)
-                if any(
-                    getattr(op, "into_stitch", None)
-                    in ("each_stitch_around", "each_stitch_across", "remaining")
-                    for op in getattr(instruction, "operations", []) or []
-                ):
-                    available = 0
-                elif available is not None:
-                    available -= instruction.total_stitches_consumed
+            count_key = (getattr(item, "source_text", "") or "", previous)
+            if count_key == last_count_key:
+                total = last_count_total
+            else:
+                total = 0
+                available = previous
+                for instruction in getattr(item, "instructions", []) or []:
+                    total += _produced_with_context(instruction, available)
+                    if any(
+                        getattr(op, "into_stitch", None)
+                        in ("each_stitch_around", "each_stitch_across", "remaining")
+                        for op in getattr(instruction, "operations", []) or []
+                    ):
+                        available = 0
+                    elif available is not None:
+                        available -= instruction.total_stitches_consumed
+                last_count_key, last_count_total = count_key, total
             kind = "Round" if hasattr(item, "round_number") else "Row"
             source = getattr(item, "source_text", "") or ""
             yield f"{kind} {number}", previous, total, source
@@ -559,6 +570,8 @@ def _round_bodies(text: str):
         groups = [piece.rounds or piece.rows for piece in parsed.pieces if piece.rounds or piece.rows]
     else:
         groups = [parsed.rounds or parsed.rows]
+    last_body_key: tuple[str, int | None] | None = None
+    last_body_total = 0
     for group in groups:
         previous = None
         for item in group:
@@ -569,6 +582,10 @@ def _round_bodies(text: str):
             number = getattr(item, "round_number", getattr(item, "row_number", "?"))
             kind = "Round" if hasattr(item, "round_number") else "Row"
             yield f"{kind} {number}", previous, body
+            body_key = (raw, previous)
+            if body_key == last_body_key:
+                previous = last_body_total
+                continue
             total = 0
             available = previous
             for instruction in item.instructions:
@@ -580,6 +597,7 @@ def _round_bodies(text: str):
                     available = 0
                 elif available is not None:
                     available -= instruction.total_stitches_consumed
+            last_body_key, last_body_total = body_key, total
             previous = total
 
 
@@ -649,6 +667,9 @@ def _tab_widths(text: str) -> list[tuple[str, int]]:
     lines = text.splitlines()
     tabs = []
     for index, line in enumerate(lines):
+        lowered = line.lower()
+        if "tab" not in lowered and "insertion" not in lowered:
+            continue
         if not re.search(r"\b(tab|insertion)\b", line, re.IGNORECASE):
             continue
         if _HEADER.match(line.strip()):

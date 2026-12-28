@@ -9,6 +9,7 @@ ways crochet patterns are written while preserving the original text.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from ..model.instruction import Instruction, ParsedOperation
 from ..model.pattern import ConstructionType, Pattern, PatternMetadata
@@ -48,6 +49,17 @@ def _repeat_limit_error(message: str, source_text: str = "") -> ParseError:
     err = ParseError(message, source_text=source_text)
     err.is_resource_limit = True
     return err
+
+
+# Bounded process cache for _parse_instruction_text results, keyed by the
+# stripped instruction text. Parse results depend only on that text
+# (abbreviation tables are read-only after parser construction); the
+# unknown-abbreviation warnings a parse emits are stored alongside and
+# replayed onto each new parser instance, so pattern warning lists are
+# unchanged. Callers receive shallow copies of the cached templates:
+# instruction fields are replaced wholesale where needed, never edited
+# in place, so sharing operation objects is safe.
+_INSTRUCTION_TEXT_CACHE: dict[str, tuple[list[Instruction], tuple[str, ...]]] = {}
 
 
 class CrochetParser:
@@ -213,7 +225,11 @@ class CrochetParser:
 
             # Before instructions - parse metadata
             # Title - first non-metadata line
-            if i == 0 and not self._is_metadata_line(line):
+            if (
+                i == 0
+                and not self._is_metadata_line(line)
+                and not lower.startswith("foundation")
+            ):
                 metadata.title = line.strip()
                 continue
 
@@ -483,7 +499,9 @@ class CrochetParser:
                     instructions = self._parse_instruction_text(line, line)
                     if instructions:
                         current_round = Round(
-                            round_number=1,
+                            round_number=0
+                            if line.strip().lower().startswith("foundation")
+                            else 1,
                             instructions=instructions,
                             source_text=line,
                         )
@@ -538,7 +556,9 @@ class CrochetParser:
                     instructions = self._parse_instruction_text(line, line)
                     if instructions:
                         current_row = Row(
-                            row_number=1,
+                            row_number=0
+                            if line.strip().lower().startswith("foundation")
+                            else 1,
                             instructions=instructions,
                             source_text=line,
                         )
@@ -591,6 +611,23 @@ class CrochetParser:
         return True
 
     def _parse_instruction_text(self, text: str, source_line: str) -> list[Instruction]:
+        """Parse instruction text, reusing identical parses in this process."""
+        key = text.strip()
+        hit = _INSTRUCTION_TEXT_CACHE.get(key)
+        if hit is not None:
+            templates, warning_delta = hit
+            if warning_delta:
+                self.warnings.extend(warning_delta)
+            return [template.model_copy() for template in templates]
+        before = len(self.warnings)
+        result = self._parse_instruction_text_uncached(text, source_line)
+        if len(_INSTRUCTION_TEXT_CACHE) < 8192:
+            _INSTRUCTION_TEXT_CACHE[key] = (result, tuple(self.warnings[before:]))
+        return [template.model_copy() for template in result]
+
+    def _parse_instruction_text_uncached(
+        self, text: str, source_line: str
+    ) -> list[Instruction]:
         """Parse a piece of instruction text into Instruction objects."""
         text = text.strip()
         if not text or self._is_glossary_definition(text):
@@ -612,6 +649,14 @@ class CrochetParser:
                 if (join_count is not None and instructions
                         and instructions[-1].stated_stitch_count is None):
                     instructions[-1].stated_stitch_count = join_count
+                if instructions:
+                    # The join may be its own sentence after a foundation
+                    # chain ("Ch 20 loosely. Join ... to form a ring."):
+                    # judge the chain against both sentences together.
+                    self._apply_foundation_count(
+                        instructions[-1],
+                        f"{instructions[-1].source_text} {part}",
+                    )
                 continue
             inst = self._parse_single_instruction(part)
             if (
@@ -660,7 +705,7 @@ class CrochetParser:
 
         if len(parts) == 1:
             # Try splitting on semicolons
-            parts = re.split(r"\s*;\s*", text)
+            parts = re.split(r"\s*;(?!\s*repeat\s+from\s+\*\s+(?:around|\d+\s+times|[x×]\s*\d+))\s*", text, flags=re.IGNORECASE)
 
         return [p.strip() for p in parts if p.strip()]
 
@@ -685,6 +730,11 @@ class CrochetParser:
         # Do this before the comma split, which would otherwise cut the group
         # into "sc" and "inc" and count it once.
         if self._try_parse_star_repeat(clean_text, instruction):
+            return instruction
+
+        # Foundation-row phrasing spans a comma ("ch 12, dc in 4th ch from
+        # hook and in each ch across"), so claim it before the comma split.
+        if self._try_parse_chain_from_hook_across(clean_text, instruction):
             return instruction
 
         # A comma outside parentheses starts another clause. Prefix parsers
@@ -863,6 +913,22 @@ class CrochetParser:
         temp = Instruction(source_text=text, normalized_text=text)
         if self._try_parse_chain_from_hook_across(text, temp):
             return temp.operations
+        ordinal_from_hook = re.fullmatch(
+            r"(sc|hdc|dc|tr|sl\s*st)\s+in\s+(?:the\s+)?"
+            r"(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|"
+            r"seventh|eighth|ninth|tenth|eleventh|twelfth)"
+            r"\s+(?:ch|chain)\s+from\s+hook",
+            text.strip(),
+            flags=re.IGNORECASE,
+        )
+        if ordinal_from_hook:
+            return [
+                ParsedOperation(
+                    stitch_type=self._resolve_stitch(ordinal_from_hook.group(1)),
+                    count=1,
+                    into_stitch="each_chain",
+                )
+            ]
         if self._try_parse_compact_around_repeat(text, temp):
             return temp.operations
         if self._try_parse_magic_ring(text, temp):
@@ -1083,7 +1149,7 @@ class CrochetParser:
         if not chains:
             return
         chain_n = chains[0].count
-        if re.search(r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
+        if re.search(r"\b(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+(?:ch|chain)\s+from\s+hook\b", text, re.IGNORECASE):
             each_chain = next(
                 (op for op in instruction.operations if op.into_stitch == "each_chain"),
                 None,
@@ -1107,7 +1173,9 @@ class CrochetParser:
                 ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
             ]
             return
-        joined = any(op.into_stitch == "join" for op in instruction.operations)
+        joined = any(
+            op.into_stitch == "join" for op in instruction.operations
+        ) or bool(re.search(r"\bjoin\b[^.;]*\bring\b", text, re.IGNORECASE))
         has_body = any(
             op.into_stitch not in ("join", "foundation", "foundation_chain")
             and op.stitch_type not in (StitchType.CHAIN, StitchType.SLIP_STITCH)
@@ -1226,11 +1294,32 @@ class CrochetParser:
         and is left alone.
         """
         stripped = text.strip().rstrip(".").strip()
+        around = re.fullmatch(
+            r"\*(.+?);\s*repeat\s+from\s+\*\s+around",
+            stripped,
+            flags=re.IGNORECASE,
+        )
+        if around:
+            unit = around.group(1).strip()
+            if not unit or "*" in unit:
+                return False
+            unit_ops = self._parse_operation_sequence(unit)
+            if not unit_ops:
+                return False
+            self._set_around_repeat(instruction, unit_ops)
+            return True
         match = re.fullmatch(
             r"\*(.+?)\*\s*(?:rep(?:eat)?\s+)?(?:(\d+)\s+times|[x×]\s*(\d+))",
             stripped,
             flags=re.IGNORECASE,
         )
+        if not match:
+            # "*sc, inc; repeat from * 6 times" is the same fixed repeat.
+            match = re.fullmatch(
+                r"\*(.+?);\s*repeat\s+from\s+\*\s+(?:(\d+)\s+times|[x×]\s*(\d+))",
+                stripped,
+                flags=re.IGNORECASE,
+            )
         if not match:
             return False
         unit = match.group(1).strip()
@@ -1332,15 +1421,65 @@ class CrochetParser:
             )
         if not match:
             return False
-        instruction.operations = [
+        operations = []
+        # The foundation chain may follow a setup clause ("With Color C,
+        # ch 21, sc in 2nd ch from hook ..."), so search for it anywhere
+        # before the ordinal stitch rather than anchoring at the start.
+        chain_prefix = re.search(
+            r"\bch\s+(\d+)\s*,", text[: match.start()], flags=re.IGNORECASE
+        )
+        if chain_prefix:
+            # The leading "ch N," is the foundation the across-clause works
+            # into; tagging it lets the validator apply the ordinal skip
+            # (skipped chains produce no stitches).
+            operations.append(
+                ParsedOperation(
+                    stitch_type=StitchType.CHAIN,
+                    count=int(chain_prefix.group(1)),
+                    into_stitch="foundation_chain",
+                )
+            )
+        operations.append(
             ParsedOperation(
                 stitch_type=self._resolve_stitch(match.group(1)),
                 count=1,
                 into_stitch="each_chain",
             )
-        ]
+        )
+        instruction.operations = operations
         instruction.confidence = 0.95
         return True
+
+    def _set_around_repeat(
+        self, instruction: Instruction, unit_ops: list[ParsedOperation]
+    ) -> None:
+        """Represent '(unit) around' / '*unit; repeat from * around'.
+
+        The unit repeats until the incoming stitches are used up; the
+        multiplier is resolved against the previous round by the validator
+        (repeat_count stays None). Single-stitch units of count 1 keep the
+        legacy each_stitch_around marker form.
+        """
+        instruction.confidence = 0.9
+        if len(unit_ops) == 1 and unit_ops[0].count == 1:
+            instruction.operations = [
+                unit_ops[0].model_copy(
+                    update={
+                        "into_stitch": unit_ops[0].into_stitch
+                        or "each_stitch_around"
+                    }
+                )
+            ]
+            return
+        instruction.is_repeat_block = True
+        instruction.repeat_unit = unit_ops
+        instruction.repeat_count = None
+        instruction.operations = [
+            op.model_copy(update={"into_stitch": "each_stitch_around"})
+            if op.into_stitch is None
+            else op
+            for op in unit_ops
+        ]
 
     def _try_parse_compact_around_repeat(self, text: str, instruction: Instruction) -> bool:
         """Parse compact forms such as '[inc] around' using actual row context."""
@@ -1348,12 +1487,9 @@ class CrochetParser:
         if not match:
             return False
         unit = self._parse_operation_sequence(match.group(1))
-        if len(unit) != 1 or unit[0].count != 1:
+        if not unit:
             return False
-        instruction.operations = [
-            unit[0].model_copy(update={"into_stitch": "each_stitch_around"})
-        ]
-        instruction.confidence = 0.9
+        self._set_around_repeat(instruction, unit)
         return True
 
     def _try_parse_each_around(self, text: str, instruction: Instruction) -> bool:
@@ -1662,8 +1798,14 @@ class CrochetParser:
         return None
 
 
+@lru_cache(maxsize=4)
 def parse_pattern(text: str) -> Pattern:
-    """Convenience function to parse a pattern from text."""
+    """Convenience function to parse a pattern from text.
+
+    Results are cached (bounded): validation pipelines parse the same
+    text several times (compat counts, assessment, audit linters), and
+    callers treat the returned Pattern as read-only. Do not mutate it.
+    """
     parser = CrochetParser()
     return parser.parse(text)
 

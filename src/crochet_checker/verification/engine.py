@@ -537,12 +537,17 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
     # If the parser kept it as an instruction (headed pieces), that item
     # establishes the chain itself and synthesis must not double-count it.
     preamble = _foundation_preamble(text)
+    kept_foundation_at: tuple[int, int] | None = None
+    kept_foundation_declared = None
     if preamble is not None:
-        for _name, _rounds, _rows in segments:
-            for _item in list(_rounds) + list(_rows):
+        for _seg_i, (_name, _rounds, _rows) in enumerate(segments):
+            _combined = list(_rounds) + list(_rows)
+            for _item_i, _item in enumerate(_combined):
                 for _inst in getattr(_item, "instructions", []) or []:
                     _src = str(getattr(_inst, "source_text", "") or "").strip()
                     if _FOUNDATION_LINE_RE.match(_src.strip("#").strip(" *`").strip()):
+                        kept_foundation_at = (_seg_i, _item_i)
+                        kept_foundation_declared = preamble[1]
                         preamble = None
                         break
                 if preamble is None:
@@ -563,7 +568,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         n = counts[base]
         return base if n == 1 else f"{base}#{n}"
 
-    for name, rounds, rows in segments:
+    for seg_i, (name, rounds, rows) in enumerate(segments):
         items = [(r, True) for r in rounds] + [(r, False) for r in rows]
         if not items:
             continue
@@ -596,6 +601,10 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     if getattr(inst, "stated_stitch_count", None) is not None:
                         declared = inst.stated_stitch_count
                         break
+            if kept_foundation_at == (seg_i, idx):
+                rid = "Foundation"
+                if declared is None:
+                    declared = kept_foundation_declared
             steps: list[Step] = []
             produced = 0
             sim_available = available
@@ -683,7 +692,11 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 # consumed (any remainder stays unworked for the executor to
                 # report), instead of emitting the unit exactly once.
                 _is_fill = inst_i in _fill_insts or bool(
-                    re.search(r"\)\s*around(?:\s*[\(\[]\d+[\]\)])?\s*\.?\s*$", src.strip())
+                    re.search(r"(?:\)|repeat\s+from\s+\*)\s*around(?:\s*[\(\[]\d+[\]\)])?\s*\.?\s*$", src.strip())
+                ) or (
+                    getattr(inst, "is_repeat_block", False)
+                    and getattr(inst, "repeat_count", None) is None
+                    and repeat_unit
                 )
                 if _is_fill and ops:
                     _unit_consume = 0

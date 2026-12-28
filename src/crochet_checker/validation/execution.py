@@ -8,6 +8,7 @@ count never repairs it.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -96,6 +97,20 @@ def _operation_sequence(instruction: Instruction) -> Iterable[ParsedOperation]:
         yield from instruction.operations
 
 
+_STITCH_EFFECT_CACHE: dict[tuple, tuple[int | None, int | None]] = {}
+
+
+def _stitch_effect_memo(operation: ParsedOperation):
+    """_stitch_effect keyed by (stitch_type, count) -- its only inputs."""
+    key = (operation.stitch_type, operation.count)
+    hit = _STITCH_EFFECT_CACHE.get(key)
+    if hit is None:
+        hit = _stitch_effect(operation)
+        if len(_STITCH_EFFECT_CACHE) < 4096:
+            _STITCH_EFFECT_CACHE[key] = hit
+    return hit
+
+
 def _stitch_effect(operation: ParsedOperation) -> tuple[int | None, int | None]:
     """Return count of consumed and produced sites for a single operation."""
     stitch_type = operation.stitch_type
@@ -122,6 +137,7 @@ def _stated_count(item: Any) -> int | None:
     return int(expected) if expected is not None else None
 
 
+@lru_cache(maxsize=8192)
 def _explicitly_turns(source: str) -> bool:
     """Recognize a turn instruction without mistaking 'do not turn' for one."""
     negative = re.compile(
@@ -152,6 +168,7 @@ def _is_partial_work(source: str) -> bool:
     )
 
 
+@lru_cache(maxsize=8192)
 def _chain_from_hook_offset(source: str) -> int:
     """Count explicitly omitted foundation chains before the first worked one."""
     if re.search(r"\b(?:3rd|third)\s+(?:ch|chain)\s+from\s+hook\b", source, re.I):
@@ -189,6 +206,23 @@ def _explicit_held_site_count(source: str) -> int:
     return total
 
 
+_SOURCE_HELPER_CACHE: dict[str, tuple[bool, int, bool]] = {}
+
+
+def _source_helpers(source: str) -> tuple[bool, int, bool]:
+    """Memoized (partial, held count, bridge) for one source string."""
+    hit = _SOURCE_HELPER_CACHE.get(source)
+    if hit is None:
+        hit = (
+            _is_partial_work(source),
+            _explicit_held_site_count(source),
+            _bridge_explanation_present(source),
+        )
+        if len(_SOURCE_HELPER_CACHE) < 8192:
+            _SOURCE_HELPER_CACHE[source] = hit
+    return hit
+
+
 def interpret_item(
     item: Any,
     previous_actual_count: int | None,
@@ -200,13 +234,16 @@ def interpret_item(
     """
     source = str(getattr(item, "source_text", "") or "")
     instructions: list[Instruction] = list(getattr(item, "instructions", []) or [])
+    intentional_partial, held_input_stitches, chain_bridge_explained = (
+        _source_helpers(source)
+    )
     trace = ExecutionTrace(
         actual_start_count=previous_actual_count,
         declared_start_count=getattr(item, "starting_stitch_count", None),
         declared_count=_stated_count(item),
-        intentional_partial=_is_partial_work(source),
-        held_input_stitches=_explicit_held_site_count(source),
-        chain_bridge_explained=_bridge_explanation_present(source),
+        intentional_partial=intentional_partial,
+        held_input_stitches=held_input_stitches,
+        chain_bridge_explained=chain_bridge_explained,
     )
     if not instructions:
         trace.unresolved = True
@@ -309,7 +346,7 @@ def interpret_item(
         if target in _FOUNDATION_TARGETS:
             continue
         if target in {"attachment_edge", "held_edge", "row_end", "each_row_end"}:
-            _external_consumed, external_output = _stitch_effect(operation)
+            _external_consumed, external_output = _stitch_effect_memo(operation)
             if target == "each_row_end":
                 if row_end_sites is None:
                     external_output = None
@@ -376,7 +413,7 @@ def interpret_item(
             work_started = work_started or operation_consumed > 0
             continue
 
-        consumed, output = _stitch_effect(operation)
+        consumed, output = _stitch_effect_memo(operation)
         if consumed is None or output is None:
             trace.unresolved = True
             unresolved_count = True
