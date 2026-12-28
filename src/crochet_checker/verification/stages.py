@@ -1947,7 +1947,7 @@ def future_round(text: str) -> list[str]:
         if not header:
             continue
         current = int(header.group(2))
-        for match in re.finditer(r"\b(?:round|rnd)\s+(\d+)\b", header.group(3), re.IGNORECASE):
+        for match in re.finditer(r"\b(?:round|rnd)\s+(\d+)\b(?!\s*:)", header.group(3), re.IGNORECASE):
             target = int(match.group(1))
             if target > current:
                 errors.append(

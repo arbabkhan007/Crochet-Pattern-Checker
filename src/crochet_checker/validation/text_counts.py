@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from ..model.pattern import Pattern, PatternMetadata, PatternPiece
 from ..model.row import Round, Row
-from ..parser.normalizer import sanitize_pattern_text
+from ..parser.normalizer import sanitize_pattern_text, split_inline_header_lines
 from ..parser.parser import MAX_RANGE_ROUNDS, CrochetParser, _repeat_limit_error
 from .stitch_counts import StitchCountReport, StitchCountValidator
 
@@ -171,7 +171,7 @@ def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round
                 target["ordered"].append(item)
         pending = None
 
-    for raw in text.splitlines():
+    for raw in split_inline_header_lines(text.splitlines()):
         if raw.strip().startswith(("```", "~~~")):
             continue
         if raw.strip().startswith(">"):

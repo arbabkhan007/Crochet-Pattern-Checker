@@ -16,7 +16,7 @@ from ..model.pattern import ConstructionType, Pattern, PatternMetadata
 from ..model.row import Round, Row
 from ..model.stitch import ABBREVIATION_MAP, STITCH_PRODUCTION, StitchType
 from ..model.yarn import Gauge, Hook, Yarn
-from .normalizer import sanitize_pattern_text
+from .normalizer import sanitize_pattern_text, split_inline_header_lines
 from .grammar import (
     EACH_AROUND,
     MAGIC_RING_START,
@@ -61,6 +61,7 @@ def _repeat_limit_error(message: str, source_text: str = "") -> ParseError:
 # instruction fields are replaced wholesale where needed, never edited
 # in place, so sharing operation objects is safe.
 _INSTRUCTION_TEXT_CACHE: dict[str, tuple[list[Instruction], tuple[str, ...]]] = {}
+
 
 
 class CrochetParser:
@@ -453,6 +454,7 @@ class CrochetParser:
 
     def _parse_rounds(self, lines: list[str]) -> list[Round]:
         """Parse pattern lines into Round objects."""
+        lines = split_inline_header_lines(lines)
         rounds: list[Round] = []
         current_round: Round | None = None
 
@@ -520,6 +522,7 @@ class CrochetParser:
 
     def _parse_rows(self, lines: list[str]) -> list[Row]:
         """Parse pattern lines into Row objects."""
+        lines = split_inline_header_lines(lines)
         rows: list[Row] = []
         current_row: Row | None = None
 

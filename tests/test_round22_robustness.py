@@ -185,3 +185,13 @@ def test_round_inside_preceding_range_fails_both_engines():
 
 def test_round_after_range_end_passes_both_engines():
     assert_both_pass(START + "Rounds 3-6: sc around (12)\nRound 7: sc around (12)")
+
+
+# --- Item 6: two rounds on one line ------------------------------------------
+
+def test_two_rounds_one_line_wrong_count_fails_both_engines():
+    assert_both_fail("Round 1: 6 sc in MR (6) Round 2: inc x 6 (99)")
+
+
+def test_two_rounds_one_line_correct_count_passes_both_engines():
+    assert_both_pass("Round 1: 6 sc in MR (6) Round 2: inc x 6 (12)")

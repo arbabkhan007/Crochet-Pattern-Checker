@@ -14,6 +14,27 @@ import re
 from functools import lru_cache
 
 
+_INLINE_HEADER_SPLIT_RE = re.compile(
+    r"(?<=[.)])\s+(?=(?:rounds?|rnds?|rows?|r)\.?\s*\d+(?:\s*[-–—]\s*\d+)?\s*[:.])",
+    re.IGNORECASE,
+)
+
+
+def split_inline_header_lines(lines: list[str]) -> list[str]:
+    """Split lines carrying a following round/row header after a stated
+    count or sentence end, e.g. "Round 1: ... (6) Round 2: ... (12)".
+    Compact patterns write several rounds per line; without the split
+    the later headers are swallowed as instruction text of the first.
+    """
+    split_lines: list[str] = []
+    for line in lines:
+        if ")" in line or ". " in line:
+            split_lines.extend(_INLINE_HEADER_SPLIT_RE.split(line))
+        else:
+            split_lines.append(line)
+    return split_lines
+
+
 class TerminologyDialect(str):
     """Supported terminology dialects."""
 
