@@ -24,6 +24,7 @@ _HEADER = re.compile(
 )
 _RANGE_END = re.compile(r"\s*[-–—]\s*(\d+)")
 _QUALIFIER = re.compile(r"[^A-Za-z0-9]*\d*\s*,\s*([A-Za-z0-9 ]{1,30}):")
+_ZERO_CHAIN = re.compile(r"\b(?:ch|chain)\s+0\b", re.IGNORECASE)
 _MD_HEADING = re.compile(r"^\s*#{1,6}\s+\S")
 _ENUM_HEADING = re.compile(r"^\s*\d{1,3}[.)]\s+\S")
 _TITLEISH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9'&() /-]*:?$")
@@ -181,3 +182,18 @@ def find_reversed_ranges(text: str) -> list[tuple[str, int, int]]:
             kind = "Row" if word.startswith("row") else "Round"
             reversed_ranges.append((kind, start, end))
     return reversed_ranges
+
+
+def find_zero_chains(text: str) -> list[int]:
+    """Return 1-based line numbers carrying a zero chain ("ch 0"/"chain 0").
+
+    Chaining zero makes no chain to work into, so any line instructing it
+    cannot be followed as written. Mirrors the main validator's phrase
+    rule (batch.py "chain_zero", plus the spelled-out form) so both
+    engines reject the same lines.
+    """
+    return [
+        lineno
+        for lineno, line in enumerate(text.splitlines(), start=1)
+        if _ZERO_CHAIN.search(line)
+    ]

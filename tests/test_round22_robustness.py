@@ -195,3 +195,29 @@ def test_two_rounds_one_line_wrong_count_fails_both_engines():
 
 def test_two_rounds_one_line_correct_count_passes_both_engines():
     assert_both_pass("Round 1: 6 sc in MR (6) Round 2: inc x 6 (12)")
+
+
+# --- Item 7: zero chain makes no chain -----------------------------------------
+
+def test_ch_zero_fails_both_engines():
+    assert_both_fail("Round 1: ch 0 (0)")
+
+
+def test_ch_zero_before_valid_stitches_fails_both_engines():
+    assert_both_fail("Round 1: ch 0, 6 sc in MR (6)")
+
+
+def test_chain_zero_spelled_fails_both_engines():
+    assert_both_fail("Round 1: chain 0, 6 sc in MR (6)")
+
+
+def test_empty_zero_round_fails_both_engines():
+    assert_both_fail("Round 1: (0)")
+
+
+def test_instructionless_zero_round_fails_both_engines():
+    assert_both_fail("Round 1: frobnicate xyzzy (0)")
+
+
+def test_nonzero_chain_passes_both_engines():
+    assert_both_pass("Round 1: ch 10, sl st to join (10)")

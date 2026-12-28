@@ -351,12 +351,14 @@ def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern
     dropped = [s["rid"] for s in summaries if s["parsed"] != s["executed"]]
     repeated_headers: list[str] = []
     reversed_ranges: list[str] = []
+    zero_chain_lines: list[int] = []
     source_text = getattr(pattern, "source_text", "") or ""
     if source_text:
         try:
             from ..parser.sequence_scan import (
                 find_repeated_numbered_headers,
                 find_reversed_ranges,
+                find_zero_chains,
             )
 
             repeats, _header_count = find_repeated_numbered_headers(source_text)
@@ -365,21 +367,40 @@ def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern
                 f"{kind} {start}-{end}"
                 for kind, start, end in find_reversed_ranges(source_text)
             ]
+            zero_chain_lines = find_zero_chains(source_text)
         except Exception:
             repeated_headers = []
             reversed_ranges = []
-    sequence_bad = dropped or repeated_headers or reversed_ranges
+            zero_chain_lines = []
+    # A round declaring 0 stitches while working no steps is degenerate:
+    # nothing is made, so the count is vacuous rather than verified.
+    # Rounds with no declared count are not flagged here (foundation and
+    # turning rows legitimately parse to zero steps in the canonical
+    # model); the validator reports those itself.
+    empty_zero_rounds = [
+        s2["rid"] for s2 in summaries if s2["parsed"] == 0 and s2["declared"] == 0
+    ]
+    sequence_bad = (
+        dropped or repeated_headers or reversed_ranges
+        or zero_chain_lines or empty_zero_rounds
+    )
     a4_evidence = "Parser expands repeats/groups fully; every parsed step is executed."
     if repeated_headers:
         a4_evidence += f" Repeated headers within a piece: {repeated_headers}."
     if reversed_ranges:
         a4_evidence += f" Reversed ranges run backwards: {reversed_ranges}."
+    if zero_chain_lines:
+        a4_evidence += f" ch 0 makes no chain (source lines {zero_chain_lines})."
+    if empty_zero_rounds:
+        a4_evidence += f" Rounds declare 0 and work no steps: {empty_zero_rounds}."
     add("A4", AxiomStatus.PASS.value if not sequence_bad else AxiomStatus.FAIL.value,
         a4_evidence,
         calculated_state={
             "dropped_rounds": dropped,
             "repeated_headers": repeated_headers,
             "reversed_ranges": reversed_ranges,
+            "zero_chain_lines": zero_chain_lines,
+            "empty_zero_rounds": empty_zero_rounds,
         },
         input_state={"parsed": sum(s["parsed"] for s in summaries)},
         actual_state={"executed": sum(s["executed"] for s in summaries)})
