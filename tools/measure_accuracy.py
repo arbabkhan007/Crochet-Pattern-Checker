@@ -60,14 +60,27 @@ LABELS = {
     "amigurumi.txt": ("correct", "amigurumi", ()),
     "amigurumi_bunny.txt": ("correct", "amigurumi, multi-piece", ()),
     "baby_booties.txt": ("broken", "amigurumi", (8,)),
+    "bracket_around_sts.txt": ("correct", "amigurumi", ()),
+    "bullet_rounds.txt": ("correct", "amigurumi", ()),
     "basket.txt": ("correct", "joined rounds", ()),
+    "decrease_around_forms.txt": ("correct", "amigurumi", ()),
     "fire_goat_2027.txt": ("correct", "amigurumi, multi-piece", ()),
     "flat_coaster.txt": ("correct", "flat rows", ()),
+    "group_6x_suffix.txt": ("correct", "amigurumi", ()),
+    "hdc_ch1_turn_rows.txt": ("correct", "flat rows", ()),
+    "hdc_dec_times.txt": ("correct", "amigurumi", ()),
+    "hdc_rows_wrong_count.txt": ("broken", "flat rows", (2,)),
     "gradual_bowl.txt": ("correct", "joined rounds", ()),
     "intentionally_broken_pattern.txt": ("broken", "joined rounds", (3, 5)),
     "mini_sphere.txt": ("broken", "amigurumi", (7,)),
+    "numbered_pieces.txt": ("correct", "amigurumi, multi-piece", ()),
+    "one_line_wrong_count.txt": ("broken", "amigurumi", (1,)),
     "ns16_mini_stocking.txt": ("partial", "flat rows, short rows, multi-piece", ()),
+    "piece_headings.txt": ("correct", "amigurumi, multi-piece", ()),
+    "prefix_bracket_count.txt": ("correct", "amigurumi", ()),
     "scarf.txt": ("correct", "flat rows", ()),
+    "rep_from_star.txt": ("correct", "amigurumi", ()),
+    "rep_from_star_wrong_count.txt": ("broken", "amigurumi", (3,)),
     "simple_hat.txt": ("correct", "joined rounds", ()),
     "tube_cowl.txt": ("correct", "joined rounds", ()),
 }
@@ -78,11 +91,15 @@ _ROUND_HEADER_RE = re.compile(r"\b(?:round|rnd|row)\s*(\d+)", re.IGNORECASE)
 
 
 def _round_line_map(text: str) -> dict:
-    """First text line (1-based) carrying each round/row number."""
+    """First text line (1-based) carrying each round/row number.
+
+    Every header on a line is recorded: compact patterns put two rounds
+    on one line ("Round 1: ... (6) Round 2: ... (12)"), and an error on
+    the second header belongs to that same text line.
+    """
     mapping = {}
     for lineno, line in enumerate(text.splitlines(), start=1):
-        match = _ROUND_HEADER_RE.search(line)
-        if match:
+        for match in _ROUND_HEADER_RE.finditer(line):
             mapping.setdefault(int(match.group(1)), lineno)
     return mapping
 
