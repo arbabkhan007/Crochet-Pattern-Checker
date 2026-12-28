@@ -101,6 +101,10 @@ _LOOP_REFERENCE = re.compile(
 
 
 def loop_occupancy_findings(text: str) -> list[AdvancedFinding]:
+    if not _LOOP_ACTION.search(text) and not re.search(
+        r"\b(?:hoof|sole|shoe|boot)\b", text, re.IGNORECASE
+    ):
+        return []
     findings: list[AdvancedFinding] = []
     mode_candidates: dict[int, set[str]] = {}
     sections = split_sections(text)

@@ -8,6 +8,7 @@ count here.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .batch import batch_findings, batch_names
 from .span import COUNTS_AS, HOOK_GAP, HOOKS, TURN_MIN, span_findings, span_names
@@ -246,8 +247,11 @@ def dialect_scope(text: str) -> list[str]:
         dual_table = False
         table_lines = []
         for line in body.splitlines():
-            cells = [cell.strip().lower() for cell in line.strip().strip("|").split("|")]
-            if line.strip().startswith("|") and "us terms" in cells and "uk terms" in cells:
+            if line.strip().startswith("|") and "us terms" in [
+                cell.strip().lower() for cell in line.strip().strip("|").split("|")
+            ] and "uk terms" in [
+                cell.strip().lower() for cell in line.strip().strip("|").split("|")
+            ]:
                 dual_table = True
                 table_lines.append(line)
                 continue
@@ -280,6 +284,8 @@ def dialect_scope(text: str) -> list[str]:
 
 def termination(text: str) -> list[str]:
     """Flag a repeat that has no stitch, round, or inch stop."""
+    if not re.search(r"\buntil\b|\bforever\b|\bindefinitely\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or line.lstrip().startswith("|"):
@@ -327,6 +333,13 @@ def termination(text: str) -> list[str]:
 
 def reachability(text: str) -> list[str]:
     """Flag a stitch index, skip, or leftover loop the previous round cannot reach."""
+    if not re.search(
+        r"\b\d+(?:st|nd|rd|th)\s+st(?:itch)?\b|\b(?:sk|skip)\s+\d+\b"
+        r"|\b(?:unused|free|remaining)\s+loops?\b|\b(?:blo|flo|back loop|front loop)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return []
     errors = []
     previous = None
     loops: dict[int, set[str]] = {}
@@ -402,6 +415,8 @@ def _piece_key(name: str) -> str:
 
 def references(text: str) -> list[str]:
     """Flag a named piece or round the pattern never starts."""
+    if not re.search(r"\b(?:join|sew|attach|graft|see)\b", text, re.IGNORECASE):
+        return []
     errors = []
     known_rounds = {
         int(match.group(2))
@@ -516,25 +531,30 @@ def chart_text(text: str) -> list[str]:
 def ambiguity(text: str) -> list[str]:
     """Warn when a round names a stitch but not how many."""
     warnings = []
+    cache: dict[str, list[str]] = {}
     for line in text.splitlines():
-        header = _HEADER.match(line.strip())
-        if not header:
-            continue
-        body = _STATED.sub("", header.group(3)).strip()
-        if not body or re.search(r"\bdo not\b|\bdon't\b", body, re.IGNORECASE):
-            continue
-        if re.search(r"\d|\beach\b|\baround\b|\bacross\b|\bremaining\b|\bx\b|×|\btimes\b", body, re.IGNORECASE):
-            continue
-        if re.search(r"\b(?:sc|hdc|dc|tr|htr|inc|dec|sl\s*st)\b|\bwork even\b", body, re.IGNORECASE):
-            kind = header.group(1).title()
-            warnings.append(
-                f"{kind} {header.group(2)} does not say how many stitches to work."
-            )
+        hit = cache.get(line)
+        if hit is None:
+            hit = []
+            header = _HEADER.match(line.strip())
+            if header:
+                body = _STATED.sub("", header.group(3)).strip()
+                if body and not re.search(r"\bdo not\b|\bdon't\b", body, re.IGNORECASE):
+                    if not re.search(r"\d|\beach\b|\baround\b|\bacross\b|\bremaining\b|\bx\b|×|\btimes\b", body, re.IGNORECASE):
+                        if re.search(r"\b(?:sc|hdc|dc|tr|htr|inc|dec|sl\s*st)\b|\bwork even\b", body, re.IGNORECASE):
+                            kind = header.group(1).title()
+                            hit.append(
+                                f"{kind} {header.group(2)} does not say how many stitches to work."
+                            )
+            cache[line] = hit
+        warnings.extend(hit)
     return _unique(warnings)
 
 
 def eyes_on_frill(text: str) -> list[str]:
     """Flag safety eyes mounted on a frill. A prohibition does not fail."""
+    if not re.search(r"\beyes?\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if re.search(
@@ -557,6 +577,8 @@ def eyes_on_frill(text: str) -> list[str]:
 
 def cinch_close(text: str) -> list[str]:
     """Read a cinch with no stitch count as closing the last stated round."""
+    if not re.search(r"\bcinch\b", text, re.IGNORECASE):
+        return []
     errors = []
     last = None
     count = re.compile(r"\((\d+)\s*(?:sts?|stitches)?\)", re.IGNORECASE)
@@ -586,6 +608,8 @@ def cinch_close(text: str) -> list[str]:
 
 def closed_join(text: str) -> list[str]:
     """Flag a join into a closed tentacle, or a cinched round sewn flat."""
+    if not re.search(r"\btentacle\b|\bcinch\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if _prohibition(line):
@@ -606,6 +630,14 @@ def domain_isolation(text: str) -> list[str]:
     """Flag a counted round that pulls another piece into its local sum."""
     errors = []
     pieces = _piece_names(text)
+    if not pieces:
+        return []
+    piece_patterns = {
+        piece: re.compile(
+            rf"\b(?:of|from)\s+the\s+{re.escape(piece)}\b", re.IGNORECASE
+        )
+        for piece in pieces
+    }
     current = ""
     header = re.compile(r"^(?:round|row|rnd)\b", re.IGNORECASE)
     for raw in text.splitlines():
@@ -620,7 +652,7 @@ def domain_isolation(text: str) -> list[str]:
         for piece in pieces:
             if piece.lower() == current.lower():
                 continue
-            if re.search(rf"\b(?:of|from)\s+the\s+{re.escape(piece)}\b", line, re.IGNORECASE):
+            if piece_patterns[piece].search(line):
                 errors.append(
                     f"Stitches of {piece} are outside this round. "
                     "They were not added to the local sum."
@@ -638,6 +670,8 @@ def edge_lineage(text: str) -> list[str]:
     )
     seam_count = re.compile(r"\b(\d+)\s+(?:sts?|stitches)\b", re.IGNORECASE)
     verb = re.compile(r"\b(?:sew|sewn|sewing|attach|attached|graft)\b", re.IGNORECASE)
+    if not verb.search(text):
+        return []
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
@@ -667,6 +701,8 @@ def open_boundary(text: str) -> list[str]:
         re.IGNORECASE,
     )
     closed = re.compile(r"\bmagic\s+ring\b|\bcinch(?:ed)?(?:\s+shut)?\b", re.IGNORECASE)
+    if not verb.search(text) or not closed.search(text):
+        return []
     for raw in text.splitlines():
         line = raw.strip()
         if (
@@ -720,6 +756,8 @@ def self_seam(text: str) -> list[str]:
         r"\b(?:sew|sewn|graft|attach)\b(?!\s+yarn).{0,80}\bto\s+itself\b",
         re.IGNORECASE,
     )
+    if not re.search(r"\b(?:sew|sewn|graft|attach)\b", text, re.IGNORECASE):
+        return []
     for raw in text.splitlines():
         line = raw.strip()
         if (
@@ -737,6 +775,8 @@ def self_seam(text: str) -> list[str]:
 
 def ended_yarn(text: str) -> list[str]:
     """Flag a counted round that continues after fasten off in the same piece."""
+    if not re.search(r"\bfasten\s+off\b", text, re.IGNORECASE):
+        return []
     errors = []
     closed = False
     closed_label = ""
@@ -786,6 +826,8 @@ def ended_yarn(text: str) -> list[str]:
 
 def round_turn(text: str) -> list[str]:
     """Flag a round line that also turns. Turn belongs to a row."""
+    if not re.search(r"\bturn\b", text, re.IGNORECASE):
+        return []
     errors = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -826,6 +868,8 @@ def _numbered_part(line: str) -> str:
 
 def closed_piece(text: str) -> list[str]:
     """Flag stuffing, eyes, or a later round after the piece is cinched shut."""
+    if not re.search(r"\bcinch", text, re.IGNORECASE):
+        return []
     errors = []
     closed = False
     for raw in text.splitlines():
@@ -887,6 +931,8 @@ def second_start(text: str) -> list[str]:
     A new Round/Row 1 with a magic-ring foundation is an explicit signal that
     the writer has begun another piece even when a heading was omitted.
     """
+    if not re.search(r"\bmagic\s+ring\b", text, re.IGNORECASE):
+        return []
     errors = []
     seen = False
     last_number = None
@@ -981,6 +1027,8 @@ def open_and_shut(text: str) -> list[str]:
         r"\bleave\b[^.]{0,32}\bopen\b|\bopening\s+open\b|\bkeep\b[^.]{0,24}\bopen\b",
         re.IGNORECASE,
     )
+    if not close.search(text):
+        return []
     for raw in text.splitlines():
         line = raw.strip()
         if _skip_line(line) or _quoted_or_explained(line):
@@ -994,6 +1042,8 @@ def open_and_shut(text: str) -> list[str]:
 
 def two_endings(text: str) -> list[str]:
     """Flag an invisible join and a slip-stitch join on one line."""
+    if not re.search(r"\binvisible\b", text, re.IGNORECASE):
+        return []
     errors = []
     invisible = re.compile(r"\binvisible\s+join\b", re.IGNORECASE)
     slip = re.compile(
@@ -1022,6 +1072,8 @@ def spiral_join(text: str) -> list[str]:
         r"|\bjoin\s+(?:each|every)\s+round\b",
         re.IGNORECASE,
     )
+    if not spiral.search(text):
+        return []
     waiting = False
     for raw in text.splitlines():
         line = raw.strip()
@@ -1055,6 +1107,8 @@ def spiral_join(text: str) -> list[str]:
 
 def stuff_after_ban(text: str) -> list[str]:
     """Flag stuffing after the same piece says not to stuff."""
+    if not re.search(r"\b(?:do not|don't)\s+stuff\b", text, re.IGNORECASE):
+        return []
     errors = []
     banned = False
     for raw in text.splitlines():
@@ -1079,6 +1133,8 @@ def stuff_after_ban(text: str) -> list[str]:
 
 def make_disagree(text: str) -> list[str]:
     """Flag one piece written with two different make counts."""
+    if not re.search(r"\(make\s+\d+\)", text, re.IGNORECASE):
+        return []
     errors = []
     seen: dict[str, tuple[str, int]] = {}
     pattern = re.compile(
@@ -1147,22 +1203,26 @@ _NEGATIVE_MEASURE = re.compile(
 def written_pairs(text: str) -> list[str]:
     """Flag a contradiction in any sentence, not only one copied lesson line."""
     errors = []
+    cache: dict[str, list[str]] = {}
     for raw in text.splitlines():
         line = raw.strip()
-        if _skip_line(line):
-            continue
-        if _banned_and_done(line, r"\b(?:do not|don't)\s+stuff(?:ing)?\b", r"\bstuff(?:ing|ed)?\b"):
-            errors.append("The line stuffs and does not stuff. The stuffing was not added.")
-        if _banned_and_done(line, r"\b(?:do not|don't)\s+turn\b", r"\bturn\b"):
-            errors.append("The line turns and does not turn. The turn was not added.")
-        if _quoted_or_explained(line):
-            continue
-        errors.extend(_pair_messages(line))
-        errors.extend(_word_digit(line))
-        if _NEGATIVE_MEASURE.search(line):
-            errors.append("A negative measure is not a size. No length was invented.")
-        if _copied_unit(line):
-            errors.append("The line copies the same number into both units. The length was not converted.")
+        hit = cache.get(line)
+        if hit is None:
+            hit = []
+            if not _skip_line(line):
+                if _banned_and_done(line, r"\b(?:do not|don't)\s+stuff(?:ing)?\b", r"\bstuff(?:ing|ed)?\b"):
+                    hit.append("The line stuffs and does not stuff. The stuffing was not added.")
+                if _banned_and_done(line, r"\b(?:do not|don't)\s+turn\b", r"\bturn\b"):
+                    hit.append("The line turns and does not turn. The turn was not added.")
+                if not _quoted_or_explained(line):
+                    hit.extend(_pair_messages(line))
+                    hit.extend(_word_digit(line))
+                    if _NEGATIVE_MEASURE.search(line):
+                        hit.append("A negative measure is not a size. No length was invented.")
+                    if _copied_unit(line):
+                        hit.append("The line copies the same number into both units. The length was not converted.")
+            cache[line] = hit
+        errors.extend(hit)
     return _unique(errors)
 
 
@@ -1245,6 +1305,8 @@ def _banned_and_done(line: str, ban: str, verb: str) -> bool:
 
 def chain_underside(text: str) -> list[str]:
     """Flag a stated count that needs both sides of a chain when only one is written."""
+    if not re.search(r"\bsc\s+\d+\s+across\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if re.search(r"\bunderside\b|\bboth sides\b", line, re.IGNORECASE):
@@ -1297,6 +1359,8 @@ def dropped_body(text: str) -> list[str]:
 
 def front_back_post(text: str) -> list[str]:
     """Flag a back post worked in the front loop. A quoted line is not an instruction."""
+    if not re.search(r"\b(?:flo|front loop)\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
@@ -1313,6 +1377,10 @@ def front_back_post(text: str) -> list[str]:
 
 def eyes_before_stuff(text: str) -> list[str]:
     """Flag safety eyes placed after the piece has been stuffed."""
+    if not re.search(r"\bstuff", text, re.IGNORECASE) or not re.search(
+        r"\beye", text, re.IGNORECASE
+    ):
+        return []
     errors = []
     for name, body in _pieces(text):
         stuff_at = None
@@ -1337,6 +1405,8 @@ def eyes_before_stuff(text: str) -> list[str]:
 
 def row_end_density(text: str) -> list[str]:
     """Warn when more than 3 stitches are worked in each row end."""
+    if not re.search(r"\brow[-\s]?ends?\b", text, re.IGNORECASE):
+        return []
     warnings = []
     for line in text.splitlines():
         if _quoted_or_explained(line):
@@ -1380,6 +1450,8 @@ def incoming_cover(text: str) -> list[str]:
 
 def missing_color(text: str) -> list[str]:
     """Flag a Color letter used when a yarn list names other colors but not this one."""
+    if not re.search(r"\bColor\s+[A-Z]\b", text):
+        return []
     listed = set()
     used = []
     for line in text.splitlines():
@@ -1408,7 +1480,11 @@ def round_order(text: str) -> list[str]:
     errors = []
     seen: set[int] = set()
     last = None
+    previous_line: str | None = None
     for line in text.splitlines():
+        if line == previous_line:
+            continue
+        previous_line = line
         if _is_piece_line(line):
             seen = set()
             last = None
@@ -1438,6 +1514,8 @@ def round_order(text: str) -> list[str]:
 
 def every_base(text: str) -> list[str]:
     """Warn when more than 2.5 stitches are worked into every base stitch."""
+    if not re.search(r"\bevery\s+base\b", text, re.IGNORECASE):
+        return []
     warnings = []
     for line in text.splitlines():
         if _quoted_or_explained(line):
@@ -1539,6 +1617,8 @@ def unclosed_repeat(text: str) -> list[str]:
 
 def missing_star(text: str) -> list[str]:
     """Flag rep from * when the line never opens the star."""
+    if not re.search(r"\brep(?:eat)?\s+from\s+\*", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
@@ -1630,6 +1710,8 @@ def repeat_consumption(text: str) -> list[str]:
         re.IGNORECASE,
     )
 
+    parse_cache: dict[str, list] = {}
+    context_cache: dict[str, tuple[bool, bool, int | None]] = {}
     for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
         line = raw.strip()
         if not line:
@@ -1661,26 +1743,32 @@ def repeat_consumption(text: str) -> list[str]:
             previous_count = None
             previous_label = None
 
-        try:
-            instructions = parser._parse_instruction_text(header.group(3), line)
-        except Exception:
-            instructions = []
+        body = header.group(3)
+        instructions = parse_cache.get(body)
+        if instructions is None:
+            try:
+                instructions = parser._parse_instruction_text(body, line)
+            except Exception:
+                instructions = []
+            parse_cache[body] = instructions
 
-        fully_parsed = bool(instructions) and all(
-            not instruction.is_ambiguous and not instruction.parse_warnings
-            for instruction in instructions
-        )
-        operations = [
-            operation
-            for instruction in instructions
-            for operation in (
-                list(instruction.operations) + list(instruction.repeat_unit or [])
+        context_hit = context_cache.get(body)
+        if context_hit is None:
+            fully_parsed = bool(instructions) and all(
+                not instruction.is_ambiguous and not instruction.parse_warnings
+                for instruction in instructions
             )
-        ]
-        has_context = any(
-            operation.into_stitch in context_targets for operation in operations
-        )
-        simple_repeat_count = _simple_repeat_count(header.group(3))
+            has_context = any(
+                operation.into_stitch in context_targets
+                for instruction in instructions
+                for operation in (
+                    list(instruction.operations) + list(instruction.repeat_unit or [])
+                )
+            )
+            context_hit = (fully_parsed, has_context, _simple_repeat_count(body))
+            if len(context_cache) < 8192:
+                context_cache[body] = context_hit
+        fully_parsed, has_context, simple_repeat_count = context_hit
         consumption_error = False
 
         if (
@@ -1726,7 +1814,11 @@ def over_double(text: str) -> list[str]:
     """Warn on a large stated increase; a ratio alone is not proof of error."""
     warnings = []
     previous = None
+    previous_line: str | None = None
     for line_number, line in enumerate(text.splitlines(), 1):
+        if line == previous_line:
+            continue
+        previous_line = line
         if _is_piece_line(line) or line.startswith("## "):
             previous = None
             continue
@@ -1833,6 +1925,8 @@ def make_count(text: str) -> list[str]:
 
 def zero_hook(text: str) -> list[str]:
     """Flag a hook size of 0 mm in any sentence, not only "Hook: 0 mm"."""
+    if not re.search(r"\bhook\b", text, re.IGNORECASE):
+        return []
     zero = re.compile(
         r"\bhook\b[^.\n]{0,48}?(?<![\d.])0(?:\.0+)?\s*mm\b"
         r"|(?<![\d.])0(?:\.0+)?\s*mm\b[^.\n]{0,48}?\bhook\b",
@@ -1851,6 +1945,8 @@ def zero_hook(text: str) -> list[str]:
 
 def huge_hook(text: str) -> list[str]:
     """Warn when a hook of 30 mm or more is named in any sentence."""
+    if not re.search(r"\bhook\b", text, re.IGNORECASE):
+        return []
     huge = re.compile(
         r"\bhook\b[^.\n]{0,32}?(?<![\d.])(?:[3-9]\d|\d{3,})(?:\.0+)?\s*mm\b"
         r"|(?<![\d.])(?:[3-9]\d|\d{3,})(?:\.0+)?\s*mm\b[^.\n]{0,16}?\bhook\b",
@@ -2214,23 +2310,31 @@ def spoken_forms(text: str) -> tuple[list[str], list[str]]:
         token = token.lower()
         return words[token] if token in words else int(token)
 
+    cache: dict[str, tuple[list[str], list[str]]] = {}
     for raw in text.splitlines():
-        if raw.lstrip().startswith(">") or _prohibition(raw):
-            continue
-        for pattern, message in pairs:
-            if re.search(pattern, raw, re.IGNORECASE):
-                errors.append(message)
-        if huge.search(raw):
-            warnings.append("A hook of 40 mm or more is past normal crochet. This is a warning.")
-        found = decrease.search(raw)
-        if found:
-            times = as_int(found.group(1))
-            incoming = as_int(found.group(2))
-            used = times * 2
-            if used != incoming:
-                errors.append(
-                    f"Decrease cover: dec x {times} uses {used} stitches, not {incoming}."
-                )
+        hit = cache.get(raw)
+        if hit is None:
+            line_errors: list[str] = []
+            line_warnings: list[str] = []
+            if not (raw.lstrip().startswith(">") or _prohibition(raw)):
+                for pattern, message in pairs:
+                    if re.search(pattern, raw, re.IGNORECASE):
+                        line_errors.append(message)
+                if huge.search(raw):
+                    line_warnings.append("A hook of 40 mm or more is past normal crochet. This is a warning.")
+                found = decrease.search(raw)
+                if found:
+                    times = as_int(found.group(1))
+                    incoming = as_int(found.group(2))
+                    used = times * 2
+                    if used != incoming:
+                        line_errors.append(
+                            f"Decrease cover: dec x {times} uses {used} stitches, not {incoming}."
+                        )
+            hit = (line_errors, line_warnings)
+            cache[raw] = hit
+        errors.extend(hit[0])
+        warnings.extend(hit[1])
     return _unique(errors), _unique(warnings)
 
 
@@ -2244,6 +2348,8 @@ def zero_words(text: str) -> list[str]:
         r"|(?<![\d.])\d+(?:\.\d+)?\s*(?:cm|centimeters?)\s+hook\b",
         re.IGNORECASE,
     )
+    if not re.search(r"\bzero\b|\b0\b|\bhook\b", text, re.IGNORECASE):
+        return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
@@ -2264,6 +2370,10 @@ def zero_words(text: str) -> list[str]:
 
 def zero_repeat(text: str) -> list[str]:
     """Flag a repeat of zero. It does no work."""
+    if not re.search(
+        r"\btimes\b|\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b", text, re.IGNORECASE
+    ):
+        return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
@@ -2281,6 +2391,10 @@ def _sections(text: str) -> list[str]:
 def prose_frill(text: str) -> list[str]:
 
     """Warn when prose says one edge is worked more than 2.5 times full."""
+    if not re.search(
+        r"\bstitches\s+worked\s+into\b|\btimes\s+full\b", text, re.IGNORECASE
+    ):
+        return []
     warnings = []
     for line in text.splitlines():
         if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
@@ -2331,7 +2445,7 @@ def unverified_claims(text: str) -> list[str]:
         r"|blocked sample measured|tested sample",
         re.IGNORECASE,
     )
-    if not measured_sample.search(text):
+    if not measured_sample.search(text) and size_label.search(text):
         for line in text.splitlines():
             if line.lstrip().startswith(">"):
                 continue
@@ -2358,7 +2472,8 @@ def unverified_claims(text: str) -> list[str]:
         r"\d+(?:\.\d+)?\s*(?:[–—-]|to)\s*\d{1,3}(?:,\d{3})?(?:\.\d+)?\s*(?:g|grams|yards|yd)\b",
         re.IGNORECASE,
     )
-    for line in text.splitlines():
+    has_yarn_range = yarn_range.search(text) is not None
+    for line in text.splitlines() if has_yarn_range else ():
         if line.lstrip().startswith(">") or not yarn_range.search(line):
             continue
         if re.search(r"\bweighed\b|\bmeasured\b", line, re.IGNORECASE):
@@ -2451,10 +2566,21 @@ def _pieces(text: str) -> list[tuple[str, str]]:
     return [(name, "\n".join(lines)) for name, lines in pieces if name or any(line.strip() for line in lines)]
 
 
+_PIECE_NAMES_CACHE: dict[str, list[str]] = {}
+
+
 def _piece_names(text: str) -> list[str]:
-    return [name for name in (_piece_name(line) for line in text.splitlines()) if name]
+    cached = _PIECE_NAMES_CACHE.get(text)
+    if cached is None:
+        cached = [
+            name for name in (_piece_name(line) for line in text.splitlines()) if name
+        ]
+        if len(_PIECE_NAMES_CACHE) < 8:
+            _PIECE_NAMES_CACHE[text] = cached
+    return list(cached)
 
 
+@lru_cache(maxsize=8192)
 def _piece_name(line: str) -> str | None:
     stripped = re.sub(r"^#{1,6}\s+", "", line.strip())
     # A bracketed note after the name ("HEAD (cream)", "HORNS make 2
@@ -2500,15 +2626,36 @@ def _declared_dialect(body: str) -> str | None:
     return None
 
 
+_TERMS_SKIP_CACHE: dict[str, bool] = {}
+_TERMS_HIT_CACHE: dict[tuple[str, str], bool] = {}
+
+
 def _terms(body: str, words: tuple[str, ...]) -> list[str]:
     found = []
     for line in body.splitlines():
-        if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
-            continue
-        if re.match(r"^[A-Za-z0-9-]+:\s+\S", line.strip()) and not _HEADER.match(line.strip()):
+        skipped = _TERMS_SKIP_CACHE.get(line)
+        if skipped is None:
+            skipped = bool(
+                re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE)
+                or (
+                    re.match(r"^[A-Za-z0-9-]+:\s+\S", line.strip())
+                    and not _HEADER.match(line.strip())
+                )
+            )
+            if len(_TERMS_SKIP_CACHE) < 8192:
+                _TERMS_SKIP_CACHE[line] = skipped
+        if skipped:
             continue
         for word in words:
-            if re.search(rf"\b{word}\b", line, re.IGNORECASE) and word not in found:
+            if word in found:
+                continue
+            key = (line, word)
+            hit = _TERMS_HIT_CACHE.get(key)
+            if hit is None:
+                hit = bool(re.search(rf"\b{word}\b", line, re.IGNORECASE))
+                if len(_TERMS_HIT_CACHE) < 32768:
+                    _TERMS_HIT_CACHE[key] = hit
+            if hit:
                 found.append(word)
     return found
 

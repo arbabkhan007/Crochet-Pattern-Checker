@@ -11,6 +11,7 @@ Handles variations in how crochet patterns are written:
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 
 class TerminologyDialect(str):
@@ -164,6 +165,13 @@ def normalize_pattern(text: str, dialect: str = TerminologyDialect.US) -> str:
     return normalizer.normalize(text)
 
 
+_BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
+_BOLD_UNDER = re.compile(r"__(.+?)__")
+_CODE_SPAN = re.compile(r"`([^`]+)`")
+_SINGLE_HASH = re.compile(r"(?m)^[ \t]*#(?!#)[ \t]*")
+
+
+@lru_cache(maxsize=64)
 def sanitize_pattern_text(raw_text: str) -> str:
     """Clean unicode and markdown before tokenization.
 
@@ -176,10 +184,10 @@ def sanitize_pattern_text(raw_text: str) -> str:
     text = text.replace("\u2013", "-").replace("\u2014", "-")
     text = text.replace("\u2018", "'").replace("\u2019", "'")
     text = text.replace("\u201c", '"').replace("\u201d", '"')
-    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
-    text = re.sub(r"__(.+?)__", r"\1", text)
-    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = _BOLD_STAR.sub(r"\1", text)
+    text = _BOLD_UNDER.sub(r"\1", text)
+    text = _CODE_SPAN.sub(r"\1", text)
     # A single hash is a title. ## and deeper are piece headings and must
     # survive, or the stitch counter glues the next piece onto the last round.
-    text = re.sub(r"(?m)^[ \t]*#(?!#)[ \t]*", "", text)
+    text = _SINGLE_HASH.sub("", text)
     return text

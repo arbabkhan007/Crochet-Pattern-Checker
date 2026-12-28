@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-PATTERN_DIR = Path(__file__).resolve().parents[1] / "patterns" / "ns14-bobble-snowflake-tree-skirt"
+PATTERN_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "ns14_tree_skirt"
 VERIFY = PATTERN_DIR / "verify.py"
 
 

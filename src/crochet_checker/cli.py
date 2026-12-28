@@ -1103,7 +1103,16 @@ def validate_all_cmd(
 
 
 def main():
-    cli()
+    from crochet_checker.parser.parser import ParseError
+
+    try:
+        cli()
+    except ParseError as exc:
+        # Resource-limit and malformed-pattern errors are user input
+        # problems, not crashes: one line, nonzero exit, no traceback.
+        message = str(exc).splitlines()[0] if str(exc) else "could not parse pattern"
+        click.echo(f"Error: {message}", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

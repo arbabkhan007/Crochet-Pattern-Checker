@@ -12,6 +12,7 @@ unread instructions.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from ..parser.grammar import is_row_header
 from ..parser.normalizer import sanitize_pattern_text
@@ -34,13 +35,23 @@ def skipped_line() -> str:
     )
 
 
-def has_unparsed_repeat_suffix(body: str) -> bool:
+_MAKE_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z]+)\s*(?:\(make\s+(\d+)\)|[—–-]\s*make\s+(\d+)\b)",
+    re.IGNORECASE,
+)
+_FLATTEN_RE = re.compile(r"\bflatten\b", re.IGNORECASE)
+_SEW_RE = re.compile(r"\b(?:sew|attach)\b", re.IGNORECASE)
+_DIGIT_RE = re.compile(r"\d")
+
+
+def _has_unparsed_repeat_suffix_uncached(body: str) -> bool:
     """Detect a parsed-looking repeat prefix followed by unparsed text.
 
     This is a coverage signal, never proof of a stitch-count error. The caller
     requires the parser to indicate incomplete coverage before reporting it.
     """
     candidate = body.strip().rstrip(".").strip()
+    # Identical-line heavy inputs repeat this scan thousands of times.
     # A stated ending total may be parenthesised "(18)" or bracketed
     # "[18]" (the common amigurumi style, optionally with "sts").
     stated = re.search(r"\s*(?:\(\d+(?:\s*sts?)?\)|\[\d+(?:\s*sts?)?\])\s*$", candidate)
@@ -64,10 +75,36 @@ def has_unparsed_repeat_suffix(body: str) -> bool:
     return bool(star and candidate[star.end() :].strip())
 
 
+
+@lru_cache(maxsize=4096)
+def has_unparsed_repeat_suffix(body: str) -> bool:
+    return _has_unparsed_repeat_suffix_uncached(body)
+
+
+_COVERAGE_CACHE: dict[str, tuple[str, ...]] = {}
+_UNREAD_CACHE: dict[str, tuple[str, ...]] = {}
+
+
+def _cache_put(cache: dict[str, tuple[str, ...]], text: str, value: list[str]) -> None:
+    if len(cache) >= 4:
+        cache.clear()
+    cache[text] = tuple(value)
+
+
 def parser_coverage_notes(text: str) -> list[str]:
     """Audit recognized row/round headers for empty or partly parsed bodies."""
+    cached = _COVERAGE_CACHE.get(text)
+    if cached is not None:
+        return list(cached)
+    result = _parser_coverage_notes_compute(text)
+    _cache_put(_COVERAGE_CACHE, text, result)
+    return list(result)
+
+
+def _parser_coverage_notes_compute(text: str) -> list[str]:
     parser = CrochetParser()
     notes: list[str] = []
+    parsed_cache: dict[str, bool] = {}
     for line_number, raw in enumerate(sanitize_pattern_text(text).splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith((">", "|", "```")):
@@ -87,14 +124,18 @@ def parser_coverage_notes(text: str) -> list[str]:
             )
             continue
 
-        try:
-            instructions = parser._parse_instruction_text(body.strip(), line)
-        except Exception:
-            instructions = []
-        not_fully_parsed = not instructions or any(
-            instruction.is_ambiguous or bool(instruction.parse_warnings)
-            for instruction in instructions
-        )
+        cache_key = body.strip()
+        not_fully_parsed = parsed_cache.get(cache_key)
+        if not_fully_parsed is None:
+            try:
+                instructions = parser._parse_instruction_text(body.strip(), line)
+            except Exception:
+                instructions = []
+            not_fully_parsed = not instructions or any(
+                instruction.is_ambiguous or bool(instruction.parse_warnings)
+                for instruction in instructions
+            )
+            parsed_cache[cache_key] = not_fully_parsed
         if has_unparsed_repeat_suffix(body) and not_fully_parsed:
             notes.append(
                 f"Line {line_number}: text after the repeat may be unparsed; "
@@ -110,8 +151,13 @@ def parser_coverage_notes(text: str) -> list[str]:
 
 def unread_notes(text: str) -> list[str]:
     """Return parser coverage and prose/assembly notes without duplication."""
+    cached = _UNREAD_CACHE.get(text)
+    if cached is not None:
+        return list(cached)
     items = parser_coverage_notes(text) + unread_instruction_lines(text) + assembly_gaps(text)
-    return list(dict.fromkeys(items))
+    result = list(dict.fromkeys(items))
+    _cache_put(_UNREAD_CACHE, text, result)
+    return list(result)
 
 
 def purchase_blockers() -> list[str]:
@@ -128,26 +174,32 @@ def assembly_gaps(text: str) -> list[str]:
     """Name sew/flatten lines whose written counts cannot be compared."""
     notes: list[str] = []
     made: dict[str, int] = {}
+    seen_lines: set[str] = set()
     for line in text.splitlines():
+        # A repeated line re-derives the same match; skip the rescan.
+        if line in seen_lines:
+            continue
+        seen_lines.add(line)
         if line.lstrip().startswith((">", "|")) or _PROHIBITION.search(line):
             continue
-        match = re.search(
-            r"\b([A-Za-z][A-Za-z]+)\s*(?:\(make\s+(\d+)\)|[—–-]\s*make\s+(\d+)\b)",
-            line,
-            re.IGNORECASE,
-        )
+        match = _MAKE_RE.search(line)
         if match:
             made[match.group(1).lower()] = int(match.group(2) or match.group(3))
 
     named: set[str] = set()
     flatten = False
+    seen_lines.clear()
     for raw in text.splitlines():
         line = raw.strip()
+        # Duplicates cannot add a name twice or flip the flatten flag twice.
+        if line in seen_lines:
+            continue
+        seen_lines.add(line)
         if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
             continue
-        if re.search(r"\bflatten\b", line, re.IGNORECASE) and len(re.findall(r"\d+", line)) < 2:
+        if _FLATTEN_RE.search(line) and len(re.findall(r"\d+", line)) < 2:
             flatten = True
-        if re.search(r"\d", line) or not re.search(r"\b(?:sew|attach)\b", line, re.IGNORECASE):
+        if _DIGIT_RE.search(line) or not _SEW_RE.search(line):
             continue
         for name, count in made.items():
             if name in named or not re.search(rf"\b{re.escape(name)}s?\b", line, re.IGNORECASE):

@@ -8,6 +8,7 @@ structural rules for the parser.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 # Pattern: "N stitches" or "N sc" etc.
 COUNT_STITCH = re.compile(
@@ -99,6 +100,7 @@ def extract_stated_count(text: str) -> tuple[str, int | None]:
     return text, None
 
 
+@lru_cache(maxsize=8192)
 def is_row_header(line: str) -> tuple[bool, str, int, str, int]:
     """
     Check if a line starts with a row/round header.

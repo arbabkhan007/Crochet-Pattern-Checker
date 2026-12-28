@@ -73,6 +73,10 @@ _CLOSURE = re.compile(
 
 
 def insert_findings(text: str) -> list[AdvancedFinding]:
+    if not _INSERT.search(text) and not re.search(
+        r"\bflatten(?:ed|ing)?\b", text, re.IGNORECASE
+    ):
+        return []
     findings: list[AdvancedFinding] = []
     gauge = _gauge_cm(text)
     for line_number, line in enumerate(text.splitlines(), start=1):

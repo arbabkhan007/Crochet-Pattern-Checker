@@ -9,6 +9,10 @@ gone from every commit. It is deliberately conservative:
 * DRY-RUN by default. Nothing changes unless ``--execute`` is passed.
 * ``--execute`` first writes a full backup bundle (``git bundle create``)
   outside the repo and refuses to continue if that fails.
+* It cannot rewrite pull-request refs (``refs/pull/*``) or GitHub's cached
+  copies of unreachable objects; those need a GitHub Support request (see
+  docs/HISTORY_PURGE.md). Force-pushing rewritten branches/tags is not
+  enough while PR refs still point at the old history.
 * It never pushes. The final force-push command is printed for a human to
   run after coordinating with collaborators (history rewrite = new SHAs).
 * It warns loudly if the external release-input cache has not been
@@ -47,6 +51,9 @@ PURGE_PREFIXES = (
     "assets/",
     "consensus_lessons/",
     "learning_pairs/",
+    ".venv/",
+    "NS17_US_ONLY/",
+    "NS14_corrected/",
     "docs/ns",  # docs/ns01..ns17/ dirs and docs/ns01_pdf_photo_qa.md
     "docs/kit/",
     "docs/intake/",
@@ -74,6 +81,9 @@ PURGE_PREFIXES = (
     "tools/novality_xmas/",
     "tools/generate_willow_pdf.py",
     "tools/validate_willow.py",
+    "src/crochet_checker/publish/",
+    "scripts/make_ember_pdf.py",
+    "scripts/novality_pdf.py",
     "tests/pdf/test_ns01_pdf_pipeline.py",
 )
 
@@ -95,8 +105,11 @@ def historical_paths() -> list[str]:
         if len(parts) != 2:
             continue
         path = parts[1].strip()
-        if path.startswith(PURGE_PREFIXES) or (
-            "/" not in path and path.endswith(".patch")
+        if (
+            path.startswith(PURGE_PREFIXES)
+            or path.endswith(".zip")  # release/transfer archives anywhere
+            or ("/" not in path and path.endswith(".patch"))
+            or ("/" not in path and path.startswith("NOVALITYSTORE"))
         ):
             paths.add(path)
     return sorted(paths)

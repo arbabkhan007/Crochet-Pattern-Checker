@@ -10,7 +10,7 @@ assumption.
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Literal
 
 
@@ -41,7 +41,20 @@ class CountAssessment:
     notes: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {
+            "piece": self.piece,
+            "item_kind": self.item_kind,
+            "number": self.number,
+            "source_text": self.source_text,
+            "source_line_number": self.source_line_number,
+            "incoming_count": self.incoming_count,
+            "incoming_count_assumed": self.incoming_count_assumed,
+            "actual_count": self.actual_count,
+            "declared_count": self.declared_count,
+            "assumed_count": self.assumed_count,
+            "calculation_state": self.calculation_state,
+            "notes": self.notes,
+        }
 
 
 _NON_COUNT_PHRASE = re.compile(
@@ -134,6 +147,39 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
         groups = [("Main", parsed.rounds or parsed.rows)]
 
     assessments: list[CountAssessment] = []
+    header_cache: dict[tuple[str, int, str], bool] = {}
+    range_start_cache: dict[tuple[str, int, str], bool] = {}
+    range_end_cache: dict[tuple[str, int, str], int] = {}
+    normalized_cache: dict[str, str] = {}
+    non_count_cache: dict[str, bool] = {}
+
+    def _header_memo(source_text: str, number: int, item_kind: str) -> bool:
+        key = (source_text, number, item_kind)
+        hit = header_cache.get(key)
+        if hit is None:
+            hit = _explicit_item_header(source_text, number, item_kind)
+            if len(header_cache) < 8192:
+                header_cache[key] = hit
+        return hit
+
+    def _range_end_memo(source_text: str, number: int, item_kind: str) -> int:
+        key = (source_text, number, item_kind)
+        hit = range_end_cache.get(key)
+        if hit is None:
+            hit = _explicit_range_end(source_text, number, item_kind)
+            if len(range_end_cache) < 8192:
+                range_end_cache[key] = hit
+        return hit
+
+    def _range_start_memo(source_text: str, number: int, item_kind: str) -> bool:
+        key = (source_text, number, item_kind)
+        hit = range_start_cache.get(key)
+        if hit is None:
+            hit = _is_explicit_range_start(source_text, number, item_kind)
+            if len(range_start_cache) < 8192:
+                range_start_cache[key] = hit
+        return hit
+
     for piece_name, items in groups:
         previous_count: int | None = None
         previous_assumed = False
@@ -144,7 +190,7 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
             item_kind = "Round" if hasattr(item, "round_number") else "Row"
             number = int(getattr(item, "round_number", getattr(item, "row_number", 0)))
             source_text = str(getattr(item, "source_text", "") or "")
-            if not _explicit_item_header(source_text, number, item_kind):
+            if not _header_memo(source_text, number, item_kind):
                 # A standalone foundation chain before Row 1 ("Ch 9.") seeds
                 # the working count for the first explicit row, which then
                 # works into that chain ("sc in second ch from hook ...").
@@ -154,8 +200,19 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
                 if chain_match and previous_number is None:
                     previous_count = int(chain_match.group(1))
                     previous_assumed = False
+                    continue
+                # "Foundation: Ch 20, join to form a ring. (20)" likewise
+                # seeds the first explicit round's working count.
+                foundation_match = re.match(
+                    r"\s*foundation\b.*?\bch\s+(\d+)",
+                    source_text,
+                    re.IGNORECASE | re.DOTALL,
+                )
+                if foundation_match and previous_number is None:
+                    previous_count = int(foundation_match.group(1))
+                    previous_assumed = False
                 continue
-            explicit_range_start = _is_explicit_range_start(
+            explicit_range_start = _range_start_memo(
                 source_text, number, item_kind
             )
             numbering_gap = (
@@ -171,12 +228,21 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
             ):
                 previous_count = None
                 previous_assumed = False
-            instructions = [
-                instruction
-                for instruction in list(getattr(item, "instructions", []) or [])
-                if not _is_non_count_instruction(instruction.source_text or "")
-            ]
-            normalized_source = sanitize_pattern_text(source_text).strip()
+            instructions = []
+            for instruction in list(getattr(item, "instructions", []) or []):
+                inst_source = instruction.source_text or ""
+                is_non_count = non_count_cache.get(inst_source)
+                if is_non_count is None:
+                    is_non_count = _is_non_count_instruction(inst_source)
+                    if len(non_count_cache) < 8192:
+                        non_count_cache[inst_source] = is_non_count
+                if not is_non_count:
+                    instructions.append(instruction)
+            normalized_source = normalized_cache.get(source_text)
+            if normalized_source is None:
+                normalized_source = sanitize_pattern_text(source_text).strip()
+                if len(normalized_cache) < 8192:
+                    normalized_cache[source_text] = normalized_source
             source_index = next(
                 (
                     index
@@ -306,7 +372,7 @@ def assess_pattern_counts(pattern_text: str) -> list[dict]:
             else:
                 previous_count = None
                 previous_assumed = False
-            previous_number = _explicit_range_end(source_text, number, item_kind)
+            previous_number = _range_end_memo(source_text, number, item_kind)
             previous_kind = item_kind
 
     return [assessment.to_dict() for assessment in assessments]
