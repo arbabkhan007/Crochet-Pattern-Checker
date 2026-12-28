@@ -16,7 +16,7 @@ _STANDARD = {
     "picot", "bobble", "popcorn", "shell", "puff", "turn", "beg",
 }
 _STOP = {
-    "in", "each", "around", "across", "next", "the", "and", "to", "of",
+    "in", "each", "every", "around", "across", "next", "the", "and", "to", "of",
     "from", "hook", "magic", "ring", "into", "first", "second", "third",
     "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
     "eleventh", "twelfth", "last", "previous", "join", "with",
