@@ -232,6 +232,8 @@ _PROHIBITION = re.compile(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", re.IGNORECAS
 
 
 def _plain(line: str) -> str:
+    # List prefixes ("1) ", "• ") are not part of the parsed source_text.
+    line = re.sub(r"^\s*(?:\d{1,3}[.)]\s+|[-•*]\s+)", "", line)
     line = re.sub(r"[*_`]", "", line)
     line = line.replace("–", "-").replace("—", "-").replace("−", "-")
     return re.sub(r"\s+", " ", line).strip().casefold()

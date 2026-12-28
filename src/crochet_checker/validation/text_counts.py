@@ -18,7 +18,7 @@ from .stitch_counts import StitchCountReport, StitchCountValidator
 
 
 _HEADER = re.compile(
-    r"^\s*(?:[-*+]\s*)?(?:#{1,6}\s*)?"
+    r"^\s*(?:\d{1,3}[.)]\s*)?(?:[-*+•]\s*)?(?:#{1,6}\s*)?"
     r"(?P<label>rounds?|rnds?|rows?|r)\.?\s*"
     r"(?P<start>\d+)(?:\s*[a-z])?"
     r"(?:\s*[-–—]\s*(?:r)?(?P<end>\d+)(?:\s*[a-z])?)?"

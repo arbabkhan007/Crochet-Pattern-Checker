@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 
 _HEADER = re.compile(
-    r"[^A-Za-z0-9]{0,4}(rounds?|rnds?|rows?)\s*[-–—:]?\s*(\d+)(?![0-9A-Za-z])",
+    r"(?:\d{1,3}[.)]\s*)?[^A-Za-z0-9]{0,4}(rounds?|rnds?|rows?)\s*[-–—:]?\s*(\d+)(?![0-9A-Za-z])",
     re.IGNORECASE,
 )
 _RANGE_END = re.compile(r"\s*[-–—]\s*(\d+)")

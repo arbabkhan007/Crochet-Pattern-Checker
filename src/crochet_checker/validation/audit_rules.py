@@ -53,7 +53,7 @@ _HEIGHT = {
 }
 _POST = re.compile(r"\b((?:fp|bp)(?:sc|hdc|dc|tr|dtr))\b", re.IGNORECASE)
 _HEADER = re.compile(
-    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?(?:\s*\([^)]*\))?\s*[:.]?\s*(.*)$",
+    r"^(?:[-•*]\s+|\d{1,3}[.)]\s+)?(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*\d+)?(?:\s*\([^)]*\))?\s*[:.]?\s*(.*)$",
     re.IGNORECASE,
 )
 _PIECE = re.compile(

@@ -20,16 +20,34 @@ _INLINE_HEADER_SPLIT_RE = re.compile(
 )
 
 
+_LEADING_ENUMERATION_RE = re.compile(
+    r"\s*\d{1,3}[.)]\s+(?=(?:rounds?|rnds?|rows?|r)\.?\s*\d+)",
+    re.IGNORECASE,
+)
+
+
 def split_inline_header_lines(lines: list[str]) -> list[str]:
     """Split lines carrying a following round/row header after a stated
     count or sentence end, e.g. "Round 1: ... (6) Round 2: ... (12)".
     Compact patterns write several rounds per line; without the split
     the later headers are swallowed as instruction text of the first.
+    A leading enumeration ("1) Round 1: ...") belongs to the header, so
+    a split point right after it is never taken.
     """
     split_lines: list[str] = []
     for line in lines:
         if ")" in line or ". " in line:
-            split_lines.extend(_INLINE_HEADER_SPLIT_RE.split(line))
+            lead = _LEADING_ENUMERATION_RE.match(line)
+            protected = lead.end() if lead else 0
+            parts: list[str] = []
+            start = 0
+            for match in _INLINE_HEADER_SPLIT_RE.finditer(line):
+                if match.start() < protected:
+                    continue
+                parts.append(line[start : match.start()])
+                start = match.end()
+            parts.append(line[start:])
+            split_lines.extend(parts)
         else:
             split_lines.append(line)
     return split_lines

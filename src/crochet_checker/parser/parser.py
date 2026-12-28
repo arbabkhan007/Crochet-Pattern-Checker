@@ -1946,7 +1946,7 @@ _TITLE_HEADING_STITCH_WORDS = {
     "yo", "rep", "mr",
 }
 _ROUND_HEADER_START_RE = re.compile(
-    r"[^A-Za-z0-9]{0,4}(?:rounds?|rnds?|rows?)\b", re.IGNORECASE
+    r"(?:\d{1,3}[.)]\s*)?[^A-Za-z0-9]{0,4}(?:rounds?|rnds?|rows?)\b", re.IGNORECASE
 )
 
 
