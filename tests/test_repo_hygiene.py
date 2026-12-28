@@ -30,6 +30,14 @@ def test_archives_under_src_are_flagged():
     ]
 
 
+def test_root_patch_files_are_flagged():
+    assert hygiene.find_offenders(["round15 audit comprehensive.patch"]) == [
+        "round15 audit comprehensive.patch"
+    ]
+    # Patches nested in subdirectories are not root transfer artifacts.
+    assert hygiene.find_offenders(["tests/fixtures/sample.patch"]) == []
+
+
 def test_archives_outside_src_are_allowed():
     # Product deliverable bundles are legitimate repository content.
     assert hygiene.find_offenders([

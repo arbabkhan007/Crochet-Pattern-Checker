@@ -17,6 +17,9 @@ so those paths no longer exist in any commit.
    build-inputs cache for fonts) to durable storage first, or plan to
    re-pin `tools/release-test-inputs-manifest.json` to a post-purge source
    (e.g. a GitHub Release with the inputs as assets).
+   (Since Round 16 the same 55 inputs are also published as the
+   `release-inputs-v1` GitHub Release archive, which survives rewrites —
+   with that in place the snapshot is a convenience, not the only copy.)
 2. **Tell collaborators.** A history rewrite changes every SHA. Everyone
    must re-clone (or fetch + hard-reset) afterwards. Unpushed local work
    is the main casualty — make sure nobody has any.

@@ -1,5 +1,8 @@
 """Fail CI if machine-local environments or generated caches are tracked.
 
+Also fails if a ``*.patch`` transfer file is tracked at the repository
+root (patches are for transport, not repository content).
+
 Also fails if an archive (zip/tar/7z/...) is tracked under ``src/``:
 transfer bundles and generated artifacts do not belong inside the
 importable package tree (an earlier build-input transfer zip shipped
@@ -33,6 +36,11 @@ def _is_src_archive(path: str) -> bool:
     return path.lower().endswith(tuple(ARCHIVE_SUFFIXES))
 
 
+def _is_root_patch(path: str) -> bool:
+    """True for a ``*.patch`` file tracked at the repository root."""
+    return "/" not in path and path.endswith(".patch")
+
+
 def find_offenders(tracked: list[str]) -> list[str]:
     """Tracked paths that violate the hygiene rules."""
     return [
@@ -41,6 +49,7 @@ def find_offenders(tracked: list[str]) -> list[str]:
         if any(part in FORBIDDEN_DIRECTORY_NAMES for part in path.split("/"))
         or path.endswith(tuple(FORBIDDEN_SUFFIXES))
         or _is_src_archive(path)
+        or _is_root_patch(path)
     ]
 
 
