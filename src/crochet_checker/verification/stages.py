@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 _WS_RUN_RE = re.compile(r"[^\S\n]{2,}")
 
-_HDC_CH1_TURN_RE = re.compile(r"^ch 1 is too short to turn for a hdc\.")
+_CH1_TURN_RE = re.compile(r"^ch 1 is too short to turn for a (?:hdc|dc|tr|dtr)\.")
 
 _HUGE_LINE = 8192
 
@@ -204,17 +204,22 @@ def run_stages(text: str) -> StageReport:
     errors.extend(zero_words(text))
     errors.extend(zero_repeat(text))
     batch_errors, batch_warnings = batch_findings(text)
-    errors.extend(batch_errors)
+    for _batch_message in batch_errors:
+        # Same ch 1 turn style variant as the span channel below.
+        if _CH1_TURN_RE.match(_batch_message):
+            warnings.append(_batch_message)
+        else:
+            errors.append(_batch_message)
     warnings.extend(huge_hook(text))
     warnings.extend(batch_warnings)
     span_errors, span_warnings = span_findings(text)
     for _span_message in span_errors:
-        # Round 22 item 11: a ch 1 turn on hdc rows is a style variant
-        # some patterns use (the turning chain is not counted as a
-        # stitch there). Keep the conventional ch 2 advice as a warning
-        # instead of failing otherwise-valid work; genuine count errors
-        # in the same rows still fail through the count checks.
-        if _HDC_CH1_TURN_RE.match(_span_message):
+        # Round 22 item 11 / Round 23: a ch 1 turn is a style variant
+        # some patterns use for hdc/dc/tr rows (the turning chain is not
+        # counted as a stitch there). Keep the conventional advice as a
+        # warning instead of failing otherwise-valid work; genuine count
+        # errors in the same rows still fail through the count checks.
+        if _CH1_TURN_RE.match(_span_message):
             warnings.append(_span_message)
         else:
             errors.append(_span_message)
@@ -2237,9 +2242,9 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
             stitch = found.group(2).lower()
             needed = TURN_MIN[stitch]
             if chains <= needed - 2:
-                errors.append(
-                    f"ch {chains} is too short to turn for a {stitch}. Use ch {needed}."
-                )
+                message = f"ch {chains} is too short to turn for a {stitch}. Use ch {needed}."
+                # ch 1 turns are a style variant (see run_stages): warn.
+                (warnings if chains == 1 else errors).append(message)
         found = _search(counts_as, raw)
         if found:
             shown = str(as_int(found.group(1)))
