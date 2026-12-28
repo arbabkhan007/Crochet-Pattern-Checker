@@ -26,6 +26,9 @@ _STOP = {
     "chain", "chains", "foundation", "only", "along", "working", "worked",
     "work", "on", "one", "two", "three", "evenly", "spaced",
     "until", "base", "edge", "edges", "heel", "instep", "toe", "leg",
+    "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+    "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+    "eighteen", "nineteen", "twenty",
     "made", "using", "change", "changing",
     "do", "not", "times", "turning", "height", "towards",
     "leave", "left", "both", "loop", "loops", "starting", "unworked",
@@ -496,7 +499,7 @@ def _instruction_tokens(text: str) -> list[str]:
         # Bracketed notes such as "(both loops)" or "(ribbed cuff)" are
         # prose, not abbreviation use; repeat groups "(sc, inc) x 6" stay.
         body = re.sub(
-            r"\([^()]*\)(?!\s*(?:x\s*\d+|\d+\s+times)\b)", " ", body)
+            r"\([^()]*\)(?!\s*(?:x\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+times)\b)", " ", body)
         for match in re.finditer(r"\d+-[A-Za-z0-9-]+", body):
             tokens.append(match.group(0))
         for match in re.finditer(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", body):

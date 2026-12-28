@@ -18,9 +18,11 @@ from ..model.stitch import ABBREVIATION_MAP, STITCH_PRODUCTION, StitchType
 from ..model.yarn import Gauge, Hook, Yarn
 from .normalizer import sanitize_pattern_text, split_inline_header_lines
 from .grammar import (
+    COUNT_TOKEN,
     EACH_AROUND,
     MAGIC_RING_START,
     NEXT_N,
+    NUMBER_WORDS,
     REMAINING,
     REPEAT_BLOCK,
     STATED_COUNT,
@@ -721,7 +723,7 @@ class CrochetParser:
 
         if len(parts) == 1:
             # Try splitting on semicolons
-            parts = re.split(r"\s*;(?!\s*(?:repeat|rep)\s+from\s+\*\s+(?:around|\d+\s+times|[x×]\s*\d+))\s*", text, flags=re.IGNORECASE)
+            parts = re.split(r"\s*;(?!\s*(?:repeat|rep)\s+from\s+\*\s+(?:around|" + COUNT_TOKEN + r"\s+times|[x×]\s*" + COUNT_TOKEN + r"))\s*", text, flags=re.IGNORECASE)
 
         return [p.strip() for p in parts if p.strip()]
 
@@ -1034,7 +1036,7 @@ class CrochetParser:
             return []
 
         times = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1042,12 +1044,12 @@ class CrochetParser:
             return [
                 ParsedOperation(
                     stitch_type=self._resolve_stitch(times.group(1)),
-                    count=int(times.group(2)),
+                    count=self._count_value(times.group(2)),
                 )
             ]
 
         times_phrase = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text,
             re.IGNORECASE,
         )
@@ -1055,7 +1057,7 @@ class CrochetParser:
             return [
                 ParsedOperation(
                     stitch_type=self._resolve_stitch(times_phrase.group(1)),
-                    count=int(times_phrase.group(2)),
+                    count=self._count_value(times_phrase.group(2)),
                 )
             ]
 
@@ -1244,7 +1246,7 @@ class CrochetParser:
     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
         """Parse repeated units and the compact "stitch N times" form."""
         single_times = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text.strip().rstrip("."),
             re.IGNORECASE,
         )
@@ -1252,7 +1254,7 @@ class CrochetParser:
             instruction.operations = [
                 ParsedOperation(
                     stitch_type=self._resolve_stitch(single_times.group(1)),
-                    count=int(single_times.group(2)),
+                    count=self._count_value(single_times.group(2)),
                 )
             ]
             instruction.confidence = 0.9
@@ -1270,7 +1272,7 @@ class CrochetParser:
             if not match:
                 return False
             repeat_text = match.group(1)
-            repeat_count = int(match.group(2) or match.group(3) or match.group(4))
+            repeat_count = self._count_value(match.group(2) or match.group(3) or match.group(4))
             unit_ops = self._parse_operation_sequence(repeat_text)
         if not unit_ops:
             return False
@@ -1325,14 +1327,14 @@ class CrochetParser:
             self._set_around_repeat(instruction, unit_ops)
             return True
         match = re.fullmatch(
-            r"\*(.+?)\*\s*(?:rep(?:eat)?\s+)?(?:(\d+)\s+times|[x×]\s*(\d+))",
+            r"\*(.+?)\*\s*(?:rep(?:eat)?\s+)?(?:(" + COUNT_TOKEN + r")\s+times|[x×]\s*(" + COUNT_TOKEN + r"))",
             stripped,
             flags=re.IGNORECASE,
         )
         if not match:
             # "*sc, inc; repeat from * 6 times" is the same fixed repeat.
             match = re.fullmatch(
-                r"\*(.+?);\s*(?:repeat|rep)\s+from\s+\*\s+(?:(\d+)\s+times|[x×]\s*(\d+))",
+                r"\*(.+?);\s*(?:repeat|rep)\s+from\s+\*\s+(?:(" + COUNT_TOKEN + r")\s+times|[x×]\s*(" + COUNT_TOKEN + r"))",
                 stripped,
                 flags=re.IGNORECASE,
             )
@@ -1341,7 +1343,7 @@ class CrochetParser:
         unit = match.group(1).strip()
         if not unit or "*" in unit:
             return False
-        count = int(match.group(2) or match.group(3))
+        count = self._count_value(match.group(2) or match.group(3))
         if count < 1:
             return False
         unit_ops = self._parse_operation_sequence(unit)
@@ -1390,18 +1392,18 @@ class CrochetParser:
             return None
         tail = stripped[end + 1 :].strip()
         count_match = re.fullmatch(
-            r"(?:[x×]\s*(\d+)|(\d+)\s*[x×]|(\d+)\s+times)",
+            r"(?:[x×]\s*(" + COUNT_TOKEN + r")|(" + COUNT_TOKEN + r")\s*[x×]|(" + COUNT_TOKEN + r")\s+times)",
             tail,
             flags=re.IGNORECASE,
         )
         if not count_match:
             return None
-        return stripped[1:end], int(count_match.group(1) or count_match.group(2) or count_match.group(3))
+        return stripped[1:end], self._count_value(count_match.group(1) or count_match.group(2) or count_match.group(3))
 
     def _prefix_repeat(self, text: str) -> tuple[str, int] | None:
         """Return the inside and count for a leading-count repeat ("6 x (sc, inc)")."""
         stripped = text.strip().rstrip(".").strip()
-        prefix = re.match(r"(\d+)\s*[x×]\s*", stripped, flags=re.IGNORECASE)
+        prefix = re.match(r"(" + COUNT_TOKEN + r")\s*[x×]\s*", stripped, flags=re.IGNORECASE)
         if not prefix:
             return None
         rest = stripped[prefix.end():]
@@ -1419,7 +1421,7 @@ class CrochetParser:
                     break
         if end is None or rest[end + 1 :].strip():
             return None
-        return rest[1:end], int(prefix.group(1))
+        return rest[1:end], self._count_value(prefix.group(1))
 
     def _operations_for_repeat_unit(self, text: str) -> list[ParsedOperation]:
         """Parse a repeat unit, including a repeat nested inside it."""
@@ -1630,7 +1632,7 @@ class CrochetParser:
     ) -> bool:
         """Try to parse 'stitch x N' style instructions like 'dec x 6'."""
         match = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1638,7 +1640,7 @@ class CrochetParser:
             return False
 
         stitch = self._resolve_stitch(match.group(1))
-        count = int(match.group(2))
+        count = self._count_value(match.group(2))
 
         instruction.operations = [ParsedOperation(stitch_type=stitch, count=count)]
         instruction.confidence = 0.9
@@ -1809,6 +1811,12 @@ class CrochetParser:
             if stitch:
                 ops.append(ParsedOperation(stitch_type=stitch, count=1))
         return ops
+
+    @staticmethod
+    def _count_value(token: str) -> int:
+        """Repeat-count token: digits or a number word ("six times")."""
+        token = token.strip().lower()
+        return int(token) if token.isdigit() else NUMBER_WORDS[token]
 
     def _resolve_stitch(self, abbrev: str) -> StitchType:
         """Resolve an abbreviation string to a StitchType."""

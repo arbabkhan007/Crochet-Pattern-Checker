@@ -68,7 +68,7 @@ def _has_unparsed_repeat_suffix_uncached(body: str) -> bool:
 
     star = re.match(
         r"\*[^*]+\*\s*(?:rep(?:eat)?\s+)?"
-        r"(?:\d+\s+times|[x×]\s*\d+)",
+        r"(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+times|[x×]\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty))",
         candidate,
         flags=re.IGNORECASE,
     )
