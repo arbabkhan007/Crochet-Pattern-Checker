@@ -161,7 +161,10 @@ def _is_partial_work(source: str) -> bool:
     return bool(
         re.search(
             r"\b(?:hold|holding)\s+(?:the\s+)?(?:next\s+)?\d+\s+(?:sts?|stitches?)\b"
-            r"|\b\d+\s+(?:sts?|stitches?)\s+(?:on\s+hold|held\s+for\s+(?:the\s+)?(?:next|round|row))\b",
+            r"|\b\d+\s+(?:sts?|stitches?)\s+(?:on\s+hold|held\s+for\s+(?:the\s+)?(?:next|round|row))\b"
+            # Explicitly declared leftovers ("leaving 8 sts outer" while
+            # other sites are worked now) are partial work by declaration.
+            r"|\bleaving\s+\d+\s+(?:sts?|stitches?)\b",
             source,
             re.IGNORECASE,
         )
@@ -467,6 +470,10 @@ def interpret_item(
         )
     trace.computed_stitches_produced = None if unresolved_count else produced
     trace.actual_stitches_produced = None if unresolved_count or overconsumed else produced
+    if foundation_chain is not None and remaining:
+        # Chains the pattern explicitly omits ("sc 6 starting in 2nd ch
+        # from hook" on a ch 7 foundation) are not unworked input stitches.
+        remaining = max(remaining - _chain_from_hook_offset(source), 0)
     trace.unworked_input_stitches = remaining
     if remaining is not None and remaining > 0 and _explicitly_turns(source):
         trace.intentional_partial = True

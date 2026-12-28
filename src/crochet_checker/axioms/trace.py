@@ -225,4 +225,8 @@ def build_trace(pattern, craft: str = "crochet") -> PatternTrace:
             steps = _piece_steps(items, bool(pattern.rounds), "")
             pieces.append(PieceTrace(name="main", construction="", steps=steps))
 
-    return PatternTrace(craft=craft, pieces=pieces)
+    return PatternTrace(
+        craft=craft,
+        pieces=pieces,
+        source_text=getattr(pattern, "source_text", "") or "",
+    )

@@ -19,7 +19,10 @@ EXAMPLES = {
     "tube_cowl.txt": ("PASS", 0, 0),
     "baby_booties.txt": ("ERROR", 4, 0),
     "intentionally_broken_pattern.txt": ("ERROR", 4, 0),
-    "mini_sphere.txt": ("ERROR", 4, 1),
+    # Round 7 "(3 sc, dec) x 6" works only 24 of 36 stitches: the detailed
+    # stitch-count engine's unworked-input error now surfaces in the main
+    # verdict, so the locked error count is 5 (all genuine errors).
+    "mini_sphere.txt": ("ERROR", 5, 1),
 }
 
 

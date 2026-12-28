@@ -1317,6 +1317,52 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
     except Exception:
         pass
 
+    # A repeated explicit round/row header within one run (no heading or
+    # numbering restart between) makes the written sequence unfollowable.
+    try:
+        from ..parser.sequence_scan import find_repeated_numbered_headers
+
+        _repeats, _headers = find_repeated_numbered_headers(pattern_text)
+        for _kind, _number in _repeats:
+            message = (
+                f"{_kind} {_number} is repeated within the same piece; "
+                "round/row numbers must not repeat."
+            )
+            if message not in errors:
+                errors.append(message)
+                error_locations[message] = f"{_kind} {_number}"
+    except Exception:
+        pass
+
+    # The detailed stitch-count execution engine already decides, with full
+    # partial-row / held-site / foundation awareness, whether a round leaves
+    # input stitches unworked or consumes more than the previous round
+    # produced. Those are objective count errors, so its primary ERROR
+    # findings participate in the verdict; this keeps the web, CLI and
+    # canonical engines in agreement instead of letting the compatibility
+    # loop overrule them.
+    try:
+        _report_findings = (result.stitch_count_report or {}).get("findings", [])
+    except Exception:
+        _report_findings = []
+    for _finding in _report_findings:
+        if not isinstance(_finding, dict):
+            continue
+        if _finding.get("rule_id") != "CPC.STITCH.UNWORKED_INPUT":
+            continue
+        if _finding.get("severity") != "ERROR" or not _finding.get("is_primary"):
+            continue
+        _message = str(_finding.get("message") or "")
+        _location = str(_finding.get("location") or "")
+        _full = (
+            f"{_location}: {_message}"
+            if _location and not _message.startswith(_location)
+            else _message
+        )
+        if _full and _full not in errors:
+            errors.append(_full)
+            error_locations[_full] = _location
+
     # Keep the score useful for legacy callers. An empty parse is not a pass;
     # there is no stitch data on which to base a validation result.
     explicitly_empty = not pattern_text.strip() or bool(

@@ -308,4 +308,164 @@ def _unimodal(trace: PatternTrace) -> list[AxiomResult]:
     return [_result(AX_TOPOLOGY, AxiomStatus.PROVED, proofs)]
 
 
-CROCHET: list[Axiom] = [AX_FOUNDATION, AX_GROWTH, AX_CLOSURE, AX_TOPOLOGY]
+# --------------------------------------------------------------------------- #
+# Full consumption and round-sequence invariants                               #
+# --------------------------------------------------------------------------- #
+
+_TURN_NEGATIVE = re.compile(r"\b(?:do\s+not|don't|never|without|not)\s*$", re.IGNORECASE)
+_PARTIAL_WORK = re.compile(
+    r"\b(?:short\s+row|partial\s+row|partial)\b"
+    r"|\b(?:hold|holding)\s+(?:the\s+)?(?:next\s+)?\d+\s+(?:sts?|stitches?)\b"
+    r"|\b\d+\s+(?:sts?|stitches?)\s+(?:on\s+hold|held\s+for\s+(?:the\s+)?(?:next|round|row))\b"
+    r"|\bleaving\s+\d+\s+(?:sts?|stitches?)\b",
+    re.IGNORECASE,
+)
+_CHAIN_SPACE = re.compile(r"chain[-\s]?space", re.IGNORECASE)
+
+
+def _explicitly_turns(source: str) -> bool:
+    """Recognize a turn instruction without mistaking 'do not turn' for one.
+
+    Mirrors ``validation.execution._explicitly_turns`` so the canonical
+    engine and the stitch-count engine agree on intentional partial rows.
+    """
+    for match in re.finditer(r"\bturn(?:ed|ing)?\b", source, re.IGNORECASE):
+        prefix = source[max(0, match.start() - 16) : match.start()]
+        if not _TURN_NEGATIVE.search(prefix):
+            return True
+    return False
+
+
+_CHAIN_HOOK_OFFSET_2 = re.compile(
+    r"\b(?:2nd|second)\s+(?:ch|chain)\s+from\s+hook\b", re.IGNORECASE
+)
+_CHAIN_HOOK_OFFSET_3 = re.compile(
+    r"\b(?:3rd|third)\s+(?:ch|chain)\s+from\s+hook\b", re.IGNORECASE
+)
+_CHAIN_START = re.compile(r"\bch\s+\d+", re.IGNORECASE)
+
+
+def _chain_hook_offset(source: str) -> int:
+    """Foundation chains explicitly omitted before the first worked chain.
+
+    Mirrors ``validation.execution._chain_from_hook_offset``.
+    """
+    if _CHAIN_HOOK_OFFSET_3.search(source):
+        return 2
+    if _CHAIN_HOOK_OFFSET_2.search(source):
+        return 1
+    return 0
+
+
+def _intentional_partial(source: str) -> bool:
+    """True when the written row/round deliberately leaves stitches unworked
+    (short/partial row, held stitches, explicit turn, or a chain-space
+    bridge whose working sites are conventionally ambiguous)."""
+    if not source:
+        return False
+    return bool(
+        _PARTIAL_WORK.search(source)
+        or _explicitly_turns(source)
+        or _CHAIN_SPACE.search(source)
+    )
+
+
+AX_CONSUMPTION = Axiom(
+    id="AX.CROCHET.CONSUMPTION.FULL",
+    title="Every available stitch is worked",
+    description=(
+        "A round/row written against a known stitch count must work into every "
+        "available stitch of the previous round/row, unless it explicitly turns, "
+        "holds stitches, or works a partial row. Finishing a round with stitches "
+        "left unworked is a construction error, even when the stated total "
+        "matches the operations produced."
+    ),
+    severity=AxiomSeverity.ERROR,
+    kind="step",
+    check=lambda t: _consumption_full(t),
+)
+
+
+def _consumption_full(trace: PatternTrace) -> list[AxiomResult]:
+    fails: list[str] = []
+    proofs: list[str] = []
+    loc: str | None = None
+    for piece in trace.pieces:
+        for step in piece.steps:
+            if step.is_foundation or step.prev is None:
+                continue
+            if _intentional_partial(step.source_text):
+                proofs.append(f"{step.label}: intentional partial work")
+                continue
+            offset = _chain_hook_offset(step.source_text)
+            if (
+                offset
+                and _CHAIN_START.search(step.source_text)
+                and step.consumed == step.prev - offset
+            ):
+                proofs.append(
+                    f"{step.label}: all stitches worked apart from the "
+                    "explicitly omitted foundation chain(s)"
+                )
+                continue
+            if step.consumed < step.prev:
+                fails.append(
+                    f"{step.label}: works into {step.consumed} of {step.prev} "
+                    f"available stitches, leaving {step.prev - step.consumed} unworked"
+                )
+                if loc is None:
+                    loc = step.label
+            elif step.consumed == step.prev:
+                proofs.append(f"{step.label}: all {step.prev} stitches worked")
+            # consumed > prev is AX_REACHABLE's failure, not this axiom's.
+    if not (proofs or fails):
+        return [_result(AX_CONSUMPTION, AxiomStatus.SKIPPED, ["no steps with a known incoming count"])]
+    if fails:
+        return [_result(AX_CONSUMPTION, AxiomStatus.FAILED, fails, loc)]
+    return [_result(AX_CONSUMPTION, AxiomStatus.PROVED, proofs[:8])]
+
+
+AX_SEQUENCE = Axiom(
+    id="AX.CROCHET.SEQUENCE.UNIQUE",
+    title="Round/row numbers do not repeat within a piece",
+    description=(
+        "Within one piece, each round or row number may be given once. A repeated "
+        "number with no heading or numbering restart between makes the written "
+        "sequence impossible to follow as numbered."
+    ),
+    severity=AxiomSeverity.ERROR,
+    kind="property",
+    check=lambda t: _sequence_unique(t),
+)
+
+
+def _sequence_unique(trace: PatternTrace) -> list[AxiomResult]:
+    # Scan the written lines, not parsed steps: parsers synthesize numbers
+    # for unnumbered lines, expand ranges, and scramble multi-piece item
+    # order, all of which would false-positive a step-based check. This is
+    # the same scan the main validator runs, so the engines agree.
+    source = trace.source_text or ""
+    if not source:
+        return [_result(AX_SEQUENCE, AxiomStatus.SKIPPED, ["no source text to scan"])]
+    from ..parser.sequence_scan import find_repeated_numbered_headers
+
+    repeats, header_count = find_repeated_numbered_headers(source)
+    if header_count == 0:
+        return [_result(AX_SEQUENCE, AxiomStatus.SKIPPED, ["no numbered round/row headers"])]
+    if not repeats:
+        return [_result(AX_SEQUENCE, AxiomStatus.PROVED, ["no repeated round/row headers"])]
+    fails = [
+        f"{kind} {number} is repeated within the same piece"
+        for kind, number in repeats
+    ]
+    return [_result(AX_SEQUENCE, AxiomStatus.FAILED, fails, f"{repeats[0][0]} {repeats[0][1]}")]
+
+
+CROCHET: list[Axiom] = [
+    AX_FOUNDATION,
+    AX_GROWTH,
+    AX_CLOSURE,
+    AX_TOPOLOGY,
+    AX_CONSUMPTION,
+    AX_SEQUENCE,
+]

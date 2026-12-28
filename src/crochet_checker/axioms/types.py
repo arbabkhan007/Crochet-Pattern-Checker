@@ -92,6 +92,9 @@ class PieceTrace:
 class PatternTrace:
     craft: str
     pieces: list[PieceTrace] = field(default_factory=list)
+    # Original written text, when available, for source-level invariants
+    # (e.g. repeated round headers) that parsed steps cannot express.
+    source_text: str = ""
 
     @property
     def all_steps(self) -> list[TraceStep]:

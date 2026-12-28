@@ -47,9 +47,12 @@ def test_leviathan_original_and_corrected_stitch_count_execution():
     corrected = validate_stitch_counts_text(corrected_text)
 
     assert original.total_rows_checked == 108
-    assert len(original.errors) == 6
+    # Segmented Body Round 15 explicitly declares its leftovers ("leaving
+    # 8 sts outer" per limb, worked in Round 16), so it is intentional
+    # partial work rather than an unworked-input error: 5 errors, not 6.
+    assert len(original.errors) == 5
     assert len(original.warnings) == 4
-    assert len(original.findings) == 10
+    assert len(original.findings) == 9
     assert corrected.total_rows_checked == 115
     assert corrected.findings == []
 
@@ -108,9 +111,12 @@ def test_detailed_count_report_does_not_replace_compatibility_verdict():
     original = validate_pattern(_fixture("ORIGINAL"))
     corrected = validate_pattern(_fixture("CORRECTED"))
 
-    # These are the existing compatibility verdicts. The separate detailed
-    # count report is attached without re-scoring or replacing them.
-    assert (original.overall_status, original.score) == ("ERROR", 50)
+    # Statuses are the existing compatibility verdicts. The detailed count
+    # report remains attached separately; its one objective error the
+    # compatibility loop could not see (Cranial Round 19 leaves 2 of 44
+    # stitches unworked) now participates in the main verdict, so the
+    # original's score reflects 3 errors instead of 2.
+    assert (original.overall_status, original.score) == ("ERROR", 25)
     assert (corrected.overall_status, corrected.score) == ("ERROR", 25)
     assert original.stitch_count_report["total_rows_checked"] == 108
     assert corrected.stitch_count_report["total_rows_checked"] == 115

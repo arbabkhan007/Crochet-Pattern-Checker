@@ -30,6 +30,15 @@ _STOP = {
     "do", "not", "times", "turning", "height", "towards",
     "leave", "left", "both", "loop", "loops", "starting", "unworked",
     "after", "repeat",
+    # Colour names are instruction vocabulary ("with red", "change to
+    # cream"), never stitch abbreviations.
+    "red", "blue", "green", "white", "black", "pink", "yellow", "purple",
+    "orange", "brown", "gray", "grey", "cream", "beige", "tan", "teal",
+    "navy", "maroon", "burgundy", "gold", "silver", "lavender", "mint",
+    "peach", "coral", "turquoise", "magenta", "cyan", "olive", "khaki",
+    "lilac", "ivory", "charcoal", "rust", "blush", "plum", "violet",
+    "indigo", "aqua", "sage", "mustard", "chocolate", "caramel", "rose",
+    "sky", "variegated", "multicolor", "multicolour", "solid",
 }
 _PLACEMENT = (
     "safety eye", "safety eyes", "eye", "eyes", "button", "buttons",
@@ -110,7 +119,11 @@ class GlossaryLinter:
             if not re.search(rf"(?<![A-Za-z0-9-]){re.escape(term)}(?![A-Za-z0-9-])", body, re.IGNORECASE):
                 errors.append(f"Glossary defines '{term}' but it is never used.")
         defined_keys = {term.lower() for term in defined}
-        for token in _instruction_tokens(body):
+        tokens = _instruction_tokens(body)
+        for index, token in enumerate(tokens):
+            # "with <colour>" names a yarn colour, not an abbreviation.
+            if index and tokens[index - 1].lower() == "with":
+                continue
             key = token.lower()
             if key in _STANDARD or key in defined_keys or key in _STOP:
                 continue

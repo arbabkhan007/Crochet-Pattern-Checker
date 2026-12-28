@@ -7,7 +7,7 @@
   "ruleset_sources": [
     {
       "path": "src/crochet_checker/validation/validator.py",
-      "sha256": "0a6f8ff150795c47fcd1632ef751a3faf13401837929394617be7f93a95320a9"
+      "sha256": "a5422d94ac7e46c02a783d3d954a9779cf855216d5fe12c0a07b6b9b89900d76"
     },
     {
       "path": "src/crochet_checker/validation/count_assessment.py",
@@ -15,7 +15,7 @@
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "ee2d99c47c3f34bf9e192c5f2d86dd9b3d4032f86f6d6b5dea0b34767ac3d904"
+      "sha256": "b9013ea8b773ac5c21b376d359ded21b954527d7ee33d76a73585e6ee1e7d1b1"
     },
     {
       "path": "src/crochet_checker/validation/commercial_linters.py",
@@ -92,6 +92,10 @@
     {
       "path": "src/crochet_checker/lexer/markdown_parser.py",
       "sha256": "fca1d519c9df566910b428fa53dea321dac73b0c0e0cbb726ec70f2226a88c0e"
+    },
+    {
+      "path": "src/crochet_checker/parser/sequence_scan.py",
+      "sha256": "98d209547ba8e77387f856f288b5ed893820aac5a9187613b460de53ecdc014b"
     }
   ],
   "cases": [
