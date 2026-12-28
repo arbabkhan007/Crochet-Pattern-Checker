@@ -56,12 +56,31 @@ def find_repeated_numbered_headers(text: str) -> tuple[list[tuple[str, int]], in
     A run restarts at a heading line (Markdown, enumerated subsection, or a
     bare title line such as "Body") or when a kind's number strictly
     decreases (a new piece restarting its numbering). Sub-labelled headers
-    ("Row 11a") are distinct rows, not repeats of "Row 11".
+    ("Row 11a") are distinct rows, not repeats of "Row 11". Range headers
+    register their whole interval, so a later single header inside a
+    preceding range ("Rounds 3-6" then "Round 5") is a repeat; a decrease
+    into a previously declared range is an overlap, not a restart.
     """
     seen: set[tuple[str, int, str]] = set()
+    ranges_seen: dict[tuple[str, str], list[tuple[int, int]]] = {}
     previous: dict[str, int] = {}
     repeats: list[tuple[str, int]] = []
     header_count = 0
+
+    def _clear_kind(kind: str) -> None:
+        seen.difference_update({key for key in seen if key[0] == kind})
+        for key in [k for k in ranges_seen if k[0] == kind]:
+            del ranges_seen[key]
+
+    def _overlap(kind: str, qualifier: str, start: int, end: int) -> int | None:
+        """First number of [start, end] already covered by a declared
+        range interval for this kind/qualifier, or None. Singles are
+        not consulted: a range arriving after smaller singles is a
+        numbering restart, not an overlap."""
+        for lo, hi in ranges_seen.get((kind, qualifier), ()):
+            if lo <= end and start <= hi:
+                return max(start, lo)
+        return None
 
     for raw_line in text.splitlines():
         line = raw_line.strip()
@@ -72,29 +91,54 @@ def find_repeated_numbered_headers(text: str) -> tuple[list[tuple[str, int]], in
             word = match.group(1).lower()
             kind = "Row" if word.startswith("row") else "Round"
             number = int(match.group(2))
-            if number >= 1 and previous.get(kind, 0) > number:
-                seen = {key for key in seen if key[0] != kind}
+            end_match = _RANGE_END.match(line, match.end())
+            range_end = int(end_match.group(1)) if end_match else number
+            if range_end < number:
+                # Reversed ranges are reported by find_reversed_ranges;
+                # for repeat purposes they register only their start.
+                range_end = number
+            pos = end_match.end() if end_match else match.end()
             # Qualifier suffixes distinguish make-two pieces ("Rounds 1-12,
             # Leg 1" vs "Leg 2"); plain headers have none.
             # Bound the qualifier scan: the capture is at most 30 chars,
             # and an unbounded [^A-Za-z0-9]* prefix partitions a long
             # whitespace run between adjacent quantifiers (quadratic).
-            qualifier_match = _QUALIFIER.match(line[match.end() : match.end() + 64])
+            qualifier_match = _QUALIFIER.match(line[pos : pos + 64])
             qualifier = (
                 " ".join(qualifier_match.group(1).lower().split())
                 if qualifier_match
                 else ""
             )
             key = (kind, number, qualifier)
+            overlap: int | None = None
+            if number >= 1:
+                if previous.get(kind, 0) > number:
+                    # Numbering dropped. Landing inside a previously
+                    # declared range ("Rounds 3-6" then "Round 5") is a
+                    # repeat of that round; anywhere else a new piece
+                    # restarts the run, so decide before the seen check.
+                    overlap = _overlap(kind, qualifier, number, range_end)
+                    if overlap is None:
+                        _clear_kind(kind)
+                if overlap is None:
+                    if key in seen:
+                        overlap = number
+                    else:
+                        overlap = _overlap(kind, qualifier, number, range_end)
             if number >= 1:
                 header_count += 1
-                if key in seen and (kind, number) not in repeats:
-                    repeats.append((kind, number))
+                if overlap is not None and (kind, overlap) not in repeats:
+                    repeats.append((kind, overlap))
             seen.add(key)
-            previous[kind] = number
+            if range_end > number and number >= 1:
+                ranges_seen.setdefault((kind, qualifier), []).append(
+                    (number, range_end)
+                )
+            previous[kind] = range_end
             continue
         if _is_heading_line(line):
             seen.clear()
+            ranges_seen.clear()
             previous.clear()
             continue
         # Discourse lines (prose sentences, "use:" introductions) separate
@@ -103,13 +147,14 @@ def find_repeated_numbered_headers(text: str) -> tuple[list[tuple[str, int]], in
         # ever misses a repeat, never invents one.
         if line.endswith(":") and len(line) <= 80:
             seen.clear()
+            ranges_seen.clear()
             previous.clear()
         elif line.endswith(".") and len(line) > 48:
             seen.clear()
+            ranges_seen.clear()
             previous.clear()
 
     return repeats, header_count
-
 
 def find_reversed_ranges(text: str) -> list[tuple[str, int, int]]:
     """Return (kind, start, end) for range headers whose end precedes start.

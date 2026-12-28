@@ -175,3 +175,13 @@ def test_reversed_range_fails_both_engines():
 
 def test_forward_range_passes_both_engines():
     assert_both_pass(START + "Rounds 3-5: sc around (12)")
+
+
+# --- Item 5: single round inside a preceding range --------------------------
+
+def test_round_inside_preceding_range_fails_both_engines():
+    assert_both_fail(START + "Rounds 3-6: sc around (12)\nRound 5: sc around (12)")
+
+
+def test_round_after_range_end_passes_both_engines():
+    assert_both_pass(START + "Rounds 3-6: sc around (12)\nRound 7: sc around (12)")
