@@ -229,4 +229,8 @@ def sanitize_pattern_text(raw_text: str) -> str:
     # A single hash is a title. ## and deeper are piece headings and must
     # survive, or the stitch counter glues the next piece onto the last round.
     text = _SINGLE_HASH.sub("", text)
+    # Trailing "// comment" annotations are not instructions. A "//" that
+    # starts a token (preceded by whitespace) comments out the rest of the
+    # line; URLs ("https://...") keep theirs because ':' precedes the "//".
+    text = re.sub(r"(?<!\S)//.*$", "", text, flags=re.MULTILINE)
     return text

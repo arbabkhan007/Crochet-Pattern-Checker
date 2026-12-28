@@ -112,6 +112,8 @@ class GlossaryLinter:
     """Flag glossary terms that are unused, and stitch tokens that are undefined."""
 
     def lint(self, text: str) -> list[str]:
+        # Trailing "// comment" text carries no abbreviation use.
+        text = re.sub(r"(?<!\S)//.*$", "", text, flags=re.MULTILINE)
         defined = _glossary_terms(text)
         body = _without_glossary(text)
         errors = []
