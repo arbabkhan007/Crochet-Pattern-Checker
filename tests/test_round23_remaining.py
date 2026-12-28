@@ -85,7 +85,7 @@ def test_brace_repeat_wrong_count_fails_both_engines():
 
 # --- invdec --------------------------------------------------------------------
 
-INVDEC = START + "Round 3: (sc, inc) x 6 (18)\nRound 4: invdec x 6 ({count})\n"
+INVDEC = START + "Round 3: invdec x 6 ({count})\n"
 
 
 def test_invdec_passes_both_engines():

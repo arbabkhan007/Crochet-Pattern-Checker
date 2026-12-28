@@ -246,6 +246,7 @@ class StitchAbbreviationMap:
             "inc": StitchType.INCREASE,
             "2sc": StitchType.INCREASE,  # common amigurumi notation
             "dec": StitchType.DECREASE,
+            "invdec": StitchType.DECREASE,
             "sc2tog": StitchType.DECREASE,
             "mr": StitchType.MAGIC_RING,
             "magic ring": StitchType.MAGIC_RING,

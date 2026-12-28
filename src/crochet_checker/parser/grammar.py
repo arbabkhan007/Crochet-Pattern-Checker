@@ -12,7 +12,7 @@ from functools import lru_cache
 
 # Pattern: "N stitches" or "N sc" etc.
 COUNT_STITCH = re.compile(
-    r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|dtr|inc|dec|sc2tog|dc2tog|fpdc|bpdc)"
+    r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|dtr|inc|invdec|dec|sc2tog|dc2tog|fpdc|bpdc)"
     r"(?:\s+(in|into|around|next|each|st|sts|rem))?",
     re.IGNORECASE,
 )

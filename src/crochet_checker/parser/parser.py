@@ -716,7 +716,7 @@ class CrochetParser:
 
         # Split on period followed by space and what looks like a new instruction
         parts = re.split(
-            r"\.\s+(?=\d|\(|sc|dc|hdc|tr|ch|inc|dec|sl|skip|join|fasten|do\s+not\s+turn\b|turn\b)",
+            r"\.\s+(?=\d|\(|sc|dc|hdc|tr|ch|inc|invdec|dec|sl|skip|join|fasten|do\s+not\s+turn\b|turn\b)",
             text,
             flags=re.IGNORECASE,
         )
@@ -901,7 +901,7 @@ class CrochetParser:
             return False
         return bool(
             re.search(
-                r"\b(?:sc|hdc|dc|tr|sl\s*st|ch|inc|dec|sc2tog|dc2tog|skip|miss)\b",
+                r"\b(?:sc|hdc|dc|tr|sl\s*st|ch|inc|invdec|dec|sc2tog|dc2tog|skip|miss)\b",
                 value,
                 re.IGNORECASE,
             )
@@ -1036,7 +1036,7 @@ class CrochetParser:
             return []
 
         times = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1049,7 +1049,7 @@ class CrochetParser:
             ]
 
         times_phrase = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text,
             re.IGNORECASE,
         )
@@ -1065,7 +1065,7 @@ class CrochetParser:
         # patterns. Preserve the explicit count and classify only sites which
         # are demonstrably external to the current round.
         counted_before = re.match(
-            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\b",
+            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\b",
             text,
             re.IGNORECASE,
         )
@@ -1079,7 +1079,7 @@ class CrochetParser:
             ]
 
         counted_after = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(\d+)\b",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(\d+)\b",
             text,
             re.IGNORECASE,
         )
@@ -1093,7 +1093,7 @@ class CrochetParser:
             ]
 
         counted_in = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+in\s+"
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+in\s+"
             r"(?:(?:all|each)(?:\s+of)?\s+)?(?:the\s+)?(\d+)\s+"
             r"(?:(?:skipped|held|unworked)\s+)?(?:st|sts|stitch|stitches|base\s+sts?)\b",
             text,
@@ -1126,7 +1126,7 @@ class CrochetParser:
             return list(temp.operations)
 
         bare = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)",
             text,
             re.IGNORECASE,
         )
@@ -1246,7 +1246,7 @@ class CrochetParser:
     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
         """Parse repeated units and the compact "stitch N times" form."""
         single_times = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text.strip().rstrip("."),
             re.IGNORECASE,
         )
@@ -1583,7 +1583,7 @@ class CrochetParser:
     def _try_parse_count_stitch(self, text: str, instruction: Instruction) -> bool:
         """Try to parse 'N stitch' style instructions."""
         match = re.match(
-            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)",
+            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)",
             text,
             re.IGNORECASE,
         )
@@ -1632,7 +1632,7 @@ class CrochetParser:
     ) -> bool:
         """Try to parse 'stitch x N' style instructions like 'dec x 6'."""
         match = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1655,7 +1655,7 @@ class CrochetParser:
         """
         cleaned = text.strip().rstrip(".")
         match = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|sc2tog|dc2tog|hdc2tog|sc|hdc|dc|tr|sl\s*st|inc|dec)"
+            r"((?:hdc|dc|tr|sc)\s+dec|sc2tog|dc2tog|hdc2tog|sc|hdc|dc|tr|sl\s*st|inc|invdec|dec)"
             r"(?:\s+in\s+each\s+(?:stitch(?:es)?|sts?))?"
             r"(?:\s+(around|across))?\s*$",
             cleaned,
@@ -1717,7 +1717,7 @@ class CrochetParser:
 
         # Try to find any stitch abbreviations with optional counts
         pattern = re.compile(
-            r"(\d+)?\s*(ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog)",
+            r"(\d+)?\s*(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)",
             re.IGNORECASE,
         )
 
@@ -1764,9 +1764,9 @@ class CrochetParser:
 
             # Preserve explicitly counted groups in either common word order.
             patterns = (
-                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
+                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
             )
             parsed = False
             for pattern, stitch_group, count_group in patterns:
@@ -1795,7 +1795,7 @@ class CrochetParser:
                 continue
 
             bare = re.fullmatch(
-                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|dec|sc2tog|dc2tog|hdc2tog)",
+                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)",
                 part,
                 flags=re.IGNORECASE,
             )
@@ -1834,6 +1834,7 @@ class CrochetParser:
             "inc": StitchType.INCREASE,
             "2sc": StitchType.INCREASE,
             "dec": StitchType.DECREASE,
+            "invdec": StitchType.DECREASE,
             "sc2tog": StitchType.DECREASE,
             "dc2tog": StitchType.DECREASE,
             "hdc2tog": StitchType.DECREASE,
