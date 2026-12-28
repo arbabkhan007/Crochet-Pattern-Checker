@@ -7,7 +7,7 @@ PDF reports use, so all three formats agree on verdict and evidence.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 from crochet_checker.reporting.findings import NormalizedFinding
 from crochet_checker.reporting.scoring import PatternScore
@@ -15,11 +15,11 @@ from crochet_checker.reporting.scoring import PatternScore
 
 def build_json_report(
     pattern_id: str,
-    findings: List[NormalizedFinding],
+    findings: list[NormalizedFinding],
     score: PatternScore | None = None,
     engine_status: str = "",
     engine_version: str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build the JSON report dict for one pattern."""
     return {
         "pattern_id": pattern_id,
@@ -32,6 +32,6 @@ def build_json_report(
     }
 
 
-def dump_json_report(report: Dict[str, Any]) -> str:
+def dump_json_report(report: dict[str, Any]) -> str:
     """Serialize a JSON report dict to a stable string."""
     return json.dumps(report, indent=2, sort_keys=True)

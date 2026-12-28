@@ -260,7 +260,6 @@ def symbol_chart(width: float, rounds: int = 8) -> Drawing:
     outer = min(width * 0.415, h * 0.80)
     hole = outer * 0.075
     band = (outer - hole) / rounds
-    half = 90.0 / 2 / 1.0  # the wedge opens 90 deg for legibility
 
     g = Group()
     # guide arcs

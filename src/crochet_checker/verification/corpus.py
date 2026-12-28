@@ -17,9 +17,8 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
 
-from .engine import execute_pattern, verify_text
+from .engine import execute_pattern
 from .fixtures import Fixture, load_fixture, validate_schema
 from .models import Status
 from .parser import ParseError, parse_pattern
@@ -43,10 +42,10 @@ _PROGRAMMING_ERRORS = (
 class FixtureResult:
     fixture_id: str
     status: str  # one of the corpus statuses
-    expected_status: Optional[str]
-    actual_status: Optional[str]
-    expected_ending: Optional[int]
-    actual_ending: Optional[int]
+    expected_status: str | None
+    actual_status: str | None
+    expected_ending: int | None
+    actual_ending: int | None
     detail: str = ""
 
 
@@ -56,8 +55,8 @@ class CorpusReport:
     present: bool = False
     readable: bool = False
     fixture_count: int = 0
-    results: List[FixtureResult] = field(default_factory=list)
-    errors: List[str] = field(default_factory=list)
+    results: list[FixtureResult] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
     statuses: dict = field(default_factory=dict)
 
     @property
@@ -85,7 +84,7 @@ def _production_dims(trace):
     """Extract comparable dimensions from a production EngineTrace (no shared code
     with the independent verifier — this uses the canonical engine's own trace)."""
     by_round: dict[str, int] = {}
-    order: List[str] = []
+    order: list[str] = []
     for s in trace.steps:
         rid = s.source_location.split(":")[0]
         if rid not in by_round:

@@ -170,7 +170,6 @@ class CrochetParser:
         self, lines: list[str]
     ) -> tuple[PatternMetadata, Yarn | None, Hook | None, Gauge | None, list[str]]:
         """Extract and remove metadata lines (title, materials, etc.)."""
-        from ..model.yarn import Gauge, Hook, Yarn
 
         metadata = PatternMetadata()
         yarn: Yarn | None = None
@@ -265,16 +264,9 @@ class CrochetParser:
             if self._looks_like_instruction(line) or is_header:
                 content_lines.append(line)
 
-        metadata_dict = metadata.model_dump()
-        metadata_dict["notes"] = notes
-        final_metadata = PatternMetadata(
-            **{
-                k: v
-                for k, v in metadata_dict.items()
-                if k in PatternMetadata.model_fields
-            }
-        )
-        # Set source_text
+        # (Notes reach the Pattern via self._parsed_notes, set below;
+        # a filtered PatternMetadata copy was built here and discarded —
+        # removed in the Round-17 audit cleanup.)
 
         # Detect section headers (HEAD, BODY, EARS, etc.)
         section_headers = []
@@ -1145,7 +1137,6 @@ class CrochetParser:
                 text,
                 re.IGNORECASE,
             )
-        reversed_order = False
         if not match:
             match = re.search(
                 r"(?:magic\s+ring|magic\s+circle|MR)\s*[,;:]?\s*"
@@ -1153,7 +1144,6 @@ class CrochetParser:
                 text,
                 re.IGNORECASE,
             )
-            reversed_order = bool(match)
         if not match:
             return False
 

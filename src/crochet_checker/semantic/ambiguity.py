@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Set
 
 
 class Classification(str, Enum):
@@ -115,7 +114,7 @@ def _line_of(text: str, pos: int) -> int:
     return text.count("\n", 0, pos) + 1
 
 
-def _clause_spans(text: str) -> List[tuple]:
+def _clause_spans(text: str) -> list[tuple]:
     spans = []
     start = 0
     for m in _CLAUSE_RE.finditer(text):
@@ -126,7 +125,7 @@ def _clause_spans(text: str) -> List[tuple]:
     return spans
 
 
-def _clause_for(text: str, spans: List[tuple], pos: int) -> str:
+def _clause_for(text: str, spans: list[tuple], pos: int) -> str:
     for a, b in spans:
         if a <= pos < b:
             return text[a:b]
@@ -142,11 +141,11 @@ def _normalize_unit(raw: str) -> str:
     return w
 
 
-def _components_in(window: str) -> Set[str]:
+def _components_in(window: str) -> set[str]:
     return {m.group(1).lower() for m in _COMPONENT_RE.finditer(window)}
 
 
-def _check_contradictions(text: str, issues: List[ClassifiedIssue]) -> None:
+def _check_contradictions(text: str, issues: list[ClassifiedIssue]) -> None:
     """Flag conflicting totals ONLY when both statements share identity.
 
     Identity requires: same unit (or both unitless) AND not scoped to
@@ -203,14 +202,14 @@ def _check_contradictions(text: str, issues: List[ClassifiedIssue]) -> None:
             ))
 
 
-def classify_text(text: str) -> List[ClassifiedIssue]:
+def classify_text(text: str) -> list[ClassifiedIssue]:
     """Classify semantic issues in ``text`` deterministically.
 
     Returns a list of :class:`ClassifiedIssue`. An empty list means no
     classifiable issue was found — which is NOT a claim of correctness; the
     caller should treat "no issues" as NOT_ASSESSED for unexamined areas.
     """
-    issues: List[ClassifiedIssue] = []
+    issues: list[ClassifiedIssue] = []
 
     _check_contradictions(text, issues)
 

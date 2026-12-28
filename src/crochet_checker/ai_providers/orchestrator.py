@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import inspect
-import json
 import math
 import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
+from collections.abc import Callable, Mapping, Sequence
 
 from ..validation.validator import validate_pattern
 from ..verification.limits import unread_notes
@@ -25,7 +25,6 @@ from .provider_adapters import (
 )
 from .review import (
     ParsedReview,
-    ReviewFinding,
     SEVERITY_RANK,
     anonymized_peer_packet,
     build_system_prompt,

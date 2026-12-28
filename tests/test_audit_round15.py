@@ -96,6 +96,17 @@ def test_rate_limiter_sliding_window():
     assert limiter.allow("1.2.3.4", 161.0)  # window expired
 
 
+def test_rate_limiter_evicts_stale_keys():
+    limiter = _RateLimiter(5)
+    for i in range(10001):
+        assert limiter.allow(f"ip-{i}", 0.0)
+    assert limiter.allow("fresh", 1000.0)
+    # Keys whose last hit is outside the window were evicted (Round-17
+    # audit: the per-IP dict otherwise grows without bound).
+    assert len(limiter._hits) < 100
+    assert limiter.allow("fresh", 1001.0)
+
+
 def test_rate_limit_middleware_returns_429(monkeypatch):
     limiter = rate_limiter
     monkeypatch.setattr(limiter, "limit", 2)

@@ -11,8 +11,8 @@ as data (never raised into a false verdict).
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from dataclasses import dataclass
+from typing import Any
 
 from crochet_checker.verification.engine import verify_text
 from crochet_checker.verification.models import EngineTrace
@@ -38,12 +38,12 @@ class PdfVerificationResult:
     """Full PDF-pipeline result: extraction status + canonical engine output."""
 
     extraction: ExtractionResult
-    engine: Optional[Dict[str, Any]] = None
+    engine: dict[str, Any] | None = None
     engine_status: str = "NOT_EXECUTED"
     pipeline: str = "pdf_extraction"
-    parity_reference: Optional[str] = None
+    parity_reference: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "pipeline": self.pipeline,
             "extraction_status": self.extraction.status,

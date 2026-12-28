@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any
+from collections.abc import Iterable, Mapping
 
 # Classification vocabulary (spec §18).
 CONFIRMED_ERROR = "CONFIRMED_ERROR"
@@ -49,7 +50,7 @@ _VOCABULARY = {
 }
 
 
-def _dedupe_deterministic(findings: List["NormalizedFinding"]) -> List["NormalizedFinding"]:
+def _dedupe_deterministic(findings: list[NormalizedFinding]) -> list[NormalizedFinding]:
     """Canonical finding collection dedup (V2 P0-4).
 
     Two records are the SAME source issue only when their structural
@@ -59,7 +60,7 @@ def _dedupe_deterministic(findings: List["NormalizedFinding"]) -> List["Normaliz
     The first occurrence wins; AI (supplementary) evidence is never merged.
     """
     seen = set()
-    out: List["NormalizedFinding"] = []
+    out: list[NormalizedFinding] = []
     for f in findings:
         if f.supplementary:
             out.append(f)
@@ -74,7 +75,7 @@ def _dedupe_deterministic(findings: List["NormalizedFinding"]) -> List["Normaliz
 
 
 def _validate_collection_roots(
-    findings: List["NormalizedFinding"], pattern_text: Optional[str]
+    findings: list[NormalizedFinding], pattern_text: str | None
 ) -> None:
     """Validate root-cause dependency edges across the collection (P0-5).
 
@@ -146,7 +147,7 @@ class NormalizedFinding:
     expected_value: Any = None
     actual_value: Any = None
     declared_value: Any = None
-    root_cause_ids: List[str] = field(default_factory=list)
+    root_cause_ids: list[str] = field(default_factory=list)
     evidence: str = ""
     explanation: str = ""
     propagated: bool = False
@@ -155,9 +156,9 @@ class NormalizedFinding:
     # reasons such as "duplicate root relationship: R1",
     # "missing root id: R9", "circular root dependency: R1<->R2",
     # "root attribution unverifiable: own round unknown".
-    root_cause_issues: List[str] = field(default_factory=list)
+    root_cause_issues: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "finding_id": self.finding_id,
             "rule_id": self.rule_id,
@@ -238,7 +239,7 @@ def _line_offsets(text: str, line_number: int) -> tuple[int, int]:
 
 
 def offsets_for_location(
-    text: Optional[str], round_or_row: str, line_number: int = 0
+    text: str | None, round_or_row: str, line_number: int = 0
 ) -> tuple[int, int]:
     """Resolve source offsets for a round id or line number (A12)."""
     if not text:
@@ -279,7 +280,7 @@ def _component_of(round_or_row: str) -> str:
 # Per-source normalizers — each PRESERVES the source's own values.
 # ---------------------------------------------------------------------------
 
-def _round_ids_in_text(text: Optional[str]) -> set:
+def _round_ids_in_text(text: str | None) -> set:
     """All round/row ids declared in ``text`` (schema universe for roots)."""
     if not text:
         return set()
@@ -287,7 +288,7 @@ def _round_ids_in_text(text: Optional[str]) -> set:
 
 
 def _root_cause_identity(
-    own_round: str, root_ids: List[str]
+    own_round: str, root_ids: list[str]
 ) -> tuple:
     """Resolve root-cause identity for one finding (V2 P0-5).
 
@@ -302,8 +303,8 @@ def _root_cause_identity(
       a known own round the round-id vs root-id comparison is NOT made — the
       finding stays original and the attribution is reported unverifiable.
     """
-    issues: List[str] = []
-    roots: List[str] = []
+    issues: list[str] = []
+    roots: list[str] = []
     seen = set()
     for r in root_ids:
         r = str(r)
@@ -325,7 +326,7 @@ def _root_cause_identity(
 
 
 def _from_engine_finding(
-    f: Any, idx: int, text: Optional[str]
+    f: Any, idx: int, text: str | None
 ) -> NormalizedFinding:
     rule_id = getattr(f, "rule_id", "engine")
     severity = getattr(f, "severity", "warning")
@@ -373,7 +374,7 @@ def _from_engine_finding(
 
 
 def _from_advanced_finding(
-    f: Any, idx: int, text: Optional[str], category: str
+    f: Any, idx: int, text: str | None, category: str
 ) -> NormalizedFinding:
     severity = getattr(f, "severity", "warning") or "warning"
     line_number = int(getattr(f, "line_number", 0) or 0)
@@ -410,7 +411,7 @@ def _from_advanced_finding(
 
 
 def _from_classified_issue(
-    f: Any, idx: int, text: Optional[str]
+    f: Any, idx: int, text: str | None
 ) -> NormalizedFinding:
     d = f.to_dict() if hasattr(f, "to_dict") else dict(f)
     classification = d.get("classification", AMBIGUITY)
@@ -436,7 +437,7 @@ def _from_classified_issue(
     )
 
 
-def _from_ai_finding(f: Mapping[str, Any], idx: int, text: Optional[str]) -> NormalizedFinding:
+def _from_ai_finding(f: Mapping[str, Any], idx: int, text: str | None) -> NormalizedFinding:
     """AI findings are supplementary evidence (never score-deducting)."""
     role = str(f.get("role", ""))
     location = str(f.get("location", "") or "")
@@ -477,8 +478,8 @@ def normalize_findings(
     classified_issues: Iterable[Any] | None = None,
     ai_findings: Iterable[Mapping[str, Any]] | None = None,
     semantic_categories: Mapping[str, str] | None = None,
-    pattern_text: Optional[str] = None,
-) -> List[NormalizedFinding]:
+    pattern_text: str | None = None,
+) -> list[NormalizedFinding]:
     """Normalize findings from all sources into the common schema.
 
     Parameters
@@ -493,7 +494,7 @@ def normalize_findings(
         Original text used to resolve source offsets (A12). Without it,
         offsets stay 0 and the location token is preserved instead.
     """
-    out: List[NormalizedFinding] = []
+    out: list[NormalizedFinding] = []
     sem_categories = dict(semantic_categories or {})
     for i, f in enumerate(engine_findings or []):
         out.append(_from_engine_finding(f, i, pattern_text))

@@ -7,14 +7,14 @@ deterministic engine.
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from crochet_checker.verification.engine import verify_text
 
 
 def export_visualization(
     pattern_text: str, pid: str = "pattern"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build a visualizer export payload for one pattern.
 
     Returns the full ``EngineTrace.to_dict()`` under ``engine_trace`` —

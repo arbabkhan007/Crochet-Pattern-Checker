@@ -29,7 +29,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -65,9 +65,9 @@ class QualityCheck:
     title: str
     status: str  # PASS | FAIL | INCOMPLETE
     detail: str = ""
-    evidence: List[str] = field(default_factory=list)
+    evidence: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "check_id": self.check_id,
             "title": self.title,
@@ -85,7 +85,7 @@ class PdfQualityReport:
     inspection_kind: str = UNINSPECTABLE_KIND
     backend: str = ""
     page_count: int = 0
-    checks: List[QualityCheck] = field(default_factory=list)
+    checks: list[QualityCheck] = field(default_factory=list)
 
     @property
     def status(self) -> str:
@@ -104,7 +104,7 @@ class PdfQualityReport:
         return (self.inspection_kind == INSPECTION_KIND
                 and self.page_count > 0)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "source": self.source,
             "inspection_kind": self.inspection_kind,
@@ -115,7 +115,7 @@ class PdfQualityReport:
         }
 
 
-def should_assess_pdf_publication(report: Optional[PdfQualityReport]) -> bool:
+def should_assess_pdf_publication(report: PdfQualityReport | None) -> bool:
     """The publication category may only be scored when real pages were
     inspected (backend available, document opened). Extraction round-trips
     and backend failures never qualify."""
@@ -126,8 +126,8 @@ def should_assess_pdf_publication(report: Optional[PdfQualityReport]) -> bool:
 # Pure detection helpers (unit-testable without a PDF backend)
 # ---------------------------------------------------------------------------
 
-def detect_overflow(spans: List[Dict[str, Any]], page_rect: Tuple[float, float, float, float],
-                    tol: float = BBOX_TOLERANCE_PT) -> List[str]:
+def detect_overflow(spans: list[dict[str, Any]], page_rect: tuple[float, float, float, float],
+                    tol: float = BBOX_TOLERANCE_PT) -> list[str]:
     """Text spans whose bbox leaves the page (clipping/overflow)."""
     x0, y0, x1, y1 = page_rect
     bad = []
@@ -140,7 +140,7 @@ def detect_overflow(spans: List[Dict[str, Any]], page_rect: Tuple[float, float, 
     return bad
 
 
-def detect_overlaps(blocks: List[Dict[str, Any]]) -> List[str]:
+def detect_overlaps(blocks: list[dict[str, Any]]) -> list[str]:
     """Pairs of text blocks on one page overlapping by more than 40% of the
     smaller block's area (lines printed on top of each other)."""
     bad = []
@@ -162,7 +162,7 @@ def detect_overlaps(blocks: List[Dict[str, Any]]) -> List[str]:
     return bad
 
 
-def assess_font_consistency(fonts: List[str]) -> Tuple[str, str]:
+def assess_font_consistency(fonts: list[str]) -> tuple[str, str]:
     """Fewer than MAX_DISTINCT_FONTS distinct families = consistent."""
     distinct = sorted({f for f in fonts if f})
     if len(distinct) > MAX_DISTINCT_FONTS:
@@ -171,7 +171,7 @@ def assess_font_consistency(fonts: List[str]) -> Tuple[str, str]:
     return PASS, f"{len(distinct)} distinct font(s): {', '.join(distinct) or 'n/a'}"
 
 
-def assess_readability(sizes: List[float], blank_pages: List[int]) -> Tuple[str, str]:
+def assess_readability(sizes: list[float], blank_pages: list[int]) -> tuple[str, str]:
     problems = []
     if sizes and min(sizes) < MIN_FONT_PT:
         problems.append(f"minimum font size {min(sizes):.1f}pt "
@@ -185,7 +185,7 @@ def assess_readability(sizes: List[float], blank_pages: List[int]) -> Tuple[str,
                   else "no text present (image-only pages)")
 
 
-def assess_page_numbering(page_texts: List[str]) -> Tuple[str, str]:
+def assess_page_numbering(page_texts: list[str]) -> tuple[str, str]:
     """Consistent footer numbering, or none at all (never partial)."""
     numbered = []
     for i, text in enumerate(page_texts, 1):
@@ -203,8 +203,8 @@ def assess_page_numbering(page_texts: List[str]) -> Tuple[str, str]:
     return FAIL, f"inconsistent page numbering; missing on page(s) {missing}"
 
 
-def assess_header_footer(header_texts: List[str],
-                         collisions: List[str]) -> Tuple[str, str]:
+def assess_header_footer(header_texts: list[str],
+                         collisions: list[str]) -> tuple[str, str]:
     if collisions:
         return FAIL, ("header/footer collides with page content: "
                       + "; ".join(collisions[:3]))
@@ -215,7 +215,7 @@ def assess_header_footer(header_texts: List[str],
     return PASS, "no header/footer collisions; running elements consistent"
 
 
-def assess_broken_symbols(page_texts: List[str]) -> Tuple[str, str]:
+def assess_broken_symbols(page_texts: list[str]) -> tuple[str, str]:
     bad = []
     for i, text in enumerate(page_texts, 1):
         for m in _BROKEN_RE.finditer(text):
@@ -225,7 +225,7 @@ def assess_broken_symbols(page_texts: List[str]) -> Tuple[str, str]:
     return PASS, "no replacement/control characters in extracted text"
 
 
-def assess_orphan_headings(page_blocks: List[List[Dict[str, Any]]]) -> Tuple[str, str]:
+def assess_orphan_headings(page_blocks: list[list[dict[str, Any]]]) -> tuple[str, str]:
     """A short heading-like block alone at the bottom of a page, with a long
     paragraph opening the next page, is an orphaned heading at a page break."""
     orphans = []
@@ -256,7 +256,6 @@ def assess_orphan_headings(page_blocks: List[List[Dict[str, Any]]]) -> Tuple[str
 
 def assess_sharpness(gray: Any) -> float:
     """Mean squared Laplacian of a grayscale numpy array (blur metric)."""
-    import numpy as np  # local import: optional dependency
 
     g = gray.astype("float64")
     if g.shape[0] < 3 or g.shape[1] < 3:
@@ -278,7 +277,7 @@ def _load_fitz():
         return None, f"{type(exc).__name__}: {exc}"
 
 
-def inspect_pdf_quality(pdf: Union[str, bytes]) -> PdfQualityReport:
+def inspect_pdf_quality(pdf: str | bytes) -> PdfQualityReport:
     """Inspect the REAL pages of an uploaded PDF for publication quality.
 
     ``pdf`` is a filesystem path or the raw bytes of the file. Returns a
@@ -331,22 +330,22 @@ def inspect_pdf_quality(pdf: Union[str, bytes]) -> PdfQualityReport:
         doc.close()
         return report
 
-    overflow: List[str] = []
-    overlaps: List[str] = []
-    fonts: List[str] = []
-    sizes: List[float] = []
-    page_texts: List[str] = []
-    page_blocks: List[List[Dict[str, Any]]] = []
-    header_texts: List[str] = []
-    header_collisions: List[str] = []
+    overflow: list[str] = []
+    overlaps: list[str] = []
+    fonts: list[str] = []
+    sizes: list[float] = []
+    page_texts: list[str] = []
+    page_blocks: list[list[dict[str, Any]]] = []
+    header_texts: list[str] = []
+    header_collisions: list[str] = []
     broken_span_pages: set = set()
-    blank_pages: List[int] = []
-    figure_pages_missing_image: List[int] = []
+    blank_pages: list[int] = []
+    figure_pages_missing_image: list[int] = []
     table_pages: set = set()
-    image_problems: List[str] = []
+    image_problems: list[str] = []
     image_count = 0
-    sharpness_values: List[Tuple[int, float]] = []
-    sharpness_error: Optional[str] = None
+    sharpness_values: list[tuple[int, float]] = []
+    sharpness_error: str | None = None
 
     for pno in range(doc.page_count):
         page = doc.load_page(pno)
@@ -442,7 +441,7 @@ def inspect_pdf_quality(pdf: Union[str, bytes]) -> PdfQualityReport:
             pass
 
     # ---- build the checks (every check always present) ----
-    checks: List[QualityCheck] = []
+    checks: list[QualityCheck] = []
     checks.append(QualityCheck(
         "document_structure", "Document structure", PASS,
         f"{doc.page_count} page(s), opened with PyMuPDF"))
@@ -543,7 +542,7 @@ def inspect_pdf_quality(pdf: Union[str, bytes]) -> PdfQualityReport:
 # Scoring integration
 # ---------------------------------------------------------------------------
 
-def quality_findings(report: PdfQualityReport) -> List[SimpleNamespace]:
+def quality_findings(report: PdfQualityReport) -> list[SimpleNamespace]:
     """Failed publication checks as finding objects for normalization.
 
     Only real, inspected reports yield findings; an INCOMPLETE/backend
@@ -551,7 +550,7 @@ def quality_findings(report: PdfQualityReport) -> List[SimpleNamespace]:
     """
     if not should_assess_pdf_publication(report):
         return []
-    out: List[SimpleNamespace] = []
+    out: list[SimpleNamespace] = []
     for c in report.checks:
         if c.status != FAIL:
             continue
@@ -566,7 +565,7 @@ def quality_findings(report: PdfQualityReport) -> List[SimpleNamespace]:
     return out
 
 
-def assessed_categories_for(report: Optional[PdfQualityReport]) -> List[str]:
+def assessed_categories_for(report: PdfQualityReport | None) -> list[str]:
     """The publication category is assessed ONLY after real page inspection."""
     if should_assess_pdf_publication(report):
         return ["pdf_publication"]

@@ -17,7 +17,7 @@ this text-only review) are reported as NOT assessed — never full marks.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from crochet_checker.core.results import VerificationResult
 from crochet_checker.reporting.findings import normalize_findings
@@ -37,15 +37,15 @@ async def review_pattern(
     pattern_text: str,
     pid: str = "pattern",
     run_ai: bool = False,
-    providers: Optional[List[Any]] = None,
-    adapters: Optional[Dict[str, Any]] = None,
-    min_distinct_models: Optional[int] = None,
-    extra_advanced_findings: Optional[List[Any]] = None,
-    extra_semantic_categories: Optional[Dict[str, str]] = None,
-    extra_assessed_categories: Optional[List[str]] = None,
+    providers: list[Any] | None = None,
+    adapters: dict[str, Any] | None = None,
+    min_distinct_models: int | None = None,
+    extra_advanced_findings: list[Any] | None = None,
+    extra_semantic_categories: dict[str, str] | None = None,
+    extra_assessed_categories: list[str] | None = None,
     text_assessed: bool = True,
     text_unavailable_reason: str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Review one pattern through every subsystem and return a result dict.
 
     The deterministic engine runs first and is authoritative. Semantic and
@@ -80,7 +80,7 @@ async def review_pattern(
     #    executes exactly ONCE per review; previously it ran both directly and
     #    inside consistency_findings, duplicating one source issue into two
     #    records (double deduction risk).
-    sem_groups: Dict[str, List[Any]] = {
+    sem_groups: dict[str, list[Any]] = {
         "construction_assembly": construction_findings(pattern_text),
         "gauge_dimensions": (
             dimension_findings(pattern_text) + gauge_findings(pattern_text)
@@ -88,7 +88,7 @@ async def review_pattern(
         "materials": materials_findings(pattern_text),
         "cross_section": anatomy_findings(pattern_text) + turned_row_findings(pattern_text),
     }
-    semantic_categories: Dict[str, str] = {
+    semantic_categories: dict[str, str] = {
         getattr(f, "code", ""): cat
         for cat, group in sem_groups.items()
         for f in group
@@ -104,8 +104,8 @@ async def review_pattern(
     classified = classify_text(pattern_text)
 
     # 4. Optional supplementary AI review (per-role, failure-tolerant).
-    ai_summary: Optional[Dict[str, Any]] = None
-    ai_findings: List[Any] = []
+    ai_summary: dict[str, Any] | None = None
+    ai_findings: list[Any] = []
     if run_ai:
         from crochet_checker.ai_review.orchestrator import run_ai_review
 
@@ -205,10 +205,10 @@ async def review_pdf_pattern(
     pdf_data: bytes,
     pid: str = "pattern",
     run_ai: bool = False,
-    providers: Optional[List[Any]] = None,
-    adapters: Optional[Dict[str, Any]] = None,
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    providers: list[Any] | None = None,
+    adapters: dict[str, Any] | None = None,
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Review a REAL PDF through extraction + deterministic quality checks.
 
     Workflow (defect fix: the quality module is connected to the actual PDF
@@ -312,7 +312,7 @@ async def review_pdf_pattern(
     #    succeeded with text) AND the publication quality was genuinely
     #    inspected. Otherwise it is INCOMPLETE, with every missing piece of
     #    evidence listed — never a silent or concealed pass.
-    incomplete_reasons: List[str] = []
+    incomplete_reasons: list[str] = []
     if not extraction_ok:
         incomplete_reasons.append(
             f"pdf_text_extraction_failed: {extraction.error}")

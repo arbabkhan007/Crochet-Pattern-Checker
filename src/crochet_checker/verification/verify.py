@@ -36,7 +36,7 @@ import traceback
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from . import regression as reg
 from .corpus import verify_corpus
@@ -52,7 +52,7 @@ from .models import (
 from .operations import list_supported
 from .reference import compare_normalized, verify_independent
 from .scoring import Scoring
-from .timeout import run_isolated_engine, run_isolated_engine_many
+from .timeout import run_isolated_engine_many
 
 
 CHECK_PASS = "PASS"
@@ -73,7 +73,7 @@ class VerificationRun:
     timestamp: str
     engine_version: str
     axiom_version: str
-    checks: List[Check] = field(default_factory=list)
+    checks: list[Check] = field(default_factory=list)
     metrics: dict = field(default_factory=dict)
     platform_status: dict = field(default_factory=dict)
     counts: dict = field(default_factory=dict)
@@ -82,7 +82,7 @@ class VerificationRun:
     # "self-platform only ... never a global release PASS"). Never empty in a
     # written report.
     scope: str = ""
-    input_hashes: List[str] = field(default_factory=list)
+    input_hashes: list[str] = field(default_factory=list)
     corpus_dir: str = ""
 
     def add(self, category, name, status, detail=""):
@@ -111,7 +111,7 @@ class VerificationRun:
 
 # ---- individual gate stages -------------------------------------------------
 
-def _stage_corpus(run: VerificationRun, corpus_dir: str) -> List[dict]:
+def _stage_corpus(run: VerificationRun, corpus_dir: str) -> list[dict]:
     report = verify_corpus(corpus_dir, required=True)
     run.counts["corpus_fixtures"] = report.fixture_count
     run.counts["corpus_verified_pass"] = report.verified_pass
@@ -232,7 +232,7 @@ def _stage_independent(run: VerificationRun, corpus_dir: str) -> None:
     unexecuted = 0
     reference_errors = 0
     engine_crashes = 0
-    disagreements: List[Dict[str, Any]] = []
+    disagreements: list[dict[str, Any]] = []
 
     for f in fixtures:
         fx = load_fixture(f)
@@ -542,7 +542,6 @@ def _compute_metrics(run: VerificationRun) -> Scoring:
     # axiom compliance: based on ACTUAL evaluations, not fixtures
     ep = run.counts.get("axiom_pass", 0)
     ef = run.counts.get("axiom_fail", 0)
-    ena = run.counts.get("axiom_not_applicable", 0)
     etot = run.counts.get("axiom_evaluations", 0)
     applicable = ep + ef
     s.axiom_compliance_pct = (100.0 * ep / applicable) if applicable else 0.0
@@ -637,7 +636,7 @@ def _stage_release_artifacts(run: VerificationRun, out_dir: str) -> None:
 # ---- report generation ------------------------------------------------------
 
 def _write_reports(run: VerificationRun, out_dir: str,
-                   corpus_results: List[dict]) -> List[str]:
+                   corpus_results: list[dict]) -> list[str]:
     """Write every report, capturing per-file failures instead of raising.
 
     Returns the list of report-generation problems (empty = all written).
@@ -649,7 +648,7 @@ def _write_reports(run: VerificationRun, out_dir: str,
     out.mkdir(parents=True, exist_ok=True)
     scores: Scoring = _compute_metrics(run)
     run.metrics = scores.to_dict()
-    errors: List[str] = []
+    errors: list[str] = []
 
     def _safe(name: str, render) -> None:
         try:
@@ -830,7 +829,7 @@ def _render_regression(run: VerificationRun) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _render_corpus(run: VerificationRun, corpus_results: List[dict]) -> str:
+def _render_corpus(run: VerificationRun, corpus_results: list[dict]) -> str:
     lines = ["# Corpus Integrity Report", "",
              f"Verdict: **{run.verdict}**", "",
              f"Fixtures: {run.counts.get('corpus_fixtures')}  "
@@ -911,7 +910,7 @@ def _fixture_corpus_hash(corpus_dir: str) -> str:
 
 
 def _build_platform_artifact(run: VerificationRun, platform_name: str,
-                             corpus_dir: str) -> Dict[str, Any]:
+                             corpus_dir: str) -> dict[str, Any]:
     """Machine-generated artifact (schema v2) for one platform.
 
     Carries AUTHENTIC execution evidence — every field is recorded from the
@@ -1008,7 +1007,7 @@ def _build_platform_artifact(run: VerificationRun, platform_name: str,
     }
 
 
-def _read_artifact(path: Path) -> Optional[Dict[str, Any]]:
+def _read_artifact(path: Path) -> dict[str, Any] | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -1027,7 +1026,7 @@ _VALID_VERDICTS = {
 }
 
 
-def _validate_artifact(path: Path, data: Any) -> List[str]:
+def _validate_artifact(path: Path, data: Any) -> list[str]:
     """Field-level validation of one artifact for cross-platform aggregation.
 
     Returns a list of problems (empty = valid). Rejects missing/invalid
@@ -1039,7 +1038,7 @@ def _validate_artifact(path: Path, data: Any) -> List[str]:
     artifact to the trusted GitHub Actions execution context of the current
     run.
     """
-    probs: List[str] = []
+    probs: list[str] = []
     name = path.name
 
     def bad(msg: str) -> None:
@@ -1235,7 +1234,7 @@ def _trusted_ci_context(env) -> tuple:
 
 def _validate_provenance(path: Path, data: Any, env=None, *,
                          attestation_runner=None,
-                         api_fetcher=None) -> List[str]:
+                         api_fetcher=None) -> list[str]:
     """Authenticate the ORIGIN of one CI-context artifact.
 
     Returns provenance problems (empty = provenance authenticated). An
@@ -1261,7 +1260,7 @@ def _validate_provenance(path: Path, data: Any, env=None, *,
     """
     if env is None:
         env = os.environ
-    probs: List[str] = []
+    probs: list[str] = []
     name = path.name
     label = data.get("platform")
 
@@ -1341,9 +1340,9 @@ def _validate_provenance(path: Path, data: Any, env=None, *,
 
 
 def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
-                                artifacts_dir: Optional[str],
+                                artifacts_dir: str | None,
                                 self_platform: bool = False,
-                                own_artifact_dir: Optional[str] = None,
+                                own_artifact_dir: str | None = None,
                                 attestation_runner=None,
                                 api_fetcher=None,
                                 ) -> None:
@@ -1404,11 +1403,11 @@ def _stage_platform_aggregation(run: VerificationRun, out_dir: str,
             encoding="utf-8")
 
     # --- read + validate every artifact on disk -----------------------------
-    present: Dict[str, Dict[str, Any]] = {}
-    label_probs: Dict[str, List[str]] = {}
-    problems: List[str] = []
+    present: dict[str, dict[str, Any]] = {}
+    label_probs: dict[str, list[str]] = {}
+    problems: list[str] = []
 
-    def _reject(label: Optional[str], msg: str) -> None:
+    def _reject(label: str | None, msg: str) -> None:
         problems.append(msg)
         if label in REQUIRED_PLATFORMS:
             label_probs.setdefault(label, []).append(msg)
@@ -1681,9 +1680,9 @@ def _run_stage(run: VerificationRun, stage_name: str, fn, *args, **kwargs):
 
 
 def run_gate(corpus_dir: str, out_dir: str, strict: bool = True,
-             artifacts_dir: Optional[str] = None,
+             artifacts_dir: str | None = None,
              self_platform: bool = False,
-             own_artifact_dir: Optional[str] = None,
+             own_artifact_dir: str | None = None,
              attestation_runner=None,
              api_fetcher=None) -> VerificationRun:
     run = VerificationRun(
@@ -1748,7 +1747,7 @@ def run_gate(corpus_dir: str, out_dir: str, strict: bool = True,
     return run
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="crochet_checker.verify")
     ap.add_argument("--strict", action="store_true", help="strict release gate (non-zero on any failure)")
     ap.add_argument("--corpus", default="tests/verification/fixtures",

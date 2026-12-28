@@ -8,7 +8,6 @@ verifies it without any code changes.
 
 from __future__ import annotations
 
-from typing import Optional
 
 from .axioms import CROCHET, GENERIC
 from .types import Axiom
@@ -30,7 +29,7 @@ def list_crafts() -> list[str]:
     return sorted(_REGISTRY.keys())
 
 
-def get_axiom_set(craft: str, dsl_axioms: Optional[list[Axiom]] = None) -> list[Axiom]:
+def get_axiom_set(craft: str, dsl_axioms: list[Axiom] | None = None) -> list[Axiom]:
     """Return the axioms to run: generic (always) + craft set + any DSL axioms."""
     axioms: list[Axiom] = list(GENERIC) + get_builtin_set(craft)
     if dsl_axioms:

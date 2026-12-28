@@ -11,7 +11,7 @@ single round/row list) -- where each step records the base loops it works into
 from __future__ import annotations
 
 import re
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
 from .types import PatternTrace, PieceTrace, TraceStep
@@ -23,7 +23,7 @@ _MAGIC = {"magic_ring"}
 _FOUNDATION_TARGETS = {"foundation", "foundation_chain", "join"}
 
 
-def _parse_stated(source: str) -> Optional[int]:
+def _parse_stated(source: str) -> int | None:
     """Best-effort extraction of a written stitch count such as '(18)'.
 
     We take the last parenthesised integer on the line; that is the conventional
@@ -41,7 +41,7 @@ def _parse_stated(source: str) -> Optional[int]:
         return None
 
 
-def _chain_heuristic(source: str) -> Optional[int]:
+def _chain_heuristic(source: str) -> int | None:
     """A foundation that begins with a chain, e.g. 'ch 20, sl st to join'."""
     if not source:
         return None
@@ -74,7 +74,7 @@ def _count_ops(instructions: Iterable) -> tuple[int, int]:
     return inc, dec
 
 
-def _expand(instructions: Iterable, prev: Optional[int]) -> tuple[int, int]:
+def _expand(instructions: Iterable, prev: int | None) -> tuple[int, int]:
     """Expand a step's instructions into (produced, consumed).
 
     Mirrors the production/consumption logic used by the rest of the checker so
@@ -96,7 +96,6 @@ def _expand(instructions: Iterable, prev: Optional[int]) -> tuple[int, int]:
             continue
         for op in getattr(inst, "operations", []) or []:
             st = getattr(op, "stitch_type", None)
-            value = getattr(st, "value", "")
             target = getattr(op, "into_stitch", None)
             count = op.count or 1
             if target == "foundation":
@@ -123,7 +122,7 @@ def _expand(instructions: Iterable, prev: Optional[int]) -> tuple[int, int]:
 
 def _piece_steps(items: list, is_round: bool, construction: str) -> list[TraceStep]:
     steps: list[TraceStep] = []
-    prev: Optional[int] = None
+    prev: int | None = None
     for i, item in enumerate(items):
         produced, consumed = _expand(item.instructions, prev)
         inc, dec = _count_ops(item.instructions)

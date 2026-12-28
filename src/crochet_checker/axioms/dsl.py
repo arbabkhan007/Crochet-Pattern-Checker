@@ -31,7 +31,8 @@ from __future__ import annotations
 import ast
 import operator
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any
+from collections.abc import Callable
 
 from .types import (
     AxiomResult,
@@ -291,9 +292,9 @@ class DslAxiom:
     severity: AxiomSeverity
     forall: str  # "step" | "trace"
     assert_expr: str
-    where: Optional[str] = None
-    _assert_ast: Optional[ast.Expression] = field(default=None, repr=False)
-    _where_ast: Optional[ast.Expression] = field(default=None, repr=False)
+    where: str | None = None
+    _assert_ast: ast.Expression | None = field(default=None, repr=False)
+    _where_ast: ast.Expression | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._assert_ast = ast.parse(self.assert_expr, mode="eval")  # noqa: S307

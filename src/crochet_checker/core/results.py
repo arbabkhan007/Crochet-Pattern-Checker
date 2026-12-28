@@ -9,7 +9,7 @@ returns the same shape.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from crochet_checker.verification.models import EngineTrace, Finding
 
@@ -20,12 +20,12 @@ class VerificationResult:
 
     pattern_id: str
     status: str
-    trace: Optional[EngineTrace] = None
-    findings: List[Finding] = field(default_factory=list)
+    trace: EngineTrace | None = None
+    findings: list[Finding] = field(default_factory=list)
     engine_version: str = ""
 
     @classmethod
-    def from_trace(cls, trace: EngineTrace) -> "VerificationResult":
+    def from_trace(cls, trace: EngineTrace) -> VerificationResult:
         return cls(
             pattern_id=trace.pattern_id,
             status=trace.status,
@@ -39,7 +39,7 @@ class VerificationResult:
         """True only on an explicit verified pass (never on incomplete)."""
         return self.status == "VERIFIED_PASS"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "pattern_id": self.pattern_id,
             "status": self.status,

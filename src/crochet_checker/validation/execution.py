@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from ..model.instruction import Instruction, ParsedOperation
 from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION, StitchType

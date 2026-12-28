@@ -16,12 +16,12 @@ proof of correctness, and the deterministic engine remains authoritative.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 _LOC_RE = re.compile(r"\b(r\d+|row\s*\d+|line\s*\d+)\b", re.IGNORECASE)
 
 
-def _location_key(finding: Dict[str, Any]) -> str:
+def _location_key(finding: dict[str, Any]) -> str:
     """Normalize a finding's source location for matching."""
     location = str(finding.get("location") or "")
     line = finding.get("line_number")
@@ -36,24 +36,24 @@ def _location_key(finding: Dict[str, Any]) -> str:
     return location.lower()[:80] or "document"
 
 
-def _issue_key(finding: Dict[str, Any]) -> str:
+def _issue_key(finding: dict[str, Any]) -> str:
     code = finding.get("issue_code") or finding.get("category") or ""
     return str(code).strip().lower() or "unspecified"
 
 
-def _value_claim(finding: Dict[str, Any]) -> Tuple[Any, Any]:
+def _value_claim(finding: dict[str, Any]) -> tuple[Any, Any]:
     return (finding.get("expected_count"), finding.get("actual_count"))
 
 
-def build_consensus(role_outcomes: Dict[str, Any]) -> Dict[str, Any]:
+def build_consensus(role_outcomes: dict[str, Any]) -> dict[str, Any]:
     """Build a consensus summary from per-role outcomes.
 
     Only roles with ``status == "completed"`` contribute findings. Roles that
     failed or were unavailable are listed with their actual status and error.
     """
-    executed: Dict[str, Any] = {}
-    failed: List[Dict[str, str]] = []
-    unavailable: List[Dict[str, str]] = []
+    executed: dict[str, Any] = {}
+    failed: list[dict[str, str]] = []
+    unavailable: list[dict[str, str]] = []
     for role, outcome in role_outcomes.items():
         if not isinstance(outcome, dict):
             continue
@@ -72,7 +72,7 @@ def build_consensus(role_outcomes: Dict[str, Any]) -> Dict[str, Any]:
             )
 
     # --- Match findings by (issue type, source location) -------------------
-    clusters: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    clusters: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for role, outcome in executed.items():
         for finding in outcome.get("findings", []):
             if not isinstance(finding, dict):
@@ -82,8 +82,8 @@ def build_consensus(role_outcomes: Dict[str, Any]) -> Dict[str, Any]:
                 {"role": role, **finding}
             )
 
-    agreements: List[Dict[str, Any]] = []
-    disagreements: List[Dict[str, Any]] = []
+    agreements: list[dict[str, Any]] = []
+    disagreements: list[dict[str, Any]] = []
     for (issue, location), members in sorted(clusters.items()):
         roles = sorted({m["role"] for m in members})
         if len(roles) >= 2:
@@ -92,8 +92,8 @@ def build_consensus(role_outcomes: Dict[str, Any]) -> Dict[str, Any]:
                  "roles": roles, "support": len(roles)}
             )
     # Same location claimed with DIFFERENT issue codes by different roles.
-    issues_by_loc: Dict[str, set] = {}
-    roles_by_loc: Dict[str, set] = {}
+    issues_by_loc: dict[str, set] = {}
+    roles_by_loc: dict[str, set] = {}
     for (issue, location), members in clusters.items():
         issues_by_loc.setdefault(location, set()).add(issue)
         roles_by_loc.setdefault(location, set()).update(
@@ -108,7 +108,7 @@ def build_consensus(role_outcomes: Dict[str, Any]) -> Dict[str, Any]:
                  "roles": sorted(roles_by_loc[location])}
             )
     # Same location, same issue, conflicting value claims.
-    loc_values: Dict[str, Dict[str, set]] = {}
+    loc_values: dict[str, dict[str, set]] = {}
     for role, outcome in executed.items():
         for finding in outcome.get("findings", []):
             if not isinstance(finding, dict):

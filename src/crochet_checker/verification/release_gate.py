@@ -9,7 +9,6 @@ never hidden by an incomplete check.
 
 from __future__ import annotations
 
-from typing import Optional
 
 from crochet_checker.verification.models import FinalVerdict
 from crochet_checker.verification.verify import run_gate
@@ -19,7 +18,7 @@ def release_gate(
     corpus_dir: str,
     out_dir: str,
     strict: bool = True,
-    artifacts_dir: Optional[str] = None,
+    artifacts_dir: str | None = None,
     self_platform: bool = False,
 ) -> FinalVerdict:
     """Run the verification gate and return the final machine verdict.

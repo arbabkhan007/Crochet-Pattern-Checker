@@ -7,7 +7,6 @@ fit, or the accuracy of a physically made item.
 
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 from pathlib import Path
 import re
@@ -444,7 +443,7 @@ def audit_publication_quality(
         "pdf_sha256": pdf_sha256,
         "pair_sha256": (
             hashlib.sha256(
-                f"{source_sha256}\0{pdf_sha256}\0CPC-FOUR-LAYER-1".encode("utf-8")
+                f"{source_sha256}\0{pdf_sha256}\0CPC-FOUR-LAYER-1".encode()
             ).hexdigest()
             if pdf_sha256
             else None

@@ -8,15 +8,15 @@ only accepted if the canonical engine confirms it.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from crochet_checker.verification.engine import verify_text
 
 
 def challenge_findings(
-    proposed_corrections: List[str],
+    proposed_corrections: list[str],
     pid: str = "pattern",
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Recheck proposed corrections through the deterministic engine.
 
     Each proposed correction (pattern text) is verified independently. A
@@ -24,7 +24,7 @@ def challenge_findings(
     ``VERIFIED_PASS``; otherwise it is rejected with the engine's status.
     AI-proposed corrections are never trusted without recalculation.
     """
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     for i, correction in enumerate(proposed_corrections):
         trace = verify_text(correction, pid=f"{pid}-correction-{i}")
         results.append(

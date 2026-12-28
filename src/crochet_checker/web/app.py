@@ -78,6 +78,15 @@ class _RateLimiter:
             return False
         window.append(now)
         self._hits[key] = window
+        if len(self._hits) > 10000:
+            # Bound memory: evict keys with no hits in the current window
+            # (Round-17 audit: the dict otherwise grows with distinct IPs).
+            stale = [
+                k for k, ts in self._hits.items()
+                if not ts or now - ts[-1] >= 60.0
+            ]
+            for stale_key in stale:
+                del self._hits[stale_key]
         return True
 
 

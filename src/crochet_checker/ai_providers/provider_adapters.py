@@ -14,7 +14,8 @@ import time
 from dataclasses import dataclass, field
 from datetime import timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -301,7 +302,7 @@ class ProviderCatalog:
     configuration_issues: list[str] = field(default_factory=list)
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> "ProviderCatalog":
+    def from_env(cls, env: Mapping[str, str] | None = None) -> ProviderCatalog:
         source = os.environ if env is None else env
         issues: list[str] = []
         temperature_raw = source.get("CROCHET_PROVIDER_TEMPERATURE", "").strip()

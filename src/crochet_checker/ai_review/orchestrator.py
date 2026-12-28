@@ -23,7 +23,8 @@ import asyncio
 import json
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
+from collections.abc import Sequence
 
 from crochet_checker.ai_review.consensus import build_consensus
 from crochet_checker.ai_review.evidence_schema import build_evidence_package
@@ -33,7 +34,7 @@ from crochet_checker.verification.models import EngineTrace
 PROMPT_VERSION = "ai-review-prompt-v1"
 
 # Each role gets its own explicit prompt and responsibility (spec §12).
-ROLE_PROMPTS: Dict[str, str] = {
+ROLE_PROMPTS: dict[str, str] = {
     "stitch_arithmetic_auditor": (
         "You are the Stitch Arithmetic Auditor. Independently audit every "
         "stitch count, repeat expansion, increase/decrease calculation and "
@@ -98,7 +99,7 @@ ROLE_PROMPTS: Dict[str, str] = {
 }
 
 # Role -> scoring category for attributing AI findings (supplementary only).
-ROLE_CATEGORY: Dict[str, str] = {
+ROLE_CATEGORY: dict[str, str] = {
     "stitch_arithmetic_auditor": "stitch_arithmetic",
     "parser_instruction_auditor": "instruction_clarity",
     "construction_assembly_auditor": "construction_assembly",
@@ -116,14 +117,14 @@ async def _run_single_role(
     role: str,
     provider: Any,
     adapter: Any,
-    evidence: Dict[str, Any],
+    evidence: dict[str, Any],
     pattern_text: str,
     prompt_version: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Execute ONE reviewer role independently and record the actual result."""
     provider_id = getattr(provider, "provider_id", "unknown-provider")
     model = getattr(provider, "model", None) or "unknown-model"
-    outcome: Dict[str, Any] = {
+    outcome: dict[str, Any] = {
         "role": role,
         "provider_id": provider_id,
         "model": model,
@@ -186,9 +187,9 @@ async def _run_single_role(
 
 
 def _independence_report(
-    roles: Dict[str, Dict[str, Any]],
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    roles: dict[str, dict[str, Any]],
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Honest multi-model independence accounting (V2 P1).
 
     A single model that performs ten roles is reported as ONE distinct model
@@ -245,7 +246,7 @@ def _independence_report(
         "multiple roles is ONE distinct model with multiple executions — "
         "never multiple independent AI systems."
     )
-    report: Dict[str, Any] = {
+    report: dict[str, Any] = {
         "roles_total": len(REVIEWER_ROLES),
         "roles_executed": len(attempted),
         "roles_completed": len(completed),
@@ -301,12 +302,12 @@ def _independence_report(
 async def run_ai_review(
     pattern_text: str,
     trace: EngineTrace | None = None,
-    semantic_findings: List[Any] | None = None,
-    providers: Optional[Sequence[Any]] = None,
-    adapters: Optional[Dict[str, Any]] = None,
+    semantic_findings: list[Any] | None = None,
+    providers: Sequence[Any] | None = None,
+    adapters: dict[str, Any] | None = None,
     prompt_version: str = PROMPT_VERSION,
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Run the multi-AI review workflow for one pattern.
 
     All ten roles execute independently (own prompt, own provider call, own
@@ -422,12 +423,12 @@ async def run_ai_review(
 def run_ai_review_sync(
     pattern_text: str,
     trace: EngineTrace | None = None,
-    semantic_findings: List[Any] | None = None,
-    providers: Optional[Sequence[Any]] = None,
-    adapters: Optional[Dict[str, Any]] = None,
+    semantic_findings: list[Any] | None = None,
+    providers: Sequence[Any] | None = None,
+    adapters: dict[str, Any] | None = None,
     prompt_version: str = PROMPT_VERSION,
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Synchronous wrapper around :func:`run_ai_review`."""
     return asyncio.run(
         run_ai_review(

@@ -6,7 +6,8 @@ import difflib
 import hashlib
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .history import ConsensusHistoryStore
 from .orchestrator import ConsensusRunner, DEFAULT_REVIEW_ROLES

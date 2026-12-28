@@ -21,9 +21,9 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from crochet_checker.verification.engine import verify_text
 
@@ -46,9 +46,9 @@ class EntryCheck:
     parity: bool = False
     detail: str = ""
     engine_status: str = ""
-    output: Optional[Dict[str, Any]] = None
+    output: dict[str, Any] | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "entry_point": self.name,
             "executed": self.executed,
@@ -58,7 +58,7 @@ class EntryCheck:
         }
 
 
-def _reference_trace(text: str) -> Dict[str, Any]:
+def _reference_trace(text: str) -> dict[str, Any]:
     return verify_text(text, pid="entry-point-reference").to_dict()
 
 
@@ -206,7 +206,7 @@ def check_pdf_extraction(text: str) -> EntryCheck:
     )
 
 
-def _build_sample_pdf(text: str) -> Optional[bytes]:
+def _build_sample_pdf(text: str) -> bytes | None:
     """Create a small PDF containing ``text``. Returns None if no backend."""
     try:
         from reportlab.lib.pagesizes import letter
@@ -308,11 +308,11 @@ _CHECKERS = {
 
 def check_entry_points(
     text: str = SAMPLE_PATTERN,
-    only: Optional[List[str]] = None,
-) -> List[EntryCheck]:
+    only: list[str] | None = None,
+) -> list[EntryCheck]:
     """Execute every required entry point and compare complete outputs."""
     names = list(only) if only else list(REQUIRED_ENTRY_POINTS)
-    results: List[EntryCheck] = []
+    results: list[EntryCheck] = []
     for name in names:
         checker = _CHECKERS.get(name)
         if checker is None:
@@ -332,8 +332,8 @@ def check_entry_points(
 
 
 def unexecuted_entry_points(
-    results: Optional[List[EntryCheck]] = None,
-) -> List[str]:
+    results: list[EntryCheck] | None = None,
+) -> list[str]:
     """Names of required entry points that did not execute with parity."""
     checks = results if results is not None else check_entry_points()
     return [c.name for c in checks if not (c.executed and c.parity)]

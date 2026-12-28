@@ -21,10 +21,10 @@ Corrected guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Sequence
+from collections.abc import Sequence
 
 # Spec §15 weights.
-WEIGHTS: Dict[str, int] = {
+WEIGHTS: dict[str, int] = {
     "stitch_arithmetic": 30,
     "instruction_clarity": 15,
     "construction_assembly": 15,
@@ -37,7 +37,7 @@ WEIGHTS: Dict[str, int] = {
 # Explicit severity caps (spec §15: "Apply severity-based score caps for
 # critical defects"). A critical confirmed stitch-count error caps the total
 # at 49; an ordinary confirmed error at 74; warnings at 89.
-SEVERITY_CAPS: Dict[str, float] = {
+SEVERITY_CAPS: dict[str, float] = {
     "critical_error": 49.0,
     "error": 74.0,
     "warning": 89.0,
@@ -105,14 +105,14 @@ class PatternScore:
     critical stitch defects.
     """
 
-    category_scores: Dict[str, float] = field(default_factory=dict)
-    category_assessed: Dict[str, bool] = field(default_factory=dict)
-    deductions: List[str] = field(default_factory=list)
+    category_scores: dict[str, float] = field(default_factory=dict)
+    category_assessed: dict[str, bool] = field(default_factory=dict)
+    deductions: list[str] = field(default_factory=list)
     total: float = 0.0
     verdict: str = "INSUFFICIENT_INFORMATION"
     confidence: str = "low"
     coverage: str = "none"
-    unassessed_categories: List[str] = field(default_factory=list)
+    unassessed_categories: list[str] = field(default_factory=list)
     severity_cap_applied: str = "none"
     physical_testing: str = "NOT_PERFORMED (excluded from assessment)"
     # V2 coverage disclosure: assessed count, assessed weight %, earned marks,
@@ -165,15 +165,15 @@ def score_pattern(
     failed verification).
     """
     assessed = set(assessed_categories or [])
-    scores: Dict[str, float] = {}
-    deductions: List[str] = []
-    assessed_flags: Dict[str, bool] = {}
+    scores: dict[str, float] = {}
+    deductions: list[str] = []
+    assessed_flags: dict[str, bool] = {}
 
     # Partition findings into their own category buckets. Supplementary (AI)
     # findings never deduct; propagated consequences never deduct (their root
     # cause deducts once) but are logged so locations stay visible.
-    by_category: Dict[str, List[object]] = {c: [] for c in WEIGHTS}
-    unattributed_propagated: List[object] = []
+    by_category: dict[str, list[object]] = {c: [] for c in WEIGHTS}
+    unattributed_propagated: list[object] = []
     for f in findings:
         if _is_supplementary(f):
             continue

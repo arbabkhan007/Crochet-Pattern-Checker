@@ -222,7 +222,6 @@ class StitchConsumer:
         )
         if space_match:
             stitch_count = int(space_match.group(1))
-            space_size = int(space_match.group(3))
             return self.consume_space(canvas, "ch_sp", stitch_count)
 
         # Default: consume single stitch

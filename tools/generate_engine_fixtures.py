@@ -6,7 +6,6 @@ from the INDEPENDENT reference verifier, never from the canonical engine.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from crochet_checker.verification.fixtures import generate_fixture, save_fixture

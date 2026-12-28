@@ -24,14 +24,12 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
 
 from crochet_checker.verification.fixtures import load_fixture
 from crochet_checker.verification.engine import verify_text
 from crochet_checker.verification.models import (
     AXIOM_VERSION,
     ENGINE_VERSION,
-    FinalVerdict,
 )
 
 MACHINE_VERIFIED_PASS = "MACHINE_VERIFIED_PASS"
@@ -50,8 +48,8 @@ class FixtureCheck:
     status: str          # PASS / FAIL / NOT_VERIFIED
     expected_status: str
     actual_status: str
-    expected_ending: Optional[int]
-    actual_ending: Optional[int]
+    expected_ending: int | None
+    actual_ending: int | None
     detail: str = ""
 
 
@@ -60,9 +58,9 @@ class ConsistencyReport:
     timestamp: str
     engine_version: str
     axiom_version: str
-    checks: List[FixtureCheck] = field(default_factory=list)
+    checks: list[FixtureCheck] = field(default_factory=list)
     verdict: str = ""
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -102,7 +100,7 @@ def _verify_fixture(path: Path) -> FixtureCheck:
     act_status = tr.status
     act_ending = tr.ending_count
 
-    diffs: List[str] = []
+    diffs: list[str] = []
     if act_status != exp_status:
         diffs.append(f"status exp={exp_status} got={act_status}")
     if act_ending != exp_ending:
@@ -203,7 +201,7 @@ def write_markdown(report: ConsistencyReport) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_report(corpus_dir: str, out_dir: Optional[str] = None) -> ConsistencyReport:
+def build_report(corpus_dir: str, out_dir: str | None = None) -> ConsistencyReport:
     report = run(corpus_dir)
     if out_dir:
         out = Path(out_dir)
@@ -215,9 +213,9 @@ def build_report(corpus_dir: str, out_dir: Optional[str] = None) -> ConsistencyR
     return report
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     corpus = "tests/verification/fixtures"
-    out: Optional[str] = "reports/engine_consistency"
+    out: str | None = "reports/engine_consistency"
     args = argv or sys.argv[1:]
     i = 0
     while i < len(args):

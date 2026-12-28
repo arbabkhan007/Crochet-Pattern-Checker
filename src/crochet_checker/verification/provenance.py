@@ -48,7 +48,7 @@ import re
 import subprocess
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # GitHub Actions OIDC issuer (certificate `issuer` field).
 ATTESTATION_OIDC_ISSUER = "https://token.actions.githubusercontent.com"
@@ -87,7 +87,7 @@ def origin_record_path(artifact_path) -> Path:
     return p.parent / ("origin-" + p.name[len("platform-"):])
 
 
-def build_origin_record(env) -> Dict[str, Any]:
+def build_origin_record(env) -> dict[str, Any]:
     """Build the origin record of THIS job run.
 
     Every field is copied DIRECTLY from the runner-provided GitHub Actions
@@ -116,7 +116,7 @@ def expected_job_name(label: str) -> str:
     return f"Machine verification gate ({PLATFORM_RUNNER_LABELS[label]})"
 
 
-def parse_run_invocation(uri: str) -> Tuple[Optional[str], Optional[str]]:
+def parse_run_invocation(uri: str) -> tuple[str | None, str | None]:
     """Extract (run_id, run_attempt) from a runInvocationURI."""
     m = _RUN_INVOCATION_RE.search(str(uri or ""))
     if not m:
@@ -126,7 +126,7 @@ def parse_run_invocation(uri: str) -> Tuple[Optional[str], Optional[str]]:
 
 # ---- default external calls (replaced by injected fakes in tests) ---------
 
-def _default_attestation_runner(cmd: List[str], env) -> Tuple[int, str, str]:
+def _default_attestation_runner(cmd: list[str], env) -> tuple[int, str, str]:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, env=env,
                               timeout=120)
@@ -135,7 +135,7 @@ def _default_attestation_runner(cmd: List[str], env) -> Tuple[int, str, str]:
         return 127, "", f"{type(exc).__name__}: {exc}"
 
 
-def _default_api_fetcher(url: str, token: str) -> Tuple[int, str]:
+def _default_api_fetcher(url: str, token: str) -> tuple[int, str]:
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
@@ -151,8 +151,8 @@ def _default_api_fetcher(url: str, token: str) -> Tuple[int, str]:
 # ---- attestation verification (GitHub-supported, cryptographic) ------------
 
 def verify_attestation(file_path, env, *, runner=None,
-                       subject_digest: Optional[str] = None,
-                       ) -> Tuple[List[str], Optional[Dict[str, Any]]]:
+                       subject_digest: str | None = None,
+                       ) -> tuple[list[str], dict[str, Any] | None]:
     """Verify the GitHub-signed attestation of ONE file and enforce policy.
 
     Runs ``gh attestation verify <file> --repo <repo> --signer-workflow
@@ -179,7 +179,6 @@ def verify_attestation(file_path, env, *, runner=None,
 
     Returns (problems, certificate-or-None).
     """
-    problems: List[str] = []
     path = Path(file_path)
     env = env or {}
     runner = runner or _default_attestation_runner
@@ -220,7 +219,7 @@ def verify_attestation(file_path, env, *, runner=None,
         return ([f"{name}: gh attestation verify returned no verified "
                  "attestations"], None)
 
-    failures: List[str] = []
+    failures: list[str] = []
     for entry in results:
         problems_this = _enforce_attestation_policy(
             entry, name, env, server, repo, sha, run_id, run_attempt, digest)
@@ -234,8 +233,8 @@ def verify_attestation(file_path, env, *, runner=None,
 
 
 def _enforce_attestation_policy(entry, name, env, server, repo, sha,
-                                run_id, run_attempt, digest) -> List[str]:
-    problems: List[str] = []
+                                run_id, run_attempt, digest) -> list[str]:
+    problems: list[str] = []
     if not isinstance(entry, dict):
         return [f"{name}: malformed attestation verification entry"]
     vr = entry.get("verificationResult") or {}
@@ -320,8 +319,8 @@ def _enforce_attestation_policy(entry, name, env, server, repo, sha,
 
 # ---- trusted GitHub Actions run metadata (server-side, not self-reported) --
 
-def fetch_run_metadata(env, *, fetcher=None) -> Tuple[Optional[Dict[str, Any]],
-                                                       Optional[str]]:
+def fetch_run_metadata(env, *, fetcher=None) -> tuple[dict[str, Any] | None,
+                                                       str | None]:
     """Fetch the trusted server-side metadata of the CURRENT workflow run.
 
     Uses the GitHub REST API with the workflow's own GITHUB_TOKEN:
@@ -368,8 +367,8 @@ def fetch_run_metadata(env, *, fetcher=None) -> Tuple[Optional[Dict[str, Any]],
             "run_id": run_id, "run_attempt": run_attempt}, None
 
 
-def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
-                                ) -> List[str]:
+def verify_trusted_run_metadata(label: str, env, metadata: dict[str, Any],
+                                ) -> list[str]:
     """Bind the platform evidence to its ACTUAL matrix job via server-side
     run metadata (never via self-reported artifact fields).
 
@@ -378,7 +377,7 @@ def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
     failure — absence of identity evidence is never accepted as a match,
     and ambiguous (duplicate) job or artifact records are rejected.
     """
-    problems: List[str] = []
+    problems: list[str] = []
     env = env or {}
     sha = str(env.get("GITHUB_SHA") or "")
     run_id = str(env.get("GITHUB_RUN_ID") or "")
@@ -512,7 +511,7 @@ def verify_trusted_run_metadata(label: str, env, metadata: Dict[str, Any],
 
 def authenticate_artifact_origin(label: str, artifact_path, env, *,
                                  attestation_runner=None,
-                                 api_fetcher=None) -> List[str]:
+                                 api_fetcher=None) -> list[str]:
     """Authenticate the ORIGIN of one platform artifact.
 
     Full chain (every link must hold; any failure is a rejection):
@@ -530,7 +529,7 @@ def authenticate_artifact_origin(label: str, artifact_path, env, *,
     Returns a list of problems (empty = origin authenticated). A self-reported
     job_id or runner OS inside the artifact JSON is never accepted as proof.
     """
-    problems: List[str] = []
+    problems: list[str] = []
     env = env or {}
     artifact_path = Path(artifact_path)
     env = dict(env)
@@ -564,7 +563,7 @@ def authenticate_artifact_origin(label: str, artifact_path, env, *,
             problems.append(f"{opath.name}: unparseable origin record: {exc}")
     if isinstance(origin, dict):
         want_os = RUNNER_OS_VALUES[label]
-        origin_problems: List[str] = []
+        origin_problems: list[str] = []
 
         def bad(msg: str) -> None:
             origin_problems.append(f"{opath.name}: {msg}")

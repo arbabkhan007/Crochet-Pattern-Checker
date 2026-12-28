@@ -9,7 +9,6 @@ and the independent reference verifier repeatedly and compare normalized outputs
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List
 
 from .engine import verify_text
 from .reference import verify_independent
@@ -18,16 +17,16 @@ from .reference import verify_independent
 @dataclass
 class DeterminismResult:
     consistent: bool
-    engine_endings: List[int] = field(default_factory=list)
-    engine_statuses: List[str] = field(default_factory=list)
-    reference_endings: List[int] = field(default_factory=list)
+    engine_endings: list[int] = field(default_factory=list)
+    engine_statuses: list[str] = field(default_factory=list)
+    reference_endings: list[int] = field(default_factory=list)
     detail: str = ""
 
 
 def check_determinism(text: str, reps: int = 3) -> DeterminismResult:
-    engine_endings: List[int] = []
-    engine_statuses: List[str] = []
-    ref_endings: List[int] = []
+    engine_endings: list[int] = []
+    engine_statuses: list[str] = []
+    ref_endings: list[int] = []
     for _ in range(reps):
         t = verify_text(text, pid="det")
         engine_endings.append(t.ending_count)

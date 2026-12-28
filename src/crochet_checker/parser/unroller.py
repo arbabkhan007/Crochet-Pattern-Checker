@@ -141,7 +141,6 @@ class Unroller:
 
         for match in stitch_pattern.finditer(unrolled):
             count = int(match.group(1))
-            stitch_type = match.group(2).lower()
 
             # Check glossary for special stitches
             if glossary and match.group(0) in glossary:

@@ -16,7 +16,6 @@ explicitly as unverified (never claimed unified).
 from __future__ import annotations
 
 import re
-from typing import List, Optional
 
 from .models import (
     ENGINE_VERSION,
@@ -27,7 +26,7 @@ from .models import (
     Status,
     TraceStep,
 )
-from .operations import get_operation, OpClass
+from .operations import get_operation
 from .parser import MAX_EXPANDED_STEPS, ParseError, Pattern, Round, Step, parse_pattern
 
 
@@ -95,9 +94,9 @@ def _round_key(rnd) -> str:
 
 
 def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> EngineTrace:
-    findings: List[Finding] = []
-    all_steps: List[TraceStep] = []
-    round_summaries: List[dict] = []
+    findings: list[Finding] = []
+    all_steps: list[TraceStep] = []
+    round_summaries: list[dict] = []
     prev_ending = 0
     fid = 0
     deficient: set = set()  # round keys that have produced an error finding (root-cause sources)
@@ -111,7 +110,7 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
         available = 0 if is_piece_start else prev_ending
         start_available = available
         produced = 0
-        round_steps: List[TraceStep] = []
+        round_steps: list[TraceStep] = []
         parsed_count = len(rnd.steps)
         consume_total = 0
         underflow = False
@@ -122,7 +121,6 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
             consume, produce, unsupported, err = _step_semantics(step, is_foundation)
             source = f"{rkey}:op{i}"
             status = "OK"
-            root_ids: List[str] = []
 
             if unsupported:
                 unsupported_in_round = True
@@ -269,7 +267,7 @@ def execute_pattern(pattern: Pattern, engine_version: str = ENGINE_VERSION) -> E
     return trace
 
 
-def _base_status(trace: EngineTrace, summaries: List[dict]) -> str:
+def _base_status(trace: EngineTrace, summaries: list[dict]) -> str:
     """Status derived from execution evidence only (no axioms yet)."""
     if any(s.get("unsupported") for s in summaries):
         return Status.UNSUPPORTED.value
@@ -280,7 +278,7 @@ def _base_status(trace: EngineTrace, summaries: List[dict]) -> str:
     return Status.VERIFIED_PASS.value
 
 
-def _derive_status(trace: EngineTrace, summaries: List[dict]) -> str:
+def _derive_status(trace: EngineTrace, summaries: list[dict]) -> str:
     base = _base_status(trace, summaries)
     if base != Status.VERIFIED_PASS.value:
         # Execution failure: a base error that also violates an axiom is reported as
@@ -295,8 +293,8 @@ def _derive_status(trace: EngineTrace, summaries: List[dict]) -> str:
     return Status.VERIFIED_PASS.value
 
 
-def _evaluate_axioms(trace: EngineTrace, summaries: List[dict], pattern: Pattern) -> List[AxiomResult]:
-    results: List[AxiomResult] = []
+def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern) -> list[AxiomResult]:
+    results: list[AxiomResult] = []
     av = ENGINE_VERSION
 
     def add(aid, status, evidence="", **kw):
@@ -463,7 +461,7 @@ _FOUNDATION_LINE_RE = re.compile(
     r"^foundation(?:\s+(?:chain|row|round))?\s*[:\-]?\s*ch\s*(\d+)\b", re.IGNORECASE)
 
 
-def _ordinal_chain_skip(src: str) -> Optional[int]:
+def _ordinal_chain_skip(src: str) -> int | None:
     """Chains skipped before the first worked stitch, from an ordinal
     target such as "2nd ch from hook" or "third ch from hook".
 
@@ -485,7 +483,7 @@ def _ordinal_chain_skip(src: str) -> Optional[int]:
     return None
 
 
-def _foundation_preamble(text: str) -> Optional[tuple]:
+def _foundation_preamble(text: str) -> tuple | None:
     """A standalone "Foundation: Ch N ..." line before Round/Row 1.
 
     Returns (chain count, stated count) or None. The legacy parser drops
@@ -503,7 +501,7 @@ def _foundation_preamble(text: str) -> Optional[tuple]:
     return None
 
 
-def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
+def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
     """Translate a natural-language pattern (parsed by the legacy CrochetParser)
     into a piece-aware canonical Pattern for this engine.
 
@@ -598,7 +596,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Optional[Pattern]:
                     if getattr(inst, "stated_stitch_count", None) is not None:
                         declared = inst.stated_stitch_count
                         break
-            steps: List[Step] = []
+            steps: list[Step] = []
             produced = 0
             sim_available = available
             foundation_round = None

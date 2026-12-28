@@ -11,7 +11,6 @@ release gate.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List
 
 from .models import AXIOM_VERSION, ENGINE_VERSION, AxiomResult, AxiomStatus
 
@@ -35,7 +34,7 @@ class Axiom:
     formal: str  # precise definition usable as a machine check
 
 
-AXIOMS: List[Axiom] = [
+AXIOMS: list[Axiom] = [
     Axiom("A1", "Stitch conservation",
           "Every operation consumes exactly the number of input stitches its semantics specify; "
           "ending available = starting available - consumed + produced.",
@@ -86,5 +85,5 @@ AXIOMS: List[Axiom] = [
 ]
 
 
-def list_axioms() -> List[Axiom]:
+def list_axioms() -> list[Axiom]:
     return list(AXIOMS)

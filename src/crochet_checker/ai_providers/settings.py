@@ -6,7 +6,7 @@ import math
 import os
 from dataclasses import dataclass
 from math import ceil
-from typing import Mapping
+from collections.abc import Mapping
 
 CORE_REQUIRED_ROLES = ("stitch_arithmetic", "construction_assembly")
 
@@ -77,7 +77,7 @@ class ConsensusSettings:
             )
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> "ConsensusSettings":
+    def from_env(cls, env: Mapping[str, str] | None = None) -> ConsensusSettings:
         source = os.environ if env is None else env
         roles_raw = source.get(
             "CROCHET_REQUIRED_REVIEW_ROLES",

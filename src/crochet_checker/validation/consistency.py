@@ -13,7 +13,6 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from ..model.pattern import Pattern
-from ..model.stitch import StitchType
 from .stitch_counts import Severity, ValidationFinding
 
 
@@ -101,22 +100,15 @@ class ConsistencyValidator:
                                 )
 
     def _check_terminology(self, pattern: Pattern) -> None:
-        """Check for consistent terminology usage."""
-        abbreviations_used: set[str] = set()
+        """Check for consistent terminology usage.
 
-        for inst in pattern.get_all_instructions():
-            for op in inst.operations:
-                if op.stitch_type != StitchType.UNKNOWN:
-                    abbreviations_used.add(op.stitch_type.value)
-
-        # Check for mixed terminology (e.g., both US and UK terms)
-        us_terms = {
-            "single_crochet",
-            "half_double_crochet",
-            "double_crochet",
-            "treble_crochet",
-        }
-        # This would need more sophisticated detection for real UK/US mixing
+        Not implemented: operations are normalised to ``StitchType`` by the
+        parser, so the raw US/UK term each author used is not recoverable
+        here. Tracking raw terms on operations is a prerequisite. (The
+        previous body computed collections and discarded them; removed in
+        the Round-17 audit cleanup.)
+        """
+        return
 
     def _check_structure(self, pattern: Pattern) -> None:
         """Check for structural issues."""

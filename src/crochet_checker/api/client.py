@@ -6,7 +6,7 @@ the same authoritative engine; there is no alternate calculation path.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from crochet_checker.application import review_pattern
 
@@ -15,8 +15,8 @@ async def check_pattern(
     pattern_text: str,
     pid: str = "pattern",
     run_ai: bool = False,
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Asynchronously review one pattern and return the full result dict.
 
     ``min_distinct_models`` is the application-level AI diversity
@@ -34,8 +34,8 @@ def check_pattern_sync(
     pattern_text: str,
     pid: str = "pattern",
     run_ai: bool = False,
-    min_distinct_models: Optional[int] = None,
-) -> Dict[str, Any]:
+    min_distinct_models: int | None = None,
+) -> dict[str, Any]:
     """Synchronously review one pattern and return the full result dict."""
     import asyncio
 

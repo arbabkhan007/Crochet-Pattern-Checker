@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .common import AdvancedFinding, ROUND_HEADER, ROW_HEADER, split_sections
+from .common import AdvancedFinding, ROUND_HEADER, split_sections
 
 _HEIGHT = {"sl st": 0, "sc": 1, "hdc": 2, "dc": 3, "tr": 4, "dtr": 5}
 _REQUIRED_TURN_CHAIN = {

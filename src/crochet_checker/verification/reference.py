@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # INDEPENDENT tokenizer / parser (no shared code with the production parser)
@@ -40,8 +39,8 @@ class RefStep:
 class RefRound:
     rid: str
     kind: str
-    declared_end: Optional[int]
-    steps: List[RefStep] = field(default_factory=list)
+    declared_end: int | None
+    steps: list[RefStep] = field(default_factory=list)
     piece: str = ""
     piece_start: bool = False
 
@@ -49,7 +48,7 @@ class RefRound:
 @dataclass
 class RefPattern:
     pid: str
-    rounds: List[RefRound] = field(default_factory=list)
+    rounds: list[RefRound] = field(default_factory=list)
 
 
 _TOKEN_RE = re.compile(
@@ -74,8 +73,8 @@ _HEADER_RE = re.compile(
 )
 
 
-def _ref_tokenize(text: str) -> List[Tuple[str, str, int]]:
-    tokens: List[Tuple[str, str, int]] = []
+def _ref_tokenize(text: str) -> list[tuple[str, str, int]]:
+    tokens: list[tuple[str, str, int]] = []
     pos = 0
     while pos < len(text):
         m = _TOKEN_RE.match(text, pos)
@@ -112,7 +111,7 @@ def _ref_append(steps, block, repeat, rid):
 
 
 def _ref_parse_body(tokens, pos, end_types, rid, depth):
-    steps: List[RefStep] = []
+    steps: list[RefStep] = []
     n = len(tokens)
     while pos < n:
         kind, value, p = tokens[pos]
@@ -144,7 +143,7 @@ def _ref_parse_body(tokens, pos, end_types, rid, depth):
             name = value
             args: dict = {}
             pos += 1
-            nums: List[int] = []
+            nums: list[int] = []
             while pos < n and tokens[pos][0] == "number":
                 nums.append(int(tokens[pos][1]))
                 pos += 1
@@ -277,23 +276,23 @@ class RefRoundExpectation:
     start: int
     ending: int
     consume_total: int
-    unsupported: List[str] = field(default_factory=list)
+    unsupported: list[str] = field(default_factory=list)
 
 
 @dataclass
 class IndependentResult:
     pattern_id: str
     status: str  # VERIFIED_PASS / VERIFIED_FAIL / UNSUPPORTED / EXECUTION_ERROR
-    rounds: List[RefRoundExpectation] = field(default_factory=list)
+    rounds: list[RefRoundExpectation] = field(default_factory=list)
     ending_count: int = 0
-    unsupported_ops: List[str] = field(default_factory=list)
-    steps: List[RefStepResult] = field(default_factory=list)
-    findings: List[RefFinding] = field(default_factory=list)
+    unsupported_ops: list[str] = field(default_factory=list)
+    steps: list[RefStepResult] = field(default_factory=list)
+    findings: list[RefFinding] = field(default_factory=list)
     declared: dict = field(default_factory=dict)  # rid -> declared ending
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
-def _ref_step(step: RefStep, is_foundation: bool) -> Tuple[int, int, bool, str]:
+def _ref_step(step: RefStep, is_foundation: bool) -> tuple[int, int, bool, str]:
     """Independent semantics. Returns (consume, produce, unsupported, error)."""
     name = step.name
     if name == "mr":
@@ -354,7 +353,7 @@ def verify_independent(text: str, pid: str = "pattern") -> IndependentResult:
         available = 0 if is_piece_start else prev_ending
         produced = 0
         consume_total = 0
-        unsupported: List[str] = []
+        unsupported: list[str] = []
         if rnd.declared_end is not None:
             res.declared[rkey] = rnd.declared_end
         for i, step in enumerate(rnd.steps):
@@ -433,9 +432,9 @@ def verify_independent(text: str, pid: str = "pattern") -> IndependentResult:
     return res
 
 
-def compare_normalized(engine_trace, independent: IndependentResult) -> Tuple[bool, List[str]]:
+def compare_normalized(engine_trace, independent: IndependentResult) -> tuple[bool, list[str]]:
     """Full normalized comparison (spec section 7). Returns (agree, diffs)."""
-    diffs: List[str] = []
+    diffs: list[str] = []
     if engine_trace.status != independent.status:
         diffs.append(f"status: engine={engine_trace.status} ref={independent.status}")
     if engine_trace.ending_count != independent.ending_count:
@@ -459,7 +458,7 @@ def compare_normalized(engine_trace, independent: IndependentResult) -> Tuple[bo
 
     # per-round endings (round keys in order of first appearance; a round key
     # is the source prefix before ":opN" and is piece-qualified when present)
-    e_rounds: List[str] = []
+    e_rounds: list[str] = []
     for s in e_steps:
         k = s.source_location.split(":op")[0]
         if k not in e_rounds:

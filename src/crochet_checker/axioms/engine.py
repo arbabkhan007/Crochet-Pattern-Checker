@@ -11,7 +11,6 @@ without ever picking up a hook.
 from __future__ import annotations
 
 import time
-from typing import Optional, Union
 
 from .machine import run_machine
 from .registry import get_axiom_set
@@ -32,8 +31,8 @@ class AxiomEngine:
     def __init__(
         self,
         craft: str = "crochet",
-        dsl_axioms: Optional[list[Axiom]] = None,
-        dsl_specs: Optional[list[dict]] = None,
+        dsl_axioms: list[Axiom] | None = None,
+        dsl_specs: list[dict] | None = None,
     ) -> None:
         self.craft = craft
         if dsl_specs:
@@ -125,10 +124,10 @@ class AxiomEngine:
 
 
 def verify_pattern_axioms(
-    source: Union[str, object],
+    source: str | object,
     craft: str = "crochet",
-    dsl_axioms: Optional[list[Axiom]] = None,
-    dsl_specs: Optional[list[dict]] = None,
+    dsl_axioms: list[Axiom] | None = None,
+    dsl_specs: list[dict] | None = None,
 ) -> ProofResult:
     """Convenience entry point: prove axioms for text or a parsed ``Pattern``."""
     engine = AxiomEngine(craft=craft, dsl_axioms=dsl_axioms, dsl_specs=dsl_specs)

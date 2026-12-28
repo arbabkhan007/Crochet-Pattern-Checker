@@ -10,14 +10,11 @@ Required fields per spec section 6 are all present and schema-validated.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
 
 from .models import AXIOM_VERSION, ENGINE_VERSION, Status, input_hash
-from .parser import ParseError, parse_pattern
 from .reference import verify_independent
 
 VALID_STATUSES = {s.value for s in Status}
@@ -59,7 +56,7 @@ class Fixture:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Fixture":
+    def from_dict(cls, d: dict) -> Fixture:
         return cls(
             fixture_id=d["fixture_id"], input=d["input"], input_hash=d["input_hash"],
             engine_version=d["engine_version"], axiom_version=d["axiom_version"],

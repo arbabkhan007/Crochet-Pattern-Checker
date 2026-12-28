@@ -16,7 +16,7 @@ from ..validation.validator import (
 )
 
 from .stages import run_stages
-from .limits import purchase_blockers, unread_notes
+from .limits import purchase_blockers
 
 
 SKIPPED = (

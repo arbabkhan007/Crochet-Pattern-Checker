@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .corpus import verify_corpus
-from .engine import execute_pattern, verify_text
+from .engine import verify_text
 from .parser import parse_pattern
 from .timeout import run_isolated_engine, run_isolated_slow
 

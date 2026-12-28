@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
 
 
 class OpClass(str, Enum):
@@ -227,7 +226,7 @@ _register(
 )
 
 
-def normalize_name(name: str) -> Optional[str]:
+def normalize_name(name: str) -> str | None:
     key = name.strip().lower()
     if key in _REGISTRY:
         return key
@@ -236,7 +235,7 @@ def normalize_name(name: str) -> Optional[str]:
     return None
 
 
-def get_operation(name: str) -> Optional[OperationSpec]:
+def get_operation(name: str) -> OperationSpec | None:
     norm = normalize_name(name)
     return _REGISTRY[norm] if norm else None
 

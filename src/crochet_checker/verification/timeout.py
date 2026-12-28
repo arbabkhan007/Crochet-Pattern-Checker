@@ -12,14 +12,14 @@ from __future__ import annotations
 import multiprocessing as mp
 import time
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 
 class _Sentinel:
     pass
 
 
-def _engine_worker(pattern_text: str, q: "mp.Queue") -> None:
+def _engine_worker(pattern_text: str, q: mp.Queue) -> None:
     try:
         from .engine import verify_text
 
@@ -30,12 +30,12 @@ def _engine_worker(pattern_text: str, q: "mp.Queue") -> None:
         q.put(("error", repr(exc)))
 
 
-def _slow_worker(seconds: float, q: "mp.Queue") -> None:
+def _slow_worker(seconds: float, q: mp.Queue) -> None:
     time.sleep(seconds)
     q.put(("ok", "slept"))
 
 
-def _startup_fail_worker(boom: bool, q: "mp.Queue") -> None:
+def _startup_fail_worker(boom: bool, q: mp.Queue) -> None:
     if boom:
         raise RuntimeError("startup failure injected")
     q.put(("ok", "started"))
@@ -45,15 +45,15 @@ def _startup_fail_worker(boom: bool, q: "mp.Queue") -> None:
 class TimedResult:
     status: str  # SUCCESS | TIMEOUT | ERROR | STARTUP_FAIL
     payload: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     orphan_processes: int = 0
     trace: Any = None  # normalized trace steps (list of dicts) when available
-    verdict: Optional[str] = None  # canonical engine verdict produced by the worker
+    verdict: str | None = None  # canonical engine verdict produced by the worker
 
 
 def _run(target, args, exec_timeout: float, startup_timeout: float, spawn: bool) -> TimedResult:
     ctx = mp.get_context("spawn") if spawn else mp.get_context("fork")
-    q: "mp.Queue" = ctx.Queue()
+    q: mp.Queue = ctx.Queue()
     proc = ctx.Process(target=target, args=(*args, q))
     try:
         proc.start()
@@ -123,7 +123,7 @@ def run_startup_fail(spawn: bool = True) -> TimedResult:
     return _run(_startup_fail_worker, (True,), 5.0, 30.0, spawn)
 
 
-def _engine_worker_loop(req_q: "mp.Queue", res_q: "mp.Queue") -> None:
+def _engine_worker_loop(req_q: mp.Queue, res_q: mp.Queue) -> None:
     """Persistent engine worker: one spawned process serves many requests.
 
     Each request still runs the full ``verify_text`` in this isolated

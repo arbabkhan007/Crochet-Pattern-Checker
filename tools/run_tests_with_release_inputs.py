@@ -18,7 +18,6 @@ from pathlib import Path
 
 from fetch_release_test_inputs import (
     DEFAULT_CACHE,
-    EXPECTED_COMMIT,
     validate_external_cache,
 )
 

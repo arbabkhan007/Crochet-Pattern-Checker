@@ -15,7 +15,7 @@ import ipaddress
 import re
 import socket
 from dataclasses import dataclass
-from typing import Iterable
+from collections.abc import Iterable
 from urllib.parse import urljoin, urlparse
 
 import httpx

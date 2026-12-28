@@ -35,7 +35,7 @@
     },
     {
       "path": "src/crochet_checker/verification/verdict.py",
-      "sha256": "598f22531ab8777a7390752d59907b3548f35e7307c6bef822ab0485ad816edf"
+      "sha256": "1256ae31c52f633b3a04433a5c8ead488c58b5cec4898bc0d6af1b6d16f1bb3f"
     },
     {
       "path": "src/crochet_checker/verification/batch.py",
@@ -47,7 +47,7 @@
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "bd7444207d29b3345a95c32bbbee880b76691a8547b9c439bcefada28465aaf2"
+      "sha256": "0b1d94640f1bdea37e37b93ecdb32360075f0a47764ce88a4dbe0e5680d70ce6"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",

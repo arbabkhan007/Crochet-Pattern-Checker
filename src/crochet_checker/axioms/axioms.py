@@ -17,7 +17,7 @@ Other crafts add their own sets through :mod:`crochet_checker.axioms.dsl`.
 from __future__ import annotations
 
 import re
-from typing import Callable, Optional, Tuple
+from collections.abc import Callable
 
 from .types import (
     Axiom,
@@ -46,7 +46,7 @@ def _result(
     ax: Axiom,
     status: AxiomStatus,
     derivation: list[str],
-    location: Optional[str] = None,
+    location: str | None = None,
 ) -> AxiomResult:
     return AxiomResult(
         axiom_id=ax.id,
@@ -59,10 +59,10 @@ def _result(
     )
 
 
-def _step_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[TraceStep], Tuple[bool, str]]) -> AxiomResult:
+def _step_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[TraceStep], tuple[bool, str]]) -> AxiomResult:
     fails: list[str] = []
     proofs: list[str] = []
-    loc: Optional[str] = None
+    loc: str | None = None
     for piece in trace.pieces:
         for step in piece.steps:
             ok, detail = predicate(step)
@@ -82,10 +82,10 @@ def _step_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[TraceStep],
     return _result(ax, AxiomStatus.PROVED, trimmed)
 
 
-def _piece_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[PieceTrace], Tuple[bool, str]]) -> AxiomResult:
+def _piece_axiom(ax: Axiom, trace: PatternTrace, predicate: Callable[[PieceTrace], tuple[bool, str]]) -> AxiomResult:
     fails: list[str] = []
     proofs: list[str] = []
-    loc: Optional[str] = None
+    loc: str | None = None
     for piece in trace.pieces:
         ok, detail = predicate(piece)
         if ok:
@@ -153,7 +153,7 @@ AX_STATED_MATCH = Axiom(
 def _stated_match(trace: PatternTrace) -> list[AxiomResult]:
     fails: list[str] = []
     proofs: list[str] = []
-    loc: Optional[str] = None
+    loc: str | None = None
     for piece in trace.pieces:
         for step in piece.steps:
             if step.stated is None:
@@ -257,7 +257,7 @@ def _is_closed_solid(piece: PieceTrace) -> bool:
 def _closure(trace: PatternTrace) -> list[AxiomResult]:
     fails: list[str] = []
     proofs: list[str] = []
-    loc: Optional[str] = None
+    loc: str | None = None
     for piece in trace.pieces:
         if not _is_closed_solid(piece):
             continue
@@ -283,7 +283,7 @@ def _closure(trace: PatternTrace) -> list[AxiomResult]:
 def _unimodal(trace: PatternTrace) -> list[AxiomResult]:
     fails: list[str] = []
     proofs: list[str] = []
-    loc: Optional[str] = None
+    loc: str | None = None
     for piece in trace.pieces:
         if not _is_closed_solid(piece):
             continue

@@ -6,7 +6,6 @@ The pattern-review verdict here is NOT the repository release-gate verdict.
 
 from __future__ import annotations
 
-from typing import List
 
 from crochet_checker.reporting.findings import NormalizedFinding
 from crochet_checker.reporting.scoring import PatternScore
@@ -14,12 +13,12 @@ from crochet_checker.reporting.scoring import PatternScore
 
 def build_markdown_report(
     pattern_id: str,
-    findings: List[NormalizedFinding],
+    findings: list[NormalizedFinding],
     score: PatternScore | None = None,
     engine_status: str = "",
 ) -> str:
     """Build a Markdown report for one pattern."""
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append(f"# Crochet Pattern Review — {pattern_id}")
     lines.append("")
     lines.append(f"- Engine status: `{engine_status or 'NOT_ASSESSED'}`")

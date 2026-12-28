@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Optional
+from collections.abc import Callable
 
 
 class AxiomSeverity(str, Enum):
@@ -35,14 +35,14 @@ class TraceStep:
     index: int
     label: str  # "Round 1" / "Row 2"
     is_round: bool
-    prev: Optional[int]  # base loops available from the previous step (None for a foundation)
+    prev: int | None  # base loops available from the previous step (None for a foundation)
     produced: int  # stitches this step produces / the resulting stitch count
     consumed: int  # base loops this step works into
     net: int  # produced - consumed
     count: int  # stitch count carried forward (prev + net for non-foundation)
     increases: int  # number of increase operations in the step
     decreases: int  # number of decrease operations in the step
-    stated: Optional[int] = None  # stated stitch count, if the pattern wrote one
+    stated: int | None = None  # stated stitch count, if the pattern wrote one
     is_foundation: bool = False
     source_text: str = ""
 
@@ -131,7 +131,7 @@ class AxiomResult:
     status: str  # AxiomStatus value
     description: str
     derivation: list[str] = field(default_factory=list)
-    location: Optional[str] = None
+    location: str | None = None
 
     def to_dict(self) -> dict:
         return {

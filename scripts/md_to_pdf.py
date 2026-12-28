@@ -9,7 +9,6 @@ bullet/ordered lists, horizontal rules, and inline bold/italic/code.
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 from .operations import is_supported as _op_supported
 
@@ -49,8 +48,8 @@ class Step:
 class Round:
     rid: str
     kind: str  # joined | spiral | short_row
-    declared_end: Optional[int]
-    steps: List[Step] = field(default_factory=list)
+    declared_end: int | None
+    steps: list[Step] = field(default_factory=list)
     # Multipiece support: `piece` is the unique segment key ("" for the
     # implicit single piece, preserving legacy source locations), and
     # `piece_start` marks the first round of a piece, where stitch state
@@ -62,7 +61,7 @@ class Round:
 @dataclass
 class Pattern:
     pid: str
-    rounds: List[Round] = field(default_factory=list)
+    rounds: list[Round] = field(default_factory=list)
 
 
 _TOKEN_RE = re.compile(
@@ -135,7 +134,7 @@ def _parse_body(tokens, pos, end_types, round_id, op_index):
     no operation is silently discarded at repeat/group boundaries). A trailing
     '*N' repeats either a single operation or a parenthesized group.
     """
-    steps: List[Step] = []
+    steps: list[Step] = []
     n = len(tokens)
     while pos < n:
         kind, value, p = tokens[pos]
@@ -160,7 +159,7 @@ def _parse_body(tokens, pos, end_types, round_id, op_index):
             args: dict = {}
             pos += 1
             # numeric args (e.g. mr 6, skip 2, multi_into 3, multi_across 3 5)
-            nums: List[int] = []
+            nums: list[int] = []
             while pos < n and tokens[pos][0] == "number":
                 nums.append(int(tokens[pos][1]))
                 pos += 1

@@ -8,7 +8,7 @@ receive evidence, they do not generate arithmetic.
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Dict, List
+from typing import Any
 
 from crochet_checker.verification.models import EngineTrace
 
@@ -16,13 +16,13 @@ from crochet_checker.verification.models import EngineTrace
 def build_evidence_package(
     pattern_text: str,
     trace: EngineTrace | None = None,
-    semantic_findings: List[Any] | None = None,
-) -> Dict[str, Any]:
+    semantic_findings: list[Any] | None = None,
+) -> dict[str, Any]:
     """Build the deterministic evidence package for AI review.
 
     Includes the input hash so every reviewer provably saw the same input.
     """
-    package: Dict[str, Any] = {
+    package: dict[str, Any] = {
         "input_hash": hashlib.sha256(pattern_text.encode("utf-8")).hexdigest(),
         "pattern_text": pattern_text,
         "engine_trace": trace.to_dict() if trace is not None else None,

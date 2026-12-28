@@ -1184,7 +1184,6 @@ class PDFGenerator:
     def _validation_section(self, report: ValidationReport) -> str:
         """Generate validation report section."""
         status = report.overall_status
-        score = report.score
         score_text = report.score_text
         status_class = (
             "success"
@@ -1281,7 +1280,7 @@ class PDFGenerator:
         if not found:
             return ""
         chips = "".join(
-            '<span class="swatch" style="background:%s"></span>%s ' % (color, html_lib.escape(name))
+            f'<span class="swatch" style="background:{color}"></span>{html_lib.escape(name)} '
             for name, color in found
         )
         return "<h2>Color key</h2><p class=\"color-key\">" + chips + "</p><p class=\"chart-note\">These swatches mark color names already written in the pattern. They are not a yarn standard.</p>"
@@ -1781,7 +1780,7 @@ class PDFGenerator:
             else:
                 fill, stroke = "#555555", ""
             bars.append(
-                '<rect x="%d" y="%d" width="10" height="%d" fill="%s"%s/>' % (x, y, height, fill, stroke)
+                f'<rect x="{x}" y="{y}" width="10" height="{height}" fill="{fill}"{stroke}/>'
             )
             previous = count
         svg = (

@@ -6,7 +6,6 @@ when available, otherwise returns the Markdown source. Never fabricates a PDF.
 
 from __future__ import annotations
 
-from typing import List
 
 from crochet_checker.reporting.findings import NormalizedFinding
 from crochet_checker.reporting.markdown_report import build_markdown_report
@@ -15,7 +14,7 @@ from crochet_checker.reporting.scoring import PatternScore
 
 def build_pdf_report(
     pattern_id: str,
-    findings: List[NormalizedFinding],
+    findings: list[NormalizedFinding],
     score: PatternScore | None = None,
     engine_status: str = "",
 ) -> bytes | str:

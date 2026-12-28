@@ -106,7 +106,6 @@ class Render2D:
         )
 
         status = report.overall_status
-        score = report.score
         color = {
             "PASS": "#27AE60",
             "PASS_WITH_WARNINGS": "#F39C12",

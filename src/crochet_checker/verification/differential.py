@@ -7,7 +7,6 @@ independent reference verifier's output. Compositional façade over
 
 from __future__ import annotations
 
-from typing import List, Tuple
 
 from crochet_checker.verification.engine import verify_text
 from crochet_checker.verification.reference import (
@@ -16,7 +15,7 @@ from crochet_checker.verification.reference import (
 )
 
 
-def differential_check(text: str, pid: str = "pattern") -> Tuple[bool, List[str]]:
+def differential_check(text: str, pid: str = "pattern") -> tuple[bool, list[str]]:
     """Run both implementations and compare complete normalized outputs.
 
     Returns ``(agree, differences)``. ``agree`` is True only when the two
