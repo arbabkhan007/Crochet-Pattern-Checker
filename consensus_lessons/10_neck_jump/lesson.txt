@@ -1,0 +1,5 @@
+Large shaping step review
+
+How: the stated 12-to-24 increase is arithmetically consistent. It is a large shaping step, but the text checker has no swatch or target-shape evidence to prove that it is wrong.
+
+What: report this as a warning for review, not an objective error and not a requirement to insert an 18-stitch round. The checker cannot establish the intended shape or fit. The corrected example shows one possible progression; it is not the only valid design.

@@ -1,0 +1,5 @@
+Repeat overconsumption and large-increase review
+
+How: `(sc, inc) x 6` consumes 12 input stitches, while the preceding round produces 6. That repeat cannot be worked as written. The separate 6-to-18 ratio message is a warning, not proof that an intermediate size is required.
+
+What: this pair demonstrates only the objectively checkable repeat-consumption conflict. A greater-than-2x stated-count jump by itself remains a review warning; the checker does not prescribe shaping or fit.
