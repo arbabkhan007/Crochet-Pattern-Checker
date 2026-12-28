@@ -21,7 +21,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 EXPECTED_REPOSITORY = "arbabkhan007/Crochet-Pattern-Checker"
-EXPECTED_COMMIT = "9dbdfab5cf05e68a2136897f9739a0d81cc54114"
+EXPECTED_COMMIT = "c8712f9194cc5525d17e2e10092ecaf0ea0da610"
 MANIFEST_PATH = Path(__file__).with_name("release-test-inputs-manifest.json")
 DEFAULT_CACHE = (
     Path.home()

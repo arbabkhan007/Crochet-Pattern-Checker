@@ -2,6 +2,12 @@
 """Fetch the checksum-pinned source assets needed by the optional PDF/Etsy builders.
 
 Files are stored in an external cache, never in the repository working tree.
+
+WARNING (post history-purge): the pinned commit and the novality_kits/
+assets it lists were removed from git history by the paid-content purge,
+so per-file raw downloads from this fetcher no longer resolve. The assets
+remain available in the pre-purge backup bundle. The CI release-test
+inputs use tools/fetch_release_test_inputs.py (Release archive) instead.
 """
 from __future__ import annotations
 
