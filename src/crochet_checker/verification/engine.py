@@ -789,10 +789,13 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 stypes = {str(getattr(getattr(o, "stitch_type", None), "value", ""))
                           for o in ops}
                 if piece_start and seg_first and "magic_ring" in stypes:
-                    n = getattr(inst, "stated_stitch_count", None)
-                    if n is None:
-                        n = sum(int(getattr(o, "count", 0) or 0) for o in ops
-                                if str(getattr(getattr(o, "stitch_type", None), "value", "")) != "magic_ring")
+                    # Produce what the written stitches make, not the
+                    # stated count: "6 sc into magic ring (999999999999)"
+                    # must fail the declared-count check, not inherit
+                    # the inflated number as its own production.
+                    work = sum(int(getattr(o, "count", 0) or 0) for o in ops
+                               if str(getattr(getattr(o, "stitch_type", None), "value", "")) != "magic_ring")
+                    n = work or getattr(inst, "stated_stitch_count", None) or 0
                     emit("mr", {"n": int(n)}, cons=0, prod=int(n))
                     continue
                 if piece_start and seg_first and ops and stypes <= {"chain", "turning_chain"}:

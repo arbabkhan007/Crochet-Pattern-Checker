@@ -546,3 +546,58 @@ def test_seeded_generated_patterns_engines_agree():
         assert not report.is_valid, f"seed {seed} broken pattern passed validate_pattern:\n{broken_text}"
         trace = verify_text(broken_text)
         assert trace.status != "VERIFIED_PASS", f"seed {seed} broken pattern passed verify_text:\n{broken_text}"
+
+
+# --- Item 13: time limits (deep brackets, huge numbers, huge ranges) ---------------
+
+def test_deep_brackets_fast_both_engines():
+    text = "Round 1: " + "[" * 2000 + "sc" + "]" * 2000 + " x 6 (6)"
+    _report, elapsed = _timed(validate_pattern, text)
+    _small, small_elapsed = _timed(
+        validate_pattern, "Round 1: " + "[" * 500 + "sc" + "]" * 500 + " x 6 (6)"
+    )
+    _assert_fast(elapsed, 2.0, small_elapsed, "validate_pattern on 2000-deep brackets")
+    _trace, elapsed = _timed(verify_text, text)
+    _small, small_elapsed = _timed(
+        verify_text, "Round 1: " + "[" * 500 + "sc" + "]" * 500 + " x 6 (6)"
+    )
+    _assert_fast(elapsed, 2.0, small_elapsed, "verify_text on 2000-deep brackets")
+
+
+def test_nested_groups_fast_both_engines():
+    text = ("Round 1: 6 sc into magic ring (6)\nRound 2: "
+            + "(" * 500 + "sc, inc" + ")" * 500 + " x 6 (18)")
+    _report, elapsed = _timed(validate_pattern, text)
+    _small, small_elapsed = _timed(
+        validate_pattern,
+        "Round 1: 6 sc into magic ring (6)\nRound 2: " + "(" * 125 + "sc, inc" + ")" * 125 + " x 6 (18)",
+    )
+    _assert_fast(elapsed, 2.0, small_elapsed, "validate_pattern on nested groups")
+    _trace, elapsed = _timed(verify_text, text)
+    _small, small_elapsed = _timed(
+        verify_text,
+        "Round 1: 6 sc into magic ring (6)\nRound 2: " + "(" * 125 + "sc, inc" + ")" * 125 + " x 6 (18)",
+    )
+    _assert_fast(elapsed, 2.0, small_elapsed, "verify_text on nested groups")
+
+
+def test_huge_repeat_count_fast_both_engines():
+    text = "Round 1: 6 sc into magic ring (6)\nRound 2: inc x 999999999 (12)"
+    _report, elapsed = _timed(validate_pattern, text)
+    assert elapsed < 2.0, f"validate_pattern huge repeat took {elapsed:.2f}s"
+    assert not _report.is_valid
+    _trace, elapsed = _timed(verify_text, text)
+    assert elapsed < 2.0, f"verify_text huge repeat took {elapsed:.2f}s"
+    assert _trace.status != "VERIFIED_PASS"
+
+
+def test_huge_stated_count_fails_both_engines():
+    assert_both_fail("Round 1: 6 sc into magic ring (999999999999)")
+
+
+def test_huge_round_number_fast_both_engines():
+    text = "Round 999999999999: sc around (6)"
+    _report, elapsed = _timed(validate_pattern, text)
+    assert elapsed < 2.0, f"validate_pattern huge round number took {elapsed:.2f}s"
+    _trace, elapsed = _timed(verify_text, text)
+    assert elapsed < 2.0, f"verify_text huge round number took {elapsed:.2f}s"
