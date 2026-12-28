@@ -81,6 +81,9 @@ PURGE_PREFIXES = (
     "tools/novality_xmas/",
     "tools/generate_willow_pdf.py",
     "tools/validate_willow.py",
+    "src/crochet_checker/publish/",
+    "scripts/make_ember_pdf.py",
+    "scripts/novality_pdf.py",
     "tests/pdf/test_ns01_pdf_pipeline.py",
 )
 

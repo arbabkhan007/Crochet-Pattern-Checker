@@ -1,0 +1,40 @@
+# NS14 Bobble Snowflake Tree Skirt -- original (pre-fix)
+
+Worked flat from the center out; 12 snowflake arms, each arm is one
+increase column. Round n ends with 12n stitches. Every round after
+the establishment round adds one increase per arm (12 new stitches).
+Increases sit at the close of each arm's repeat so the columns stay
+radial and never straddle two parent repeats.
+
+R1: 24 sc in magic ring (24)
+R2: 24 sc (24)
+R3: (inc, 1 sc) x12 (36)
+R4: (inc, 2 sc) x12 (48)
+R5: (inc, 3 sc) x12 (60)
+R6: (inc, 4 sc) x12 (72)
+R7: (inc, 5 sc) x12 (84)
+R8: (inc, 6 sc) x12 (96)
+R9: (inc, 7 sc) x12 (108)
+R10: (inc, 8 sc) x12 (120)
+R11: (inc, 9 sc) x12 (132)
+R12: (inc, 10 sc) x12 (144)
+R13: (inc, 11 sc) x12 (156)
+R14: (inc, 12 sc) x12 (168)
+R15: (inc, 13 sc) x12 (180)
+R16: (inc, 14 sc) x12 (192)
+R17: (inc, 15 sc) x12 (204)
+R18: (inc, 16 sc) x12 (216)
+R19: (inc, 17 sc) x12 (228)
+R20: (inc, 18 sc) x12 (240)
+R21: (inc, 19 sc) x12 (252)
+R22: (inc, 20 sc) x12 (264)
+R23: (inc, 21 sc) x12 (276)
+R24: (inc, 22 sc) x12 (288)
+R25: (inc, 23 sc) x12 (300)
+R26: (inc, 24 sc) x12 (312)
+R27: (inc, 25 sc) x12 (324)
+R28: (inc, 26 sc) x12 (336)
+R29: (inc, 27 sc) x12 (348)
+R30: (inc, 28 sc) x12 (360)
+R31: (inc, 29 sc) x12 (372)
+R32: (inc, 30 sc) x12 (384)
