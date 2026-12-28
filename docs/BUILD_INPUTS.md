@@ -30,9 +30,9 @@ python tools/fetch_build_inputs.py --group novality
 python tools/fetch_build_inputs.py --group publish
 ```
 
-The Novality kit pipeline (`cd novality_kits && python build_all.py`) automatically fetches the `novality` group before building. It writes intermediates and outputs under the external cache. The crochet-checker publishing entry point (`python -m crochet_checker.publish.build`) automatically fetches the `publish` fonts before rendering PDFs.
+The Novality kit pipeline (`cd novality_kits && python build_all.py`) automatically fetches the `novality` group before building. It writes intermediates and outputs under the external cache. (The former `crochet_checker.publish` PDF publisher was removed in the Round-17 audit cleanup; the `publish` font group remains fetchable on demand.)
 
-The `novality` group includes 40 source images and 9 font files. Its derived JPEGs and generated kit outputs are also written to the cache. The `publish` group includes 8 DejaVu font files; the PDF publisher writes generated PDFs to `<cache>/src/crochet_checker/publish/output/` by default. An explicit `--out` can override that destination. The build-input cache is separate from `novality_kits/external-media-manifest.json`, which records already-published output binaries and their mirror URLs.
+The `novality` group includes 40 source images and 9 font files. Its derived JPEGs and generated kit outputs are also written to the cache. The `publish` group includes 8 DejaVu font files. The build-input cache is separate from `novality_kits/external-media-manifest.json`, which records already-published output binaries and their mirror URLs.
 
 ## Offline use
 

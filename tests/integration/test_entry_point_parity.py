@@ -84,7 +84,7 @@ def test_unexecuted_entry_point_is_reported_not_claimed():
         assert check.parity in (True, False)
         if not check.executed:
             assert check.detail, "unexecuted checks must say why"
-            assert "unexecuted" not in check.detail or True
+            assert "unexecuted" not in check.detail
     # At minimum the API must EXECUTE even on malformed input (the engine
     # reports EXECUTION_ERROR through the same normalized output).
     api = check_python_api("R1: mr 6\nR2: (sc, inc *3")

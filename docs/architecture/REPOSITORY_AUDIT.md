@@ -18,10 +18,10 @@ and what must be built. This audit is the Stage-1 deliverable of the master spec
 | Parser (lexer/grammar/ast) | `parser/` (lexer, grammar, parser, ast_builder, normalizer, unroller, sanitizer), `ast/` | Preserve. |
 | Semantic / construction / gauge / materials | `validation/advanced_checks/` (anatomy, assembly, curvature, inserts, inventory, loop_occupancy, oval_chain, spatial, turned_rows) | This IS the spec's `semantic/` layer, under a different name. Reuse, do not reimplement. |
 | Multi-AI review | `ai_providers/` (orchestrator, consensus, provider_adapters, review, quality, history, settings) | Independent reviewer roles + consensus + unavailable-provider handling. Preserve. |
-| PDF generation / quality | `pdf/` (generator, html_generator), `validation/publication_quality.py` | Preserve. |
+| PDF generation / quality | `pdf/` (generator), `validation/publication_quality.py` | Preserve. |
 | Reporting / scoring | `report.py`, `verification/scoring.py` | Preserve. |
 | CLI | `cli.py` (`crochet-check`) | Preserve. |
-| Web / visualization / publish | `web/`, `visualization/`, `publish/` | Separate subsystems; out of verification scope. |
+| Web / visualization | `web/`, `visualization/` | Separate subsystems; out of verification scope. |
 | Regression corpus | `tests/validation/test_engine_consistency_corpus.py`, `tests/verification/test_entry_points.py` | Preserve. |
 
 ## 2. Duplicated / conflicting implementations
