@@ -22,10 +22,14 @@ jobs:
       - name: Audit dependencies for known vulnerabilities
         run: |
           pip install pip-audit
-          # Pillow 13.0.0 / CVE-2026-137940 (ImageMath INT_MIN/-1 overflow)
-          # has no fixed release yet; this codebase does not use ImageMath.
-          # Remove this exception as soon as a fixed Pillow lands.
-          pip-audit -r requirements.txt -r requirements-release-pdf.txt --ignore-vuln CVE-2026-137940
+          python scripts/audit_dependencies.py
+      - name: Cache release test inputs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/crochet-pattern-checker/release-test-inputs
+          key: release-inputs-${{ hashFiles('tools/release-test-inputs-manifest.json') }}
+          restore-keys: |
+            release-inputs-
       - name: Run tests with checksum-pinned external release inputs
         run: python tools/run_tests_with_release_inputs.py tests/ -q --tb=short
       - run: python scripts/check_consensus.py
