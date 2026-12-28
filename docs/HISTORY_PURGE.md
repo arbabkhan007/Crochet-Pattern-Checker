@@ -69,3 +69,31 @@ Exactly the Round-15 tree deletions: `products/`, `patterns/`, `reviews/`,
 `learning_pairs/`, `docs/ns*`, `docs/kit/`, `docs/intake/`, `docs/q4-2026/`,
 the corrected-pattern docs, pattern-specific reports, the commercial PDF
 builder tools, and every root-level `*.patch` file.
+
+## Round 20 privacy purge (product media)
+
+The Round 20 pass additionally removes product media wherever it appears
+in history — every `*.pdf`, `*.zip`, `*.bundle`, `*.png`, `*.jpg` and
+`*.jpeg` path on branches/tags (the two web-UI screenshots under
+`docs/images/` are public documentation and are kept). Measured on the
+pre-purge mirror: 324 product blobs (670 MB) were reachable from all refs,
+but only 4 of them (`crochet-architecture.bundle`,
+`strict-latest-reconciled.bundle`, the NS14 corrected PDF and the NS01
+confirmation proof) are reachable from branches/tags — the other 320 live
+only under `refs/pull/*`, which filter-repo cannot rewrite. Those need the
+GitHub Support request (blob list in `support-purge-blob-shas-v2.txt`).
+
+Companion changes so CI keeps working after the rewrite:
+
+- The public `release-inputs-v1` GitHub Release is deleted; the archive
+  moves to a private repository. `tools/fetch_release_test_inputs.py`
+  reads it from there when `CROCHET_INPUTS_REPO` + a token
+  (`CROCHET_INPUTS_TOKEN`/`GH_TOKEN`/`GITHUB_TOKEN`) are configured and
+  falls back to the historical public URL otherwise (the fallback is
+  removed in a follow-up once CI is proven on the private source).
+- `tools/fetch_build_inputs.py` likewise reads its pinned pre-purge
+  commit from the private repository (push a pre-purge `--mirror` there);
+  without it, the pinned commit 404s once GitHub purges unreachable
+  objects server-side.
+- Workflows map `vars.CROCHET_INPUTS_REPO` / `secrets.CROCHET_INPUTS_TOKEN`
+  into the jobs that fetch inputs; unset values keep the public fallback.

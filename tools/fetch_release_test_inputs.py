@@ -33,6 +33,45 @@ DEFAULT_CACHE = (
 CHUNK_SIZE = 1024 * 1024
 
 
+def _private_source() -> tuple[str, str] | None:
+    """(slug, token) for the private inputs repository, when configured.
+
+    CROCHET_INPUTS_REPO names the private repository (owner/repo) holding
+    the release archive and the pinned inputs; the token comes from
+    CROCHET_INPUTS_TOKEN, GH_TOKEN or GITHUB_TOKEN. Unset or partial
+    configuration returns None and the historical public source is used.
+    """
+    slug = os.environ.get("CROCHET_INPUTS_REPO", "").strip()
+    token = (
+        os.environ.get("CROCHET_INPUTS_TOKEN", "")
+        or os.environ.get("GH_TOKEN", "")
+        or os.environ.get("GITHUB_TOKEN", "")
+    ).strip()
+    if slug and token:
+        return slug, token
+    return None
+
+
+def _auth_headers(token: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.raw",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+
+def _private_archive_url(slug: str) -> str:
+    return (
+        f"https://github.com/{slug}/releases/download/"
+        "release-inputs-v1/release-inputs-v1.zip"
+    )
+
+
+def _private_file_url(slug: str, commit: str, relative: PurePosixPath) -> str:
+    quoted = quote(relative.as_posix(), safe="/")
+    return f"https://api.github.com/repos/{slug}/contents/{quoted}?ref={commit}"
+
+
 def sha256_and_size(path: Path) -> tuple[str, int]:
     digest = hashlib.sha256()
     size = 0
@@ -81,7 +120,8 @@ def load_manifest() -> tuple[dict, str]:
         f"https://raw.githubusercontent.com/{EXPECTED_REPOSITORY}/"
         f"{EXPECTED_COMMIT}/"
     )
-    if (
+    private = _private_source()
+    if private is None and (
         source.get("repository") != EXPECTED_REPOSITORY
         or source.get("commit") != EXPECTED_COMMIT
         or source.get("raw_base") != expected_base
@@ -89,13 +129,15 @@ def load_manifest() -> tuple[dict, str]:
         raise ValueError("input manifest is not pinned to the reviewed source commit")
     archive_url = source.get("archive_url")
     if archive_url is not None:
-        expected_prefix = (
+        allowed_prefixes = [
             f"https://github.com/{EXPECTED_REPOSITORY}/releases/download/"
-        )
-        if (
-            not isinstance(archive_url, str)
-            or not archive_url.startswith(expected_prefix)
-            or not archive_url.endswith(".zip")
+        ]
+        if private is not None:
+            allowed_prefixes.append(
+                f"https://github.com/{private[0]}/releases/download/"
+            )
+        if not isinstance(archive_url, str) or not archive_url.endswith(".zip") or not any(
+            archive_url.startswith(prefix) for prefix in allowed_prefixes
         ):
             raise ValueError("archive_url must be a GitHub release asset URL")
     if manifest.get("schema_version") != 1:
@@ -135,7 +177,12 @@ def verify_file(path: Path, item: dict) -> bool:
     return digest == item["sha256"] and size == item["size_bytes"]
 
 
-def _fetch_archive(url: str, cache_root: Path, items: list[dict]) -> tuple[int, int]:
+def _fetch_archive(
+    url: str,
+    cache_root: Path,
+    items: list[dict],
+    headers: dict[str, str] | None = None,
+) -> tuple[int, int]:
     """Download the release archive and install verified files into cache.
 
     Every extracted file is verified against its pinned SHA-256/size
@@ -143,10 +190,10 @@ def _fetch_archive(url: str, cache_root: Path, items: list[dict]) -> tuple[int, 
     no separate pin (any faithful re-zip of the same files verifies).
     Returns (files installed, archive bytes downloaded).
     """
-    request = Request(
-        url,
-        headers={"User-Agent": "Crochet-Pattern-Checker-release-input-fetcher/1"},
-    )
+    request_headers = {"User-Agent": "Crochet-Pattern-Checker-release-input-fetcher/1"}
+    if headers:
+        request_headers.update(headers)
+    request = Request(url, headers=request_headers)
     with tempfile.TemporaryDirectory(prefix="release-inputs-archive-") as tmp:
         staging = Path(tmp)
         archive_path = staging / "archive.zip"
@@ -194,7 +241,11 @@ def _fetch_archive(url: str, cache_root: Path, items: list[dict]) -> tuple[int, 
 
 
 def fetch_item(
-    item: dict, raw_base: str, cache_root: Path, dry_run: bool
+    item: dict,
+    raw_base: str,
+    cache_root: Path,
+    dry_run: bool,
+    private: tuple[str, str] | None = None,
 ) -> tuple[str, int]:
     relative = safe_relative_path(item["path"])
     target = resolve_target(cache_root, relative)
@@ -222,11 +273,14 @@ def fetch_item(
         return "missing", expected_size
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    url = raw_base + quote(relative.as_posix(), safe="/")
-    request = Request(
-        url,
-        headers={"User-Agent": "Crochet-Pattern-Checker-release-input-fetcher/1"},
-    )
+    if private is not None:
+        url = _private_file_url(private[0], EXPECTED_COMMIT, relative)
+        request_headers = _auth_headers(private[1])
+    else:
+        url = raw_base + quote(relative.as_posix(), safe="/")
+        request_headers = {}
+    request_headers["User-Agent"] = "Crochet-Pattern-Checker-release-input-fetcher/1"
+    request = Request(url, headers=request_headers)
     temp_path: Path | None = None
     digest = hashlib.sha256()
     received = 0
@@ -315,18 +369,34 @@ def main() -> int:
         print(f"Pinned source: {EXPECTED_REPOSITORY} at {EXPECTED_COMMIT}")
         print(f"Cache root: {cache_root}")
         print(f"Group(s): {', '.join(sorted(selected_groups))}; files: {len(selected)}")
+        private = _private_source()
+        if private is not None:
+            print(f"Private inputs source: {private[0]} (token from environment)")
         archive_url = manifest.get("source", {}).get("archive_url")
-        if archive_url and not args.dry_run:
+        archive_candidates: list[tuple[str, dict[str, str] | None]] = []
+        if private is not None:
+            archive_candidates.append(
+                (_private_archive_url(private[0]), _auth_headers(private[1]))
+            )
+        if archive_url:
+            archive_candidates.append((archive_url, None))
+        for candidate_url, candidate_headers in archive_candidates:
+            if args.dry_run:
+                break
             try:
                 installed, downloaded = _fetch_archive(
-                    archive_url, cache_root, selected
+                    candidate_url,
+                    cache_root,
+                    selected,
+                    headers=candidate_headers,
                 )
             except Exception as exc:
                 print(
                     f"WARNING: release archive fetch failed ({exc}); "
-                    "falling back to per-file downloads.",
+                    "trying next source / falling back to per-file downloads.",
                     file=sys.stderr,
                 )
+                continue
             else:
                 ok = sum(
                     1
@@ -351,7 +421,9 @@ def main() -> int:
 
         totals = {"ok": 0, "missing": 0, "fetched": 0, "bytes": 0}
         for item in selected:
-            status, size = fetch_item(item, raw_base, cache_root, args.dry_run)
+            status, size = fetch_item(
+                item, raw_base, cache_root, args.dry_run, private=private
+            )
             totals[status] += 1
             totals["bytes"] += size
         print(

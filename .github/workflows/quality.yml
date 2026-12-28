@@ -13,6 +13,10 @@ jobs:
   quality:
     runs-on: ubuntu-latest
 
+    env:
+      CROCHET_INPUTS_REPO: ${{ vars.CROCHET_INPUTS_REPO }}
+      CROCHET_INPUTS_TOKEN: ${{ secrets.CROCHET_INPUTS_TOKEN }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

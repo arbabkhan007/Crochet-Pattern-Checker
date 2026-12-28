@@ -22,6 +22,12 @@ gone from every commit. It is deliberately conservative:
   durable storage first, or re-pin the manifest to a post-purge source.
 
 See docs/HISTORY_PURGE.md for the full runbook.
+
+Round 20 (privacy) extension: product PDFs, bundles, transfer archives
+and preview images are also purged wherever they appear in history, so
+no product media remains reachable from any ref we control (the two
+web-UI screenshots under docs/images/ are public documentation and are
+kept). GitHub's refs/pull/* copies still need a Support request.
 """
 
 from __future__ import annotations
@@ -87,6 +93,16 @@ PURGE_PREFIXES = (
     "tests/pdf/test_ns01_pdf_pipeline.py",
 )
 
+# Extensions purged wherever they appear in history (Round 20 privacy
+# purge): product PDFs, transfer archives/bundles, preview images.
+_PURGE_EXTENSIONS = (".pdf", ".zip", ".bundle", ".png", ".jpg", ".jpeg")
+
+# Public documentation screenshots kept even though they match _PURGE_EXTENSIONS.
+_KEEP_PATHS = {
+    "docs/images/web-ui-desktop.png",
+    "docs/images/web-ui-mobile.png",
+}
+
 
 def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
     print("+", " ".join(cmd))
@@ -105,9 +121,11 @@ def historical_paths() -> list[str]:
         if len(parts) != 2:
             continue
         path = parts[1].strip()
+        if path in _KEEP_PATHS:
+            continue
         if (
             path.startswith(PURGE_PREFIXES)
-            or path.endswith(".zip")  # release/transfer archives anywhere
+            or path.lower().endswith(_PURGE_EXTENSIONS)  # product media anywhere
             or ("/" not in path and path.endswith(".patch"))
             or ("/" not in path and path.startswith("NOVALITYSTORE"))
         ):

@@ -10,6 +10,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    env:
+      CROCHET_INPUTS_REPO: ${{ vars.CROCHET_INPUTS_REPO }}
+      CROCHET_INPUTS_TOKEN: ${{ secrets.CROCHET_INPUTS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
