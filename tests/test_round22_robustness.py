@@ -343,3 +343,29 @@ def test_bullet_lines_fully_counted():
     report = validate_pattern(BULLETED)
     assert report.is_valid
     assert "Not counted" not in _messages(report)
+
+
+# --- Item 11: hdc rows turned with ch 1 -------------------------------------------
+
+HDC_TURN = (
+    "Row 1: ch 22, hdc in 3rd ch from hook and each ch across (20 sts)\n"
+    "Row 2: ch 1, turn, hdc in each st across (20 sts)"
+)
+
+
+def test_hdc_ch1_turn_warns_not_errors():
+    report = validate_pattern(HDC_TURN)
+    assert not report.errors, _messages(report)
+    assert any("too short to turn for a hdc" in str(getattr(w, "message", w)) for w in report.warnings)
+    assert verify_text(HDC_TURN).status == "VERIFIED_PASS"
+
+
+def test_hdc_ch2_turn_passes_both_engines():
+    assert_both_pass(HDC_TURN.replace("ch 1, turn", "ch 2, turn"))
+
+
+def test_hdc_ch1_turn_wrong_count_fails():
+    assert_both_fail(
+        "Row 1: ch 22, hdc in 3rd ch from hook and each ch across (20 sts)\n"
+        "Row 2: ch 1, turn, hdc in each st across (19 sts)"
+    )

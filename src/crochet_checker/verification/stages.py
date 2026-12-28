@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 
 _WS_RUN_RE = re.compile(r"[^\S\n]{2,}")
 
+_HDC_CH1_TURN_RE = re.compile(r"^ch 1 is too short to turn for a hdc\.")
+
 _HUGE_LINE = 8192
 
 
@@ -206,7 +208,16 @@ def run_stages(text: str) -> StageReport:
     warnings.extend(huge_hook(text))
     warnings.extend(batch_warnings)
     span_errors, span_warnings = span_findings(text)
-    errors.extend(span_errors)
+    for _span_message in span_errors:
+        # Round 22 item 11: a ch 1 turn on hdc rows is a style variant
+        # some patterns use (the turning chain is not counted as a
+        # stitch there). Keep the conventional ch 2 advice as a warning
+        # instead of failing otherwise-valid work; genuine count errors
+        # in the same rows still fail through the count checks.
+        if _HDC_CH1_TURN_RE.match(_span_message):
+            warnings.append(_span_message)
+        else:
+            errors.append(_span_message)
     warnings.extend(span_warnings)
     return StageReport(
         errors=_unique(errors),
