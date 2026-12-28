@@ -76,7 +76,9 @@ INCREASE_PATTERN = re.compile(
 # Row/Round header: "Row N:" or "Round N:" or "Rnd N:"
 # Also handles ranges: "Round 11-18:" or "Rows 3-5"
 ROW_HEADER = re.compile(
-    r"^(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?(?:\s*\([^)]*\))?\s*[:\.]?\s*(.*)",
+    # An optional "- " bullet prefix (markdown list patterns) precedes
+    # the header word; capture groups are unchanged.
+    r"^(?:-\s+)?(Row|Rnd|Round|R)s?\.?\s*(\d+)(?:\s*[-–—]\s*R?(\d+))?(?:\s*\([^)]*\))?\s*[:\.]?\s*(.*)",
     re.IGNORECASE,
 )
 

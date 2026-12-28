@@ -324,3 +324,22 @@ def test_body_color_heading_passes_both_engines():
 
 def test_body_color_heading_wrong_count_fails():
     assert_both_fail(_two_pieces("Body - brown", "Body - brown", second_count="13"))
+
+
+# --- Item 10: bullet-list lines ---------------------------------------------------
+
+BULLETED = "- Round 1: 6 sc into magic ring (6)\n- Round 2: inc x 6 (12)\n"
+
+
+def test_bullet_lines_pass_both_engines():
+    assert_both_pass(BULLETED)
+
+
+def test_bullet_lines_wrong_count_fails():
+    assert_both_fail(BULLETED.replace("(12)", "(13)"))
+
+
+def test_bullet_lines_fully_counted():
+    report = validate_pattern(BULLETED)
+    assert report.is_valid
+    assert "Not counted" not in _messages(report)
