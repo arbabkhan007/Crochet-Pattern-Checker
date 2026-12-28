@@ -3,11 +3,13 @@
 
 Files are stored in an external cache, never in the repository working tree.
 
-WARNING (post history-purge): the pinned commit and the novality_kits/
-assets it lists were removed from git history by the paid-content purge,
-so per-file raw downloads from this fetcher no longer resolve. The assets
-remain available in the pre-purge backup bundle. The CI release-test
-inputs use tools/fetch_release_test_inputs.py (Release archive) instead.
+NOTE (post history-purge): the pinned commit was removed from every ref
+by the paid-content purge. GitHub may still serve its objects by SHA for
+a while; once the unreachable objects are purged server-side (pending a
+GitHub Support request), these per-file downloads will fail with 404 and
+this fetcher will say so explicitly. The assets also remain available in
+any pre-purge backup bundle. The CI release-test inputs use
+tools/fetch_release_test_inputs.py (Release archive) instead.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 EXPECTED_REPOSITORY = "arbabkhan007/Crochet-Pattern-Checker"
@@ -161,7 +164,22 @@ def main() -> int:
 
         totals = {"ok": 0, "missing": 0, "fetched": 0, "bytes": 0}
         for item in selected:
-            status, size = fetch_item(item, raw_base, cache_root, args.dry_run)
+            try:
+                status, size = fetch_item(item, raw_base, cache_root, args.dry_run)
+            except HTTPError as exc:
+                if exc.code == 404:
+                    print(
+                        "ERROR: pinned build inputs return HTTP 404. The\n"
+                        "novality_kits assets at the pinned commit were removed from\n"
+                        "git history by the paid-content purge; they cannot be\n"
+                        "fetched from raw.githubusercontent.com any more. Restore\n"
+                        "them from a pre-purge backup bundle, or use\n"
+                        "tools/fetch_release_test_inputs.py for the CI inputs\n"
+                        "(served from the release-inputs-v1 archive).",
+                        file=sys.stderr,
+                    )
+                    return 2
+                raise
             totals[status] += 1
             totals["bytes"] += size
         print(f"Summary: {totals['ok']} verified, {totals['fetched']} fetched, {totals['missing']} missing; "

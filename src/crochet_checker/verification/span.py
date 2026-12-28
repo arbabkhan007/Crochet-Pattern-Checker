@@ -669,6 +669,150 @@ def _phrase_message(item: Phrase) -> str:
     return item.needle
 
 
+
+# Fast-path guards for the per-line wording batteries: each tuple holds
+# substrings that must appear in a line for any pattern in that check to
+# match (derived from the patterns; "\x00" stands for "a digit must
+# appear"). _line_errors consults these before running dozens of
+# regexes per line, which keeps distinct-line inputs fast without
+# changing any finding.
+_GUARD_DIGIT = "\x00"
+_GUARD_REST_WORDING = (
+    'blo', 'around', 'centimet', 'chain', 'closed', 'continue',
+    'count', 'foundation', 'hook', 'inches', 'instead', 'into',
+    'knot', 'loops', 'mm', 'multiple', 'nd', 'or',
+    'ound', 'ow', 'shell', 'sp', 'spiral', 'starting',
+    'stitch', 'stitches', 'times', 'without', 'zero', '.',
+)
+_GUARD_WORD_GAPS = (
+    'flo', 'around', 'cable', 'continuous', 'cord', 'join',
+    'leave', 'loops', 'make', 'nd', 'or', 'ound',
+    'ow', 'pom', 'round', 'rows', 'shell', 'spike',
+    'stitch', 'stitches', 'stuff', 'surface', 'working', 'ounce', 'gram',
+)
+_GUARD_MISSED_WORDING = (
+    'chains', 'cluster', 'counts', 'double', 'fan', 'foundation',
+    'hold', 'instead', 'loop', 'mm', 'or', 'rectangle',
+    'single', 'star', 'start', 'stitch', 'stitches', 'strands',
+    'turn', 'without', 'yarn',
+)
+_GUARD_NONE_WORDING = (
+    'increase', 'around', 'bobble', 'buttonhole', 'cable', 'chain',
+    'chains', 'cord', 'count', 'counted', 'counts', 'decrease',
+    'every', 'fasten', 'fringe', 'inches', 'loop', 'loops',
+    'made', 'mattress', 'none', 'or', 'popcorn', 'ro',
+    'round', 'safety', 'shell', 'space', 'spike', 'spiral',
+    'stitch', 'stitches', 'stuff', 'surface', 'through', 'turn',
+    'work', 'worked',
+)
+_GUARD_ABBREV_WORDING = (
+    'across', 'adjustable', 'around', 'backward', 'bobble', 'bullion',
+    'button', 'cable', 'centimet', 'chain', 'circle', 'cluster',
+    'colo', 'cord', 'corner', 'count', 'counted', 'counts',
+    'equals', 'every', 'eye', 'fan', 'fasten', 'forward',
+    'fringe', 'from', 'front', 'hook', 'igh', 'in',
+    'inch', 'instead', 'join', 'knot', 'leave', 'loops',
+    'loose', 'magic', 'make', 'measures', 'millimet', 'or',
+    'oval', 'per', 'picot', 'pineapple', 'pom', 'pompom',
+    'popcorn', 'puff', 'rectangle', 'rnd', 'round', 'rounds',
+    'row', 'rows', 'shell', 'sp', 'square', 'st',
+    'star', 'starting', 'steel', 'stitch', 'stitches', 'straight',
+    'strands', 'stuff', 'surface', 'tassel', 'times', 'to',
+    'tube', 'turn', 'unjoined', 'with', 'without', 'yardage',
+    'zero', 'x', 'met',
+)
+_GUARD_GLUED_WORDING = (
+    'adjustable', 'apart', 'backward', 'begin', 'ch', 'chain',
+    'circle', 'cluster', 'counts', 'down', 'even', 'forward',
+    'from', 'fsc', 'in', 'inside', 'instead', 'listed',
+    'magic', 'no', 'none', 'odd', 'of', 'one',
+    'or', 'picot', 'popcorn', 'proceed', 'right', 'round',
+    'row', 'rsc', 'sc', 'shell', 'single', 'start',
+    'stitch', 'through', 'treble', 'turn', 'without', 'yd',
+    'mm', 'millimet',
+)
+_GUARD_USES_NONE = (
+    'again', 'ble', 'bullion', 'buttonhole', 'called', 'chains',
+    'clockwise', 'cm', 'continue', 'corner', 'cross', 'dc',
+    'double', 'each', 'every', 'flat', 'foundation', 'fringe',
+    'from', 'handed', 'height', 'hook', 'increase', 'instead',
+    'join', 'knot', 'make', 'multiple', 'nought', 'or',
+    'picot', 'pineapple', 'popcorn', 'rectangle', 'round', 'safety',
+    'same', 'separate', 'single', 'solomon', 'spike', 'spiral',
+    'square', 'start', 'steel', 'stitch', 'strands', 'stuff',
+    'surface', 'tube', 'turn', 'turning', 'under', 'until',
+    'uses', 'ways', 'wide', 'with', 'without', 'work',
+    'worked', 'wrap', 'written', 'yard', 'yo', '.', ',',
+)
+_GUARD_HAS_ONE = (
+    'apart', 'around', 'back', 'ble', 'bullion', 'button',
+    'cable', 'chain', 'cord', 'crochet', 'dc', 'double',
+    'down', 'every', 'eyes', 'fan', 'for', 'fringe',
+    'from', 'handers', 'has', 'hdc', 'height', 'listed',
+    'multiple', 'no', 'none', 'open', 'or', 'out',
+    'oval', 'picot', 'pineapple', 'puff', 'required', 'round',
+    'sc', 'skip', 'solomon', 'spike', 'spiral', 'star',
+    'stitch', 'tog', 'tr', 'yardage', 'yarn', ',',
+)
+_GUARD_WORD_ORDER = (
+    'adjustable', 'chain', 'continuous', 'decrease', 'flat', 'fsc',
+    'increase', 'instead', 'instructions', 'lefties', 'lo', 'loop',
+    'loops', 'magic', 'multiple', 'or', 'plus', 'right',
+    'righties', 'separate', 'start', 'steel', 'stitch', 'stitches',
+    'strand', 'strands', 'treble', 'turning', 'without', 'yarn',
+)
+_GUARD_OF_NO = (
+    'bullion', 'buttonhole', 'cord', 'even', 'height', 'millimetres',
+    'number', 'pineapple', 'remain', 'ro', 'solomon', 'stitches',
+    'straight', 'surface', 'wide', 'wraps', 'zero',
+)
+_GUARD_NOTHING = (
+    'bullion', 'buttonhole', 'nothing', 'numbered', 'pineapple', 'rectangle',
+    'solomon', 'surface', 'unworked', 'yardage',
+)
+_GUARD_FINAL_SAME = (
+    'and', 'apart', 'bigger', 'centimet', 'ch', 'chain',
+    'clockwise', 'cluster', 'co', 'colo', 'dec', 'down',
+    'en', 'equals', 'facing', 'gauge', 'hand', 'inc',
+    'increase', 'instead', 'joined', 'knot', 'le', 'loop',
+    'magic', 'make', 'multiple', 'ng', 'not', 'number',
+    'or', 'rectangle', 'repeat', 'required', 'rightwards', 'ro',
+    'round', 'row', 'sc', 'separate', 'shell', 'single',
+    'skip', 'spiral', 'square', 'stitch', 'stitches', 'times',
+    'tr', 'treble', 'turn', 'using', 'wid', 'without', 'given',
+    'mm', 'written',
+)
+_GUARD_WEIGHT_CATEGORY = ('category',)
+_GUARD_NEARBY_COUNTS = ('multiple', 'must', 'plus', 'stitch', 'stitches',)
+_GUARD_STEEL_ORDER = ('smaller', 'steel',)
+_GUARD_FLAT_TURN = ('turn',)
+
+
+_BOUNDARY_GUARD_WORDS = frozenset(
+    {"or", "ch", "sc", "dc", "tr", "no", "of", "to", "yo", "x"}
+)
+
+
+def _guard_miss(low: str, words: tuple[str, ...]) -> bool:
+    """True when no guard keyword appears, so the check cannot match.
+
+    Short keywords that the patterns use as whole words are checked with
+    word boundaries (so "or" inside "Row" does not count); all others use
+    plain substring containment, which is always sound for a keyword that
+    every match of a pattern must contain.
+    """
+    for word in words:
+        if word == _GUARD_DIGIT:
+            if any(ch.isdigit() for ch in low):
+                return False
+        elif len(word) >= 3 or word not in _BOUNDARY_GUARD_WORDS:
+            if word in low:
+                return False
+        elif re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", low):
+            return False
+    return True
+
+
 def _line_errors(line: str) -> list[str]:
     found: list[str] = []
     found.extend(_hook_gap(line))
@@ -776,6 +920,8 @@ def _line_errors(line: str) -> list[str]:
 
 def _rest_wording(line: str) -> list[str]:
     """Catch the remaining copied-lesson rules in any sentence."""
+    if _guard_miss(line.lower(), _GUARD_REST_WORDING):
+        return []
     found: list[str] = []
     plus = re.search(
         r"\bmultiple of (\d+) plus (\d+)\D{0,32}(\d+) stitches\b",
@@ -908,6 +1054,8 @@ def _gap_count(raw: str) -> int | None:
 
 def _word_gaps(line: str) -> list[str]:
     """Catch a copied rule when the sentence uses another word or a zero."""
+    if _guard_miss(line.lower(), _GUARD_WORD_GAPS):
+        return []
     found: list[str] = []
     if re.search(r"\bcable\b.{0,20}\b(?:of|over)\s+0\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
@@ -969,6 +1117,8 @@ def _word_gaps(line: str) -> list[str]:
 
 def _missed_wording(line: str) -> list[str]:
     """Catch a copied rule when the sentence uses another wording."""
+    if _guard_miss(line.lower(), _GUARD_MISSED_WORDING):
+        return []
     found: list[str] = []
     for match in re.finditer(
         r"\b([A-P](?:/[A-Z])?(?:[-/]\d+(?:\.\d+)?)?)\s+(?:hook\s+)?is\s+(\d+(?:\.\d+)?)\s*mm\b",
@@ -1070,6 +1220,8 @@ def _missed_wording(line: str) -> list[str]:
 
 def _none_wording(line: str) -> list[str]:
     """Catch no, none, and made-of where the digit rule already exists."""
+    if _guard_miss(line.lower(), _GUARD_NONE_WORDING):
+        return []
     found: list[str] = []
     if re.search(r"\bwork\s+no\s+stitches\b", line, re.IGNORECASE):
         found.append("Work 0 stitches does no work.")
@@ -1258,6 +1410,8 @@ def _none_wording(line: str) -> list[str]:
 
 def _abbrev_wording(line: str) -> list[str]:
     """Catch the same rule in an abbreviation or another word order."""
+    if _guard_miss(line.lower(), _GUARD_ABBREV_WORDING):
+        return []
     found: list[str] = []
     move = re.search(
         r"\b(inc|increase|dec|decrease)\s+(?:from\s+)?(\d+|[A-Za-z]+)\s+to\s+(\d+|[A-Za-z]+)\b",
@@ -1582,6 +1736,8 @@ def _short_turn(raw: str, stitch_raw: str) -> list[str]:
 
 def _glued_wording(line: str) -> list[str]:
     """Catch the same rule when a space or a small word is missing."""
+    if _guard_miss(line.lower(), _GUARD_GLUED_WORDING):
+        return []
     found: list[str] = []
     move = re.search(
         r"\b(inc|increase|dec|decrease)\s+from\s+(\d+|[A-Za-z]+)\s+(?:up|down)\s+to\s+(\d+|[A-Za-z]+)\b",
@@ -1811,6 +1967,8 @@ def _glued_counts_as(raw: str, stitch_raw: str) -> list[str]:
 
 def _uses_none(line: str) -> list[str]:
     """Catch the same empty count or copied rule with another verb."""
+    if _guard_miss(line.lower(), _GUARD_USES_NONE):
+        return []
     found: list[str] = []
     if re.search(r"\bloop stitch\b.{0,20}\b(?:has\s+)?(?:zero|no)\s+loops\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
@@ -1979,6 +2137,8 @@ def _uses_none(line: str) -> list[str]:
 
 def _has_one(line: str) -> list[str]:
     """Catch has-no, is-one, and the same rule in another order."""
+    if _guard_miss(line.lower(), _GUARD_HAS_ONE):
+        return []
     found: list[str] = []
     if re.search(r"\bfringe\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
@@ -2105,6 +2265,8 @@ def _has_one(line: str) -> list[str]:
 
 def _word_order(line: str) -> list[str]:
     """Catch the same written rule when the words are in another order."""
+    if _guard_miss(line.lower(), _GUARD_WORD_ORDER):
+        return []
     found: list[str] = []
     choice = re.search(r"\bor\b", line, re.IGNORECASE)
     if (
@@ -2205,6 +2367,8 @@ def _word_order(line: str) -> list[str]:
 
 def _of_no(line: str) -> list[str]:
     """Catch the same empty count written with of, number, or x."""
+    if _guard_miss(line.lower(), _GUARD_OF_NO):
+        return []
     found: list[str] = []
     empty = r"(?:no(?!\s+more)|zero|0)"
     if re.search(rf"\bi-?cord\b.{{0,24}}\b(?:of|with)\s+{empty}\b", line, re.IGNORECASE):
@@ -2246,6 +2410,8 @@ def _of_no(line: str) -> list[str]:
 
 def _nothing(line: str) -> list[str]:
     """Catch the same empty count written as nothing."""
+    if _guard_miss(line.lower(), _GUARD_NOTHING):
+        return []
     if re.search(r"\bunworked\b", line, re.IGNORECASE):
         return []
     found: list[str] = []
@@ -2326,6 +2492,8 @@ def _nothing(line: str) -> list[str]:
 
 def _final_same(line: str) -> list[str]:
     """Catch the same written rule in the sentences that still passed."""
+    if _guard_miss(line.lower(), _GUARD_FINAL_SAME):
+        return []
     found: list[str] = []
     choice = re.search(r"\bor\b", line, re.IGNORECASE)
 
@@ -2610,6 +2778,8 @@ def _final_same(line: str) -> list[str]:
 
 
 def _weight_category(line: str) -> list[str]:
+    if _guard_miss(line.lower(), _GUARD_WEIGHT_CATEGORY):
+        return []
     low = line.lower()
     best: tuple[str, tuple[int, ...], int] | None = None
     for name, allowed in WEIGHTS:
@@ -2631,6 +2801,8 @@ def _weight_category(line: str) -> list[str]:
 
 def _nearby_counts(line: str) -> list[str]:
     """Catch the same count contradiction when it is not the copied lesson sentence."""
+    if _guard_miss(line.lower(), _GUARD_NEARBY_COUNTS):
+        return []
     found: list[str] = []
     even = re.search(r"\bmust be even\D{0,16}(\d+)", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
@@ -2660,6 +2832,8 @@ def _nearby_counts(line: str) -> list[str]:
 
 
 def _steel_order(line: str) -> list[str]:
+    if _guard_miss(line.lower(), _GUARD_STEEL_ORDER):
+        return []
     larger = re.search(
         r"steel(?:\s+hook)?\s+(\d+).{0,40}\b(?:larger|bigger)\b.{0,30}steel(?:\s+hook)?\s+(\d+)",
         line,
@@ -2678,6 +2852,8 @@ def _steel_order(line: str) -> list[str]:
 
 
 def _flat_turn(line: str) -> list[str]:
+    if _guard_miss(line.lower(), _GUARD_FLAT_TURN):
+        return []
     needed = {"sc": 1, "hdc": 2, "dc": 3}
     match = re.search(r"\bch (\d+), turn, (sc|hdc|dc)\b", line, re.IGNORECASE)
     if not match:

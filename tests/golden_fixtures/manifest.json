@@ -43,7 +43,7 @@
     },
     {
       "path": "src/crochet_checker/verification/span.py",
-      "sha256": "e6b3c694d0ce5eb0f4adbe126bcdd9314e2ba3da9fc2e154cc48c58124bce618"
+      "sha256": "795d44ac3032810272a7d3177c8abbd84e225612f773cc3138bbb378f7576602"
     },
     {
       "path": "src/crochet_checker/parser/parser.py",

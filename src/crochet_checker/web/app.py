@@ -22,7 +22,7 @@ from ..calculators import (
     shape_from_counts,
     stitch_count_chart,
 )
-from ..parser.parser import CrochetParser, parse_pattern
+from ..parser.parser import parse_pattern
 from ..pdf import TEMPLATES, PDFConfig, PDFGenerator
 from ..report import build_report
 from ..simulation import analyze_pattern_shape, simulate_surface
@@ -260,7 +260,7 @@ async def upload_pattern(file: UploadFile = File(...)):
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read file") from None
     try:
-        pattern = CrochetParser().parse(text)
+        pattern = parse_pattern(text)
         report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
         return {
@@ -303,7 +303,7 @@ def _written_views(pattern):
 @app.post("/api/render")
 async def render_pattern(request: CheckRequest):
     try:
-        pattern = CrochetParser().parse(request.pattern_text)
+        pattern = parse_pattern(request.pattern_text)
         report = validate_pattern(pattern)
         svg = render_2d_preview(pattern, report)
         views = _written_views(pattern)
@@ -319,7 +319,7 @@ async def render_pattern(request: CheckRequest):
 @app.post("/api/simulate")
 async def simulate_pattern(request: CheckRequest):
     try:
-        pattern = CrochetParser().parse(request.pattern_text)
+        pattern = parse_pattern(request.pattern_text)
         analysis = analyze_pattern_shape(pattern)
         mesh = simulate_surface(pattern)
         views = _written_views(pattern)
@@ -373,7 +373,7 @@ class PdfRequest(BaseModel):
 @app.post("/api/pdf")
 async def generate_pdf(request: PdfRequest, designer: str | None = None):
     try:
-        pattern = CrochetParser().parse(request.pattern_text)
+        pattern = parse_pattern(request.pattern_text)
         report = validate_pattern(pattern)
         page_size = request.page_size if request.page_size in {"A4", "Letter", "A5", "Legal"} else "A4"
         binding = request.binding if request.binding in {"none", "left"} else "none"
@@ -589,7 +589,7 @@ async def hooks(weight: str = "worsted"):
 async def report(request: CheckRequest):
     """Self-contained HTML report: verdict, chart, findings."""
     try:
-        pattern = CrochetParser().parse(request.pattern_text)
+        pattern = parse_pattern(request.pattern_text)
         validation = validate_pattern(pattern)
         items = pattern.rounds or pattern.rows
         counts: list[int] = []
