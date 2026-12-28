@@ -699,13 +699,17 @@ def test_none_and_made_of_use_the_same_rule():
         "Work no stitches.",
         "Round none.",
         "Corner made of zero chains.",
-        "ch one, turn for dc.",
         "Rounds 8 to 5.",
         "Steel hook 7 is bigger than steel 1.",
     ]
     for line in errors:
         result = validate_pattern(line + "\n")
         assert result.errors, line
+    # Round 23: ch 1 turns warn (style variant) rather than error; the
+    # same-rule message must still fire for every wording variant.
+    turn = validate_pattern('ch one, turn for dc.' + "\n")
+    assert turn.errors == []
+    assert any("too short to turn for a dc" in m for m in _messages(turn))
     for line in (
         "No stitches are left unworked.",
         "Rounds 1 to 8.",
@@ -740,7 +744,6 @@ def test_abbreviations_use_the_same_rule():
 
 def test_glued_forms_use_the_same_rule():
     errors = [
-        "ch1, turn for dc.",
         "8in = 8cm.",
         "H/8 = 2.25mm.",
         "Decrease from 6 up to 12.",
@@ -749,6 +752,11 @@ def test_glued_forms_use_the_same_rule():
     for line in errors:
         result = validate_pattern(line + "\n")
         assert result.errors, line
+    # Round 23: ch 1 turns warn (style variant) rather than error; the
+    # same-rule message must still fire for every wording variant.
+    turn = validate_pattern('ch1, turn for dc.' + "\n")
+    assert turn.errors == []
+    assert any("too short to turn for a dc" in m for m in _messages(turn))
     for line in (
         "ch 3, turn, dc.",
         "4 inches = 10.16 cm.",
@@ -788,11 +796,15 @@ def test_has_no_and_is_one_use_the_same_rule():
         "Picot = 0.",
         "Round goes side to side.",
         "dc UK double.",
-        "chain1, turn, dc.",
     ]
     for line in errors:
         result = validate_pattern(line + "\n")
         assert result.errors, line
+    # Round 23: ch 1 turns warn (style variant) rather than error; the
+    # same-rule message must still fire for every wording variant.
+    turn = validate_pattern('chain1, turn, dc.' + "\n")
+    assert turn.errors == []
+    assert any("too short to turn for a dc" in m for m in _messages(turn))
     for line in (
         "Puff of 5.",
         "Picot of 3.",
@@ -879,10 +891,14 @@ def test_the_remaining_sentences_use_the_same_rule():
         "Gauge of minus 1 sc.",
         "Switch from colour B back to colour B.",
         "H/8 written 2.25 mm.",
-        "ch one, then turn, then dc.",
     ]
     for line in errors:
         assert validate_pattern(line + "\n").errors, line
+    # Round 23: ch 1 turns warn (style variant) rather than error; the
+    # same-rule message must still fire for every wording variant.
+    turn = validate_pattern('ch one, then turn, then dc.' + "\n")
+    assert turn.errors == []
+    assert any("too short to turn for a dc" in m for m in _messages(turn))
     for line in (
         "Inc that shrinks from 6 to 12.",
         "Gauge: 12 sc = 4 inches.",
