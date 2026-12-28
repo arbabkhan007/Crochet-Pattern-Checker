@@ -350,22 +350,37 @@ def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern
     # validator, so both engines reject the same repetitions.
     dropped = [s["rid"] for s in summaries if s["parsed"] != s["executed"]]
     repeated_headers: list[str] = []
+    reversed_ranges: list[str] = []
     source_text = getattr(pattern, "source_text", "") or ""
     if source_text:
         try:
-            from ..parser.sequence_scan import find_repeated_numbered_headers
+            from ..parser.sequence_scan import (
+                find_repeated_numbered_headers,
+                find_reversed_ranges,
+            )
 
             repeats, _header_count = find_repeated_numbered_headers(source_text)
             repeated_headers = [f"{kind} {number}" for kind, number in repeats]
+            reversed_ranges = [
+                f"{kind} {start}-{end}"
+                for kind, start, end in find_reversed_ranges(source_text)
+            ]
         except Exception:
             repeated_headers = []
-    sequence_bad = dropped or repeated_headers
+            reversed_ranges = []
+    sequence_bad = dropped or repeated_headers or reversed_ranges
     a4_evidence = "Parser expands repeats/groups fully; every parsed step is executed."
     if repeated_headers:
         a4_evidence += f" Repeated headers within a piece: {repeated_headers}."
+    if reversed_ranges:
+        a4_evidence += f" Reversed ranges run backwards: {reversed_ranges}."
     add("A4", AxiomStatus.PASS.value if not sequence_bad else AxiomStatus.FAIL.value,
         a4_evidence,
-        calculated_state={"dropped_rounds": dropped, "repeated_headers": repeated_headers},
+        calculated_state={
+            "dropped_rounds": dropped,
+            "repeated_headers": repeated_headers,
+            "reversed_ranges": reversed_ranges,
+        },
         input_state={"parsed": sum(s["parsed"] for s in summaries)},
         actual_state={"executed": sum(s["executed"] for s in summaries)})
 

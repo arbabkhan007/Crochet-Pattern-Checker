@@ -22,6 +22,7 @@ _HEADER = re.compile(
     r"[^A-Za-z0-9]{0,4}(rounds?|rnds?|rows?)\s*[-–—:]?\s*(\d+)(?![0-9A-Za-z])",
     re.IGNORECASE,
 )
+_RANGE_END = re.compile(r"\s*[-–—]\s*(\d+)")
 _QUALIFIER = re.compile(r"[^A-Za-z0-9]*\d*\s*,\s*([A-Za-z0-9 ]{1,30}):")
 _MD_HEADING = re.compile(r"^\s*#{1,6}\s+\S")
 _ENUM_HEADING = re.compile(r"^\s*\d{1,3}[.)]\s+\S")
@@ -108,3 +109,30 @@ def find_repeated_numbered_headers(text: str) -> tuple[list[tuple[str, int]], in
             previous.clear()
 
     return repeats, header_count
+
+
+def find_reversed_ranges(text: str) -> list[tuple[str, int, int]]:
+    """Return (kind, start, end) for range headers whose end precedes start.
+
+    "Rounds 5-3" cannot be followed as written: the range runs backwards.
+    Only the header's own range tail (immediately after the start number)
+    counts, so instruction dashes later in the line are not ranges.
+    """
+    reversed_ranges: list[tuple[str, int, int]] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        match = _HEADER.match(line)
+        if not match:
+            continue
+        end_match = _RANGE_END.match(line, match.end())
+        if not end_match:
+            continue
+        start = int(match.group(2))
+        end = int(end_match.group(1))
+        if end < start:
+            word = match.group(1).lower()
+            kind = "Row" if word.startswith("row") else "Round"
+            reversed_ranges.append((kind, start, end))
+    return reversed_ranges

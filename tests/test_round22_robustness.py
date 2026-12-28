@@ -165,3 +165,13 @@ def test_repeated_round9_fails_both_engines():
 
 def test_single_round9_and_valid_sequence_pass():
     assert_both_pass(START + "Round 3: sc around (12)\nRound 4: sc around (12)")
+
+
+# --- Item 4: reversed round range -------------------------------------------
+
+def test_reversed_range_fails_both_engines():
+    assert_both_fail(START + "Rounds 5-3: sc around (12)")
+
+
+def test_forward_range_passes_both_engines():
+    assert_both_pass(START + "Rounds 3-5: sc around (12)")
