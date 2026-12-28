@@ -15,7 +15,7 @@
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "9adba79562307628199ebf12bc9614bfe0140b2d32b155dd044cd4a4604a6bcd"
+      "sha256": "d537827fcdb068ae554617e7bd0bfacd5637df1cbd684c56d52ce3fb62da8e1d"
     },
     {
       "path": "src/crochet_checker/validation/commercial_linters.py",
@@ -27,11 +27,11 @@
     },
     {
       "path": "src/crochet_checker/verification/stages.py",
-      "sha256": "c6230cafd99155109dd59a7046fb967747818f8c65ddd1d3b1554dad5097fb0d"
+      "sha256": "a0fc196a68babe04bb4014937542e13ad62d2bd0e6898250b96783f7a8664d35"
     },
     {
       "path": "src/crochet_checker/verification/limits.py",
-      "sha256": "1f57037dd279107bc9d60f3e106091ebba97d03a068d8d0b8e0d3a0966b9d651"
+      "sha256": "196cd757bb2b59e4eca2ef988b4ffaa7184d833fb8d59610ec525a6c2a290dad"
     },
     {
       "path": "src/crochet_checker/verification/verdict.py",
@@ -47,15 +47,15 @@
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
-      "sha256": "fd46f2dc4197fd47eb8233c602f90d02e4432ab9533248f2defbe62fd211a82c"
+      "sha256": "0c18da79c0d9436ac1fa7c932310f03c5021523a07492dfe85ef624db1984ffc"
     },
     {
       "path": "src/crochet_checker/parser/grammar.py",
-      "sha256": "46338a68aca271015f64c35f8ca02c44f64731d849bef96b313d32d5b52397c6"
+      "sha256": "6d6dbb0749ed44b1255985ddee18b54236049937fe4f3ab199bbcd6c4acddb81"
     },
     {
       "path": "src/crochet_checker/parser/normalizer.py",
-      "sha256": "8490b64101852ddacf2bd838af180a1fa60dc5b998948b8d82f29fc9bfc5e482"
+      "sha256": "7a295e45f24744fdcf0ce96e104e58814680d9b5f2b073a5848a9265e4f0dc7f"
     },
     {
       "path": "src/crochet_checker/model/instruction.py",
@@ -63,7 +63,7 @@
     },
     {
       "path": "src/crochet_checker/model/stitch.py",
-      "sha256": "d076595f02cdef0e0942ecf480886dadac632be68e6a827e033969ea781d290d"
+      "sha256": "d88d5c583a2d009b3f288a2dfe28d3a3e47fa99290ddf5fe3034c8ad067f421f"
     },
     {
       "path": "src/crochet_checker/model/row.py",
@@ -95,7 +95,7 @@
     },
     {
       "path": "src/crochet_checker/parser/sequence_scan.py",
-      "sha256": "cdb63dc5045c63205f9af2a84a70199234b0d2335805802942f17bbb272bfbe4"
+      "sha256": "4c52ff935e7feefd2cc15e5265381aac3f03accc484e01c7da5d5cccd010cd46"
     }
   ],
   "cases": [
