@@ -1417,29 +1417,45 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
     )
 
     review_required = needs_review
+
+    def _surface_resource_limit(exc: Exception) -> bool:
+        # A resource-limit parse error (repeat/range caps) is a short,
+        # user-facing error, not a generic coverage gap: surface its
+        # message as an error finding instead of the review note below.
+        if not getattr(exc, "is_resource_limit", False):
+            return False
+        message = str(exc)
+        if not any(getattr(e, "message", "") == message for e in report.errors):
+            report.errors.append(_CompatFinding(message, "error", ""))
+        report.overall_status = "ERROR"
+        report.valid = False
+        return True
+
     try:
         from ..verification.limits import parser_coverage_notes, unread_notes
 
         coverage_notes = parser_coverage_notes(pattern_text)
         report.not_checked = unread_notes(pattern_text)
         review_required = review_required or bool(coverage_notes)
-    except Exception:
-        # A coverage-audit failure must not be converted into a clean pass.
-        coverage_notes = [
-            "Row/round parser coverage could not complete; manual review is required."
-        ]
-        report.not_checked = list(coverage_notes)
+    except Exception as exc:
+        if not _surface_resource_limit(exc):
+            # A coverage-audit failure must not be converted into a clean pass.
+            coverage_notes = [
+                "Row/round parser coverage could not complete; manual review is required."
+            ]
+            report.not_checked = list(coverage_notes)
         review_required = True
 
     try:
         from .count_assessment import assess_pattern_counts
 
         report.count_assessments = assess_pattern_counts(pattern_text)
-    except Exception:
-        # Failure to build the count trace is itself an unassessed condition.
-        report.not_checked.append(
-            "Per-row/round count assessment could not complete; manual review is required."
-        )
+    except Exception as exc:
+        if not _surface_resource_limit(exc):
+            # Failure to build the count trace is itself an unassessed condition.
+            report.not_checked.append(
+                "Per-row/round count assessment could not complete; manual review is required."
+            )
         review_required = True
 
     for assessment in report.count_assessments:

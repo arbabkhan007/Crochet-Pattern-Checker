@@ -49,3 +49,84 @@ def test_long_whitespace_verifies_fast():
     _trace, elapsed = _timed(verify_text, text)
     _small, small_elapsed = _timed(verify_text, "Round 1:" + " " * 50_000 + "x")
     _assert_fast(elapsed, 1.0, small_elapsed, "verify_text on 200k-spaces line")
+
+
+# --- Item 2: huge round/row ranges must be capped before expansion ---------
+
+HUGE_RANGE = "Round 1: 6 sc into magic ring (6)\nRounds 2-1000000: sc around (6)"
+
+
+def _messages(report):
+    parts = []
+    for coll in ("errors", "findings", "warnings"):
+        for f in getattr(report, coll, []) or []:
+            parts.append(str(getattr(f, "message", f)))
+    return " ".join(parts)
+
+
+def test_huge_round_range_rejected_fast_both_engines():
+    start = time.perf_counter()
+    report = validate_pattern(HUGE_RANGE)
+    assert time.perf_counter() - start < 2
+    assert not report.is_valid
+    assert "exceeds maximum" in _messages(report)
+    start = time.perf_counter()
+    trace = verify_text(HUGE_RANGE)
+    assert time.perf_counter() - start < 2
+    assert trace.status == "EXECUTION_ERROR"
+    assert any("exceeds maximum" in f.message for f in trace.findings)
+
+
+def test_huge_row_range_rejected_fast():
+    text = "Row 1: hdc in each st (6)\nRows 2-1000000: hdc in each st (6)"
+    start = time.perf_counter()
+    report = validate_pattern(text)
+    assert time.perf_counter() - start < 2
+    assert not report.is_valid
+    assert "exceeds maximum" in _messages(report)
+
+
+def test_huge_range_cli_short_error(tmp_path):
+    import os
+    import subprocess
+
+    target = tmp_path / "huge-range.txt"
+    target.write_text(HUGE_RANGE + "\n", encoding="utf-8")
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(repo_root / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    start = time.perf_counter()
+    result = subprocess.run(
+        [sys.executable, "-m", "crochet_checker.cli", "check", str(target)],
+        cwd=str(repo_root),
+        env=env, capture_output=True, text=True, timeout=60,
+    )
+    assert time.perf_counter() - start < 15
+    combined = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "exceeds maximum" in combined
+    assert "Traceback" not in combined
+
+
+def test_huge_range_web_client_error_fast():
+    from fastapi.testclient import TestClient
+
+    from crochet_checker.web.app import app
+
+    client = TestClient(app)
+    start = time.perf_counter()
+    response = client.post("/api/check", json={"pattern_text": HUGE_RANGE})
+    assert time.perf_counter() - start < 5
+    assert response.status_code == 400
+    assert "exceeds maximum" in response.json()["detail"]
+
+
+def test_legit_range_still_expands():
+    from crochet_checker.parser.parser import CrochetParser
+
+    parsed = CrochetParser().parse(
+        "Round 1: 6 sc into magic ring (6)\nRounds 2-4: sc around (6)"
+    )
+    assert [r.round_number for r in parsed.rounds] == [1, 2, 3, 4]

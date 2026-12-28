@@ -13,7 +13,7 @@ from functools import lru_cache
 from ..model.pattern import Pattern, PatternMetadata, PatternPiece
 from ..model.row import Round, Row
 from ..parser.normalizer import sanitize_pattern_text
-from ..parser.parser import CrochetParser
+from ..parser.parser import MAX_RANGE_ROUNDS, CrochetParser, _repeat_limit_error
 from .stitch_counts import StitchCountReport, StitchCountValidator
 
 
@@ -152,6 +152,12 @@ def _parse_numbered_text(text: str) -> tuple[Pattern, list[tuple[str, list[Round
             current_component, {"rounds": [], "rows": [], "ordered": []}
         )
         end = pending["end"] if pending["end"] is not None else pending["start"]
+        if end - pending["start"] + 1 > MAX_RANGE_ROUNDS:
+            raise _repeat_limit_error(
+                f"{pending['kind']} range {pending['start']}-{end} exceeds maximum "
+                f"{MAX_RANGE_ROUNDS} rounds",
+                source_text=pending["source"],
+            )
         numbers = range(pending["start"], end + 1)
         if pending["kind"] == "round":
             for number in numbers:

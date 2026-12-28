@@ -43,6 +43,7 @@ class ParseError(Exception):
 # them is a clear parse error, never an unbounded allocation.
 MAX_REPEAT_COUNT = 10_000
 MAX_EXPANDED_OPERATIONS = 100_000
+MAX_RANGE_ROUNDS = 10_000
 
 
 def _repeat_limit_error(message: str, source_text: str = "") -> ParseError:
@@ -464,6 +465,12 @@ class CrochetParser:
 
                 # Handle range notation (e.g., "Round 11-18: sc in each st around")
                 if end_number > number:
+                    if end_number - number + 1 > MAX_RANGE_ROUNDS:
+                        raise _repeat_limit_error(
+                            f"round range {number}-{end_number} exceeds maximum "
+                            f"{MAX_RANGE_ROUNDS} rounds",
+                            source_text=line,
+                        )
                     # Create copies for each round in the range
                     for n in range(number, end_number + 1):
                         instructions = self._parse_instruction_text(rest, line)
@@ -525,6 +532,12 @@ class CrochetParser:
 
                 # Handle range notation
                 if end_number > number:
+                    if end_number - number + 1 > MAX_RANGE_ROUNDS:
+                        raise _repeat_limit_error(
+                            f"row range {number}-{end_number} exceeds maximum "
+                            f"{MAX_RANGE_ROUNDS} rounds",
+                            source_text=line,
+                        )
                     for n in range(number, end_number + 1):
                         instructions = self._parse_instruction_text(rest, line)
                         rows.append(
