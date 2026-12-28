@@ -869,10 +869,10 @@ class CrochetParser:
             if ch == "*" and depth == 0:
                 in_star = not in_star
                 buf.append(ch)
-            elif ch in "([":
+            elif ch in "([{":
                 depth += 1
                 buf.append(ch)
-            elif ch in ")]":
+            elif ch in ")]}":
                 depth = max(0, depth - 1)
                 buf.append(ch)
             elif ch == "," and depth == 0 and not in_star:
@@ -1374,14 +1374,14 @@ class CrochetParser:
     def _wrapping_repeat(self, text: str) -> tuple[str, int] | None:
         """Return the inside and count when the whole clause is one bracket repeat."""
         stripped = text.strip().rstrip(".").strip()
-        if len(stripped) < 5 or stripped[0] not in "([" :
+        if len(stripped) < 5 or stripped[0] not in "([{" :
             return None
         depth = 0
         end = None
         for index, char in enumerate(stripped):
-            if char in "([":
+            if char in "([{":
                 depth += 1
-            elif char in ")]":
+            elif char in ")]}":
                 depth -= 1
                 if depth == 0:
                     end = index
@@ -1405,14 +1405,14 @@ class CrochetParser:
         if not prefix:
             return None
         rest = stripped[prefix.end():]
-        if not rest or rest[0] not in "([":
+        if not rest or rest[0] not in "([{":
             return None
         depth = 0
         end = None
         for index, char in enumerate(rest):
-            if char in "([":
+            if char in "([{":
                 depth += 1
-            elif char in ")]":
+            elif char in ")]}":
                 depth -= 1
                 if depth == 0:
                     end = index

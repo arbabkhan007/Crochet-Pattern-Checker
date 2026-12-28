@@ -19,7 +19,7 @@ COUNT_STITCH = re.compile(
 
 # Pattern: "(stuff) x N" or "(stuff) × N"
 REPEAT_BLOCK = re.compile(
-    r"[\(\[]([^)\]]+)[\)\]]\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×]|\s+(\d+)\s+times)",
+    r"[\(\[\{]([^)\]\}]+)[\)\]\}]\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×]|\s+(\d+)\s+times)",
     re.IGNORECASE,
 )
 
