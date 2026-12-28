@@ -343,6 +343,7 @@ def interpret_item(
     unresolved_count = parse_incomplete
     overconsumed = False
     work_started = False
+    handled_around: set[int] = set()
 
     for operation, instruction in all_operations:
         target = str(operation.into_stitch or "").strip().lower()
@@ -377,6 +378,51 @@ def interpret_item(
         if stitch_type == StitchType.MAGIC_RING:
             continue
         if stitch_type in _VOID_STITCHES or stitch_type in _LOOP_MODIFIERS:
+            continue
+
+        if id(instruction) in handled_around:
+            # Subsequent unit ops of an around-repeat already applied in
+            # bulk below; applying them singly would double-count.
+            continue
+        if (
+            getattr(instruction, "is_repeat_block", False)
+            and getattr(instruction, "repeat_count", None) is None
+            and getattr(instruction, "repeat_unit", None)
+        ):
+            # "(unit) around": the unit repeats until the incoming
+            # stitches are used up. Expand in bulk from the unit's total
+            # effect; the single-op context handling below would let the
+            # first unit op consume every remaining stitch alone.
+            handled_around.add(id(instruction))
+            if remaining is None:
+                unresolved_count = True
+                trace.unresolved = True
+                trace.notes.append(
+                    "'(unit) around' requires a known actual starting "
+                    "count; no declared total was substituted."
+                )
+                continue
+            unit_consumed = 0
+            unit_produced = 0
+            unit_ok = True
+            for unit_op in instruction.repeat_unit:
+                uc, up = _stitch_effect_memo(unit_op)
+                if uc is None or up is None:
+                    unit_ok = False
+                    break
+                unit_consumed += uc
+                unit_produced += up
+            if not unit_ok or unit_consumed <= 0:
+                unresolved_count = True
+                trace.unresolved = True
+                continue
+            reps = remaining // unit_consumed
+            total_consumed = reps * unit_consumed
+            total_produced = reps * unit_produced
+            remaining -= total_consumed
+            trace.stitches_consumed += total_consumed
+            produced += total_produced
+            work_started = work_started or total_consumed > 0 or total_produced > 0
             continue
 
         if target in _CONTEXT_TARGETS:

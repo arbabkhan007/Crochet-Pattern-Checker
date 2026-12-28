@@ -643,10 +643,25 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         continuation = bool(emitted_any and isinstance(first_num, int)
                             and first_num != 1)
         available = prev_available if continuation else preamble_n
+        prev_num: int | None = None
         for idx, (item, is_round) in enumerate(items):
-            piece_start = idx == 0 and not continuation and not preamble_n
             num = (getattr(item, "round_number", None) if is_round
                    else getattr(item, "row_number", None))
+            restarted = idx > 0 and num == 1 and prev_num is not None and prev_num > 1
+            if restarted:
+                # Numbering restarted at 1 with no heading between: a new
+                # piece begins here (the validator's restart convention),
+                # so the working set resets under a fresh piece key
+                # instead of continuing the previous piece's count.
+                pkey = seg_key(name)
+                available = 0
+                piece_start = True
+            else:
+                piece_start = idx == 0 and not continuation and not preamble_n
+            # First-item handling (magic ring / foundation chain) applies
+            # to a restart item exactly as to a segment's first item.
+            seg_first = idx == 0 or restarted
+            prev_num = num
             rid = f"R{num}" if is_round else f"Row{num}"
             declared = getattr(item, "expected_ending_stitch_count", None)
             insts = list(getattr(item, "instructions", []) or [])
@@ -773,14 +788,14 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                         continue
                 stypes = {str(getattr(getattr(o, "stitch_type", None), "value", ""))
                           for o in ops}
-                if piece_start and idx == 0 and "magic_ring" in stypes:
+                if piece_start and seg_first and "magic_ring" in stypes:
                     n = getattr(inst, "stated_stitch_count", None)
                     if n is None:
                         n = sum(int(getattr(o, "count", 0) or 0) for o in ops
                                 if str(getattr(getattr(o, "stitch_type", None), "value", "")) != "magic_ring")
                     emit("mr", {"n": int(n)}, cons=0, prod=int(n))
                     continue
-                if piece_start and idx == 0 and ops and stypes <= {"chain", "turning_chain"}:
+                if piece_start and seg_first and ops and stypes <= {"chain", "turning_chain"}:
                     n = sum(int(getattr(o, "count", 0) or 0) for o in ops)
                     if n > 0:
                         emit_foundation_chain(n)

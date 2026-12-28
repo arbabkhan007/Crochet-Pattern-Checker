@@ -219,7 +219,14 @@ class PatternValidator:
                     previous_loops = None
                     foundation_chain = None
                 if number is not None:
-                    last_number = number
+                    # Range headers ("Rounds 2-3: ...") are one AST node
+                    # spanning several numbers; the next node's number
+                    # legitimately follows the range end, so track the
+                    # end instead of mistaking the gap for a new piece.
+                    from ..parser.grammar import is_row_header
+
+                    _hdr, _kind, _start, _rest, _endnum = is_row_header(raw_text)
+                    last_number = _endnum if _endnum else number
                 parsed = self._parsed_round_instructions(raw_text)
                 if parsed is not None:
                     message = self._continuity_message(
