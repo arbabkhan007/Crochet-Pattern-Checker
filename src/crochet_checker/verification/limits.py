@@ -54,12 +54,12 @@ def _has_unparsed_repeat_suffix_uncached(body: str) -> bool:
     # Identical-line heavy inputs repeat this scan thousands of times.
     # A stated ending total may be parenthesised "(18)" or bracketed
     # "[18]" (the common amigurumi style, optionally with "sts").
-    stated = re.search(r"\s*(?:\(\d+(?:\s*sts?)?\)|\[\d+(?:\s*sts?)?\])\s*$", candidate)
+    stated = re.search(r"\s*(?:\(\d+(?:\s*sts?)?\)|\[\d+(?:\s*sts?)?\]|=\s*\d+(?:\s*sts?)?|--\s*\d+(?:\s*sts?)?)\s*$", candidate)
     if stated:
         candidate = candidate[: stated.start()].rstrip()
 
     flat = re.match(
-        r"[\(\[][^()\[\]]+[\)\]]\s*[x×]\s*\d+",
+        r"[\(\[\{][^()\[\]\{\}]+[\)\]\}]\s*[x×]\s*\d+",
         candidate,
         flags=re.IGNORECASE,
     )

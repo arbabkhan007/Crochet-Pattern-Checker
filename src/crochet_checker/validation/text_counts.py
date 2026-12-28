@@ -27,7 +27,9 @@ _HEADER = re.compile(
 )
 _STATED = re.compile(
     r"(?:\(\s*(\d+)\s*(?:sts?|stitches?)?\s*\)|"
-    r"\[\s*(\d+)\s*(?:sts?|stitches?)?\s*\])",
+    r"\[\s*(\d+)\s*(?:sts?|stitches?)?\s*\]|"
+    r"=\s*(\d+)(?:\s*(?:sts?|stitches?))?|"
+    r"--\s*(\d+)(?:\s*(?:sts?|stitches?))?)",
     re.IGNORECASE,
 )
 
@@ -47,7 +49,7 @@ def _stated_count(body: str) -> tuple[str, int | None]:
     if not matches:
         return body.strip(), None
     match = matches[-1]
-    count = int(match.group(1) or match.group(2))
+    count = int(next(group for group in match.groups() if group is not None))
     parse_body = (body[: match.start()] + " " + body[match.end() :]).strip()
     return parse_body.rstrip(" ,."), count
 
