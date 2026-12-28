@@ -8,7 +8,44 @@ line is not an instruction. A prohibition is not a defect.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from dataclasses import dataclass
+
+_WS_RUN_RE = re.compile(r"[^\S\n]{2,}")
+
+_HUGE_LINE = 8192
+
+
+@lru_cache(maxsize=16)
+def _collapsed(string: str) -> str:
+    return _WS_RUN_RE.sub(" ", string)
+
+
+def _search(pattern, string, flags=0):
+    """re.search with a screening pass for pathological long lines.
+
+    On inputs over _HUGE_LINE chars, first search a copy with long
+    space/tab runs collapsed to one space. Every pattern used with this
+    helper is whitespace-flexible, so a match in the original implies a
+    match in the collapsed copy; if the screen misses, the real search
+    would miss too and is skipped. When the screen hits (or the input is
+    normal-sized), the real regex runs on the original string, so results
+    are identical to a plain re.search. Accepts a pattern string or a
+    compiled pattern.
+    """
+    compiled = hasattr(pattern, "search")
+    if len(string) > _HUGE_LINE:
+        screen = _collapsed(string)
+        if screen != string:
+            if compiled:
+                if pattern.search(screen) is None:
+                    return None
+            elif not re.search(pattern, screen, flags):
+                return None
+    if compiled:
+        return pattern.search(string)
+    return re.search(pattern, string, flags)
+
 
 # Keep the larger cache for the generated 5,000-case span proof suite.
 re._MAXCACHE = 4096
@@ -552,7 +589,7 @@ def span_findings(text: str) -> tuple[list[str], list[str]]:
             if not _skip(raw):
                 line = raw.strip()
                 for pattern, item in _COMPILED:
-                    if pattern.search(line):
+                    if _search(pattern, line):
                         hit.append(_phrase_message(item))
                 hit.extend(_line_errors(line))
             cache[raw] = hit
@@ -792,6 +829,8 @@ _BOUNDARY_GUARD_WORDS = frozenset(
     {"or", "ch", "sc", "dc", "tr", "no", "of", "to", "yo", "x"}
 )
 
+_DIGIT_RE = re.compile(r"\d")
+
 
 def _guard_miss(low: str, words: tuple[str, ...]) -> bool:
     """True when no guard keyword appears, so the check cannot match.
@@ -803,12 +842,21 @@ def _guard_miss(low: str, words: tuple[str, ...]) -> bool:
     """
     for word in words:
         if word == _GUARD_DIGIT:
-            if any(ch.isdigit() for ch in low):
+            # \d is exact for ASCII (the common case) and C-speed; keep the
+            # per-char isdigit loop only for non-ASCII lines, where isdigit
+            # also covers non-decimal digit characters.
+            if low.isascii():
+                if _search(_DIGIT_RE, low):
+                    return False
+            elif any(ch.isdigit() for ch in low):
                 return False
         elif len(word) >= 3 or word not in _BOUNDARY_GUARD_WORDS:
             if word in low:
                 return False
-        elif re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", low):
+        elif word in low and _search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", low):
+            # Substring pre-check first: a boundary match implies the word
+            # occurs as a substring, and `in` (C-speed) avoids a full regex
+            # scan over long lines for absent words. Semantics unchanged.
             return False
     return True
 
@@ -869,7 +917,7 @@ def _line_errors(line: str) -> list[str]:
         found.append(
             f"Skip {match.group(1)} does not fit on a {match.group(2)}-stitch row."
         )
-    match = _FRACTION.search(line)
+    match = _search(_FRACTION, line)
     if match:
         found.append(f"x {match.group(1)} is not a whole repeat.")
     match = _INCH_CM.match(line)
@@ -884,12 +932,12 @@ def _line_errors(line: str) -> list[str]:
             f"{match.group(1)} cm is not {match.group(1)} inches. "
             "The line copies the same number."
         )
-    match = _COLOR.search(line)
+    match = _search(_COLOR, line)
     if match:
         found.append(
             f"Changing from Color {match.group(1)} to Color {match.group(1)} is not a color change."
         )
-    again = re.search(
+    again = _search(
         r"\b(?:switch|change) to Color ([A-Z])\b.{0,60}\b(?:switch|change) to Color \1\b",
         line,
         re.IGNORECASE,
@@ -913,7 +961,7 @@ def _line_errors(line: str) -> list[str]:
     found.extend(_of_no(line))
     found.extend(_nothing(line))
     found.extend(_final_same(line))
-    if re.search(r"\bslip knot counts as\b", line, re.IGNORECASE):
+    if _search(r"\bslip knot counts as\b", line, re.IGNORECASE):
         found.append("A slip knot is not a stitch.")
     return found
 
@@ -923,7 +971,7 @@ def _rest_wording(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_REST_WORDING):
         return []
     found: list[str] = []
-    plus = re.search(
+    plus = _search(
         r"\bmultiple of (\d+) plus (\d+)\D{0,32}(\d+) stitches\b",
         line,
         re.IGNORECASE,
@@ -932,42 +980,42 @@ def _rest_wording(line: str) -> list[str]:
         multiple, remainder, count = (int(plus.group(i)) for i in (1, 2, 3))
         if multiple > 0 and remainder < multiple and count % multiple != remainder:
             found.append(f"{count} is not a multiple of {multiple} plus {remainder}.")
-    if re.search(r"(?:turning )?chain (?:is )?counted twice|counts the (?:turning )?chain twice|chain counts twice", line, re.IGNORECASE):
+    if _search(r"(?:turning )?chain (?:is )?counted twice|counts the (?:turning )?chain twice|chain counts twice", line, re.IGNORECASE):
         found.append("A turning chain counted twice is added two times.")
-    if re.search(r"\b0\s+inches\b", line, re.IGNORECASE):
+    if _search(r"\b0\s+inches\b", line, re.IGNORECASE):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(
+    if _search(
         r"\b\d+\.\d+\s*(?:sc|hdc|dc|tr|dtr|sts?|stitches)\b|(?:\b(?:sc|hdc|dc|tr|dtr)\s+\d+\.\d+)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A decimal stitch is not a whole stitch.")
-    if re.search(r"\b(?:repeat|rep)\b.{0,30}\d+\.\d+\s+times\b", line, re.IGNORECASE):
+    if _search(r"\b(?:repeat|rep)\b.{0,30}\d+\.\d+\s+times\b", line, re.IGNORECASE):
         found.append("A fractional repeat is not a whole repeat.")
-    if re.search(r"(?<![\d.])-\d+\s+times\b", line):
+    if _search(r"(?<![\d.])-\d+\s+times\b", line):
         found.append("A negative repeat count is not a repeat.")
-    huge = re.search(r"\b(?:round|row|rnd)\s+(\d+)\b", line, re.IGNORECASE)
+    huge = _search(r"\b(?:round|row|rnd)\s+(\d+)\b", line, re.IGNORECASE)
     if huge and int(huge.group(1)) >= 200:
         found.append(f"Round {huge.group(1)} is not a usable round number.")
-    if re.search(r"\bBLO\b", line) and re.search(r"both loops", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bBLO\b", line) and _search(r"both loops", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("BLO only and both loops cannot be the same stitch.")
-    if re.search(r"(?:front post|back post|fpdc|bpdc|fptr|bptr|post stitch).{0,24}around the chain", line, re.IGNORECASE):
+    if _search(r"(?:front post|back post|fpdc|bpdc|fptr|bptr|post stitch).{0,24}around the chain", line, re.IGNORECASE):
         found.append("A chain has no post. Do not work a post around the chain.")
-    if re.search(r"\bslip knot\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bslip knot\b", line, re.IGNORECASE) and _search(
         r"first stitch|as a stitch|(?:sc|hdc|dc|tr) in the slip knot|work into the slip knot",
         line,
         re.IGNORECASE,
     ):
         found.append("The slip knot is not a chain stitch.")
-    if re.search(r"\bfasten off\b.{0,40}\bcontinue in (?:the |that |this )?(?:same )?yarn\b", line, re.IGNORECASE):
+    if _search(r"\bfasten off\b.{0,40}\bcontinue in (?:the |that |this )?(?:same )?yarn\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
     if (
-        re.search(r"\bfoundation (?:single crochet|sc)\b", line, re.IGNORECASE)
-        and re.search(r"\bstarting chain\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\bfoundation (?:single crochet|sc)\b", line, re.IGNORECASE)
+        and _search(r"\bstarting chain\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("Foundation single crochet replaces the starting chain.")
-    if re.search(r"\bspiral\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bspiral\b", line, re.IGNORECASE) and _search(
         r"slip stitches? the round closed|sl st the round closed",
         line,
         re.IGNORECASE,
@@ -976,21 +1024,21 @@ def _rest_wording(line: str) -> list[str]:
     for match in re.finditer(r"\bstitch (\d+) of (?:the )?(\d+)\b", line, re.IGNORECASE):
         if int(match.group(1)) > int(match.group(2)):
             found.append(f"Stitch {match.group(1)} is past a {match.group(2)}-stitch round.")
-    apart = re.search(r"\b(\d+) stitches apart\b.{0,48}\bround of (\d+) stitches\b", line, re.IGNORECASE)
+    apart = _search(r"\b(\d+) stitches apart\b.{0,48}\bround of (\d+) stitches\b", line, re.IGNORECASE)
     if apart and int(apart.group(1)) >= int(apart.group(2)):
         found.append(
             f"Eyes {apart.group(1)} stitches apart do not fit on a {apart.group(2)}-stitch round."
         )
-    skip = re.search(r"\bskip (\d+)\b.{0,32}\brow of (\d+) stitches\b", line, re.IGNORECASE)
+    skip = _search(r"\bskip (\d+)\b.{0,32}\brow of (\d+) stitches\b", line, re.IGNORECASE)
     if skip and int(skip.group(1)) >= int(skip.group(2)):
         found.append(f"Skip {skip.group(1)} does not fit on a {skip.group(2)}-stitch row.")
-    even = re.search(r"\beven count of (\d+)\b", line, re.IGNORECASE)
+    even = _search(r"\beven count of (\d+)\b", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
         found.append(f"{even.group(1)} is odd, but the line says the count must be even.")
-    odd = re.search(r"\bodd count of (\d+)\b", line, re.IGNORECASE)
+    odd = _search(r"\bodd count of (\d+)\b", line, re.IGNORECASE)
     if odd and int(odd.group(1)) % 2 == 0:
         found.append(f"{odd.group(1)} is even, but the line says the count must be odd.")
-    hook = re.search(
+    hook = _search(
         r"\b([A-P])\s+(\d+(?:\.\d+)?)\s+is\s+(\d+(?:\.\d+)?)\s*mm\b",
         line,
         re.IGNORECASE,
@@ -1005,18 +1053,18 @@ def _rest_wording(line: str) -> list[str]:
                 "The gap is more than 1.5 mm."
             )
     found.extend(_weight_category(line))
-    if re.search(
+    if _search(
         r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+centimet(?:er|re)s?\b",
         line,
         re.IGNORECASE,
-    ) and re.search(r"\bhook\b", line, re.IGNORECASE):
+    ) and _search(r"\bhook\b", line, re.IGNORECASE):
         found.append("The hook is written in centimeters. Crochet hooks are written in millimeters.")
-    if re.search(r"\bgauge\b.{0,32}\bzero\b|\bzero\s+sc\b", line, re.IGNORECASE):
+    if _search(r"\bgauge\b.{0,32}\bzero\b|\bzero\s+sc\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    shell = re.search(r"\bshell of ([0-2])\b", line, re.IGNORECASE)
+    shell = _search(r"\bshell of ([0-2])\b", line, re.IGNORECASE)
     if shell:
         found.append(f"A shell of {shell.group(1)} is not a shell. Use at least 3 stitches.")
-    if re.search(r"\b(?:ch|chain)\s*-?\s*0\s+(?:space|sp)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:ch|chain)\s*-?\s*0\s+(?:space|sp)\b", line, re.IGNORECASE):
         found.append("A ch-0 space has no chains to work into.")
     return found
 
@@ -1057,52 +1105,52 @@ def _word_gaps(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_WORD_GAPS):
         return []
     found: list[str] = []
-    if re.search(r"\bcable\b.{0,20}\b(?:of|over)\s+0\b", line, re.IGNORECASE):
+    if _search(r"\bcable\b.{0,20}\b(?:of|over)\s+0\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\bi-?cord\b.{0,16}\bof\s+0\b", line, re.IGNORECASE):
+    if _search(r"\bi-?cord\b.{0,16}\bof\s+0\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\bspike\b.{0,24}\bdown\s+0\b", line, re.IGNORECASE):
+    if _search(r"\bspike\b.{0,24}\bdown\s+0\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bsurface crochet\b.{0,16}\b(?:of\s+)?0\b", line, re.IGNORECASE):
+    if _search(r"\bsurface crochet\b.{0,16}\b(?:of\s+)?0\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bpom-?pom\b.{0,16}\bof\s+0\b", line, re.IGNORECASE):
+    if _search(r"\bpom-?pom\b.{0,16}\bof\s+0\b", line, re.IGNORECASE):
         found.append("A pom-pom of 0 wraps has nothing to tie.")
-    if re.search(r"\bstuff", line, re.IGNORECASE) and re.search(
+    if _search(r"\bstuff", line, re.IGNORECASE) and _search(
         r"\bstuff(?:ing|ed)?\s+with\s+0\b|\b0\s+(?:ounces|grams)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("Stuffing with 0 does not fill the piece.")
-    if re.search(r"\bmake\s+-\d+\b", line, re.IGNORECASE):
+    if _search(r"\bmake\s+-\d+\b", line, re.IGNORECASE):
         found.append("A negative make count is not a piece. The copies were not invented.")
-    if re.search(r"(?<![\d])\b(?:round|row|rnd)s?\s+-\d+\b", line, re.IGNORECASE):
+    if _search(r"(?<![\d])\b(?:round|row|rnd)s?\s+-\d+\b", line, re.IGNORECASE):
         found.append("A negative round or row number is not a round. Start at 1.")
-    if re.search(r"\bshell of zero\b", line, re.IGNORECASE):
+    if _search(r"\bshell of zero\b", line, re.IGNORECASE):
         found.append("A shell of 0 is not a shell. Use at least 3 stitches.")
-    if re.search(r"\b(?:fpdc|bpdc|fptr|bptr)\s+around\s+ch\b", line, re.IGNORECASE):
+    if _search(r"\b(?:fpdc|bpdc|fptr|bptr)\s+around\s+ch\b", line, re.IGNORECASE):
         found.append("A chain has no post. Do not work a post around the chain.")
-    if re.search(r"\bFLO\b", line) and re.search(r"both loops", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bFLO\b", line) and _search(r"both loops", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("FLO and both loops cannot be the same stitch.")
-    if re.search(r"\bcontinuous rounds\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bcontinuous rounds\b", line, re.IGNORECASE) and _search(
         r"\bjoin (?:each|every) round\b|\bjoin with a slip stitch\b",
         line,
         re.IGNORECASE,
     ):
         found.append("Continuous rounds do not join every round. The join was not added.")
-    if re.search(r"\bin the round\b", line, re.IGNORECASE) and re.search(r"\bin rows\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bin the round\b", line, re.IGNORECASE) and _search(r"\bin rows\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("In the round and in rows are two fabrics. The extra fabric was not invented.")
-    if re.search(r"\bfasten off\b.{0,40}\bkeep working\b", line, re.IGNORECASE):
+    if _search(r"\bfasten off\b.{0,40}\bkeep working\b", line, re.IGNORECASE):
         found.append("Fasten off ended this yarn. The later work was not continued.")
-    if re.search(r"\bstitch zero\b", line, re.IGNORECASE):
+    if _search(r"\bstitch zero\b", line, re.IGNORECASE):
         found.append("Stitch 0 does not exist. The first stitch is stitch 1.")
-    if re.search(r"\bstuff\b", line, re.IGNORECASE) and re.search(r"\bleave\b.{0,24}\bempty\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bstuff\b", line, re.IGNORECASE) and _search(r"\bleave\b.{0,24}\bempty\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The line stuffs and leaves the piece empty. The stuffing was not added.")
-    skip = re.search(r"\bskip ([A-Za-z]+)\b.{0,32}\brow of ([A-Za-z]+) stitches\b", line, re.IGNORECASE)
+    skip = _search(r"\bskip ([A-Za-z]+)\b.{0,32}\brow of ([A-Za-z]+) stitches\b", line, re.IGNORECASE)
     if skip:
         left, right = _gap_count(skip.group(1)), _gap_count(skip.group(2))
         if left is not None and right is not None and left >= right:
             found.append(f"Skip {left} does not fit on a {right}-stitch row.")
-    apart = re.search(
+    apart = _search(
         r"\b([A-Za-z]+) stitches apart\b.{0,48}\bround of ([A-Za-z]+) stitches\b",
         line,
         re.IGNORECASE,
@@ -1126,7 +1174,7 @@ def _missed_wording(line: str) -> list[str]:
         re.IGNORECASE,
     ):
         found.extend(_hook_gap_match(match.group(1), match.group(2)))
-    turn = re.search(
+    turn = _search(
         r"\bch\s+(\d+)\s*,?\s*turn(?:\s*,|\s+for(?:\s+an?)?)?\s+"
         r"(sc|hdc|dc|single crochet|half double(?: crochet)?|double crochet)\b",
         line,
@@ -1149,7 +1197,7 @@ def _missed_wording(line: str) -> list[str]:
             found.append(
                 f"ch {chains} is too short to turn for a {stitch}. Use ch {needed}."
             )
-    counts = re.search(
+    counts = _search(
         r"\bch\s+(\d+)\s+counts\s+as\s+(?:an?\s+)?"
         r"(sc|hdc|dc|tr|dtr|single crochet|half double(?: crochet)?|"
         r"double crochet|treble|double treble)\b",
@@ -1174,28 +1222,28 @@ def _missed_wording(line: str) -> list[str]:
         pair = (counts.group(1), stitch)
         if pair in COUNTS_AS:
             found.append(f"ch {pair[0]} cannot count as a {pair[1]}.")
-    if re.search(r"\b(?:v-stitch|v stitch)\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:v-stitch|v stitch)\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A V-stitch of 1 is not a V-stitch.")
-    if re.search(r"\bfan\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bfan\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A fan of 1 is not a fan.")
-    if re.search(r"\bstar(?:\s+stitch)?\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bstar(?:\s+stitch)?\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A star stitch of 1 cannot make a star.")
-    if re.search(r"\bcluster\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bcluster\s+of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A 1-dc cluster is one stitch, not a cluster.")
-    if re.search(r"\bloop(?:\s+stitch)?\s+of\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bloop(?:\s+stitch)?\s+of\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
-    if re.search(r"\boval\b.{0,32}\b(?:0|zero)\s+chains\b", line, re.IGNORECASE):
+    if _search(r"\boval\b.{0,32}\b(?:0|zero)\s+chains\b", line, re.IGNORECASE):
         found.append("An oval cannot start with 0 chains.")
-    if re.search(r"\brectangle\b.{0,32}\b(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\brectangle\b.{0,32}\b(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("A rectangle of 0 rows was not worked.")
     if (
-        re.search(r"\b(?:yarn|hold)\b", line, re.IGNORECASE)
-        and re.search(r"\b(?:doubled|double)\b(?!\s+crochet)", line, re.IGNORECASE)
-        and re.search(r"\bsingle\b(?!\s+crochet)", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\b(?:yarn|hold)\b", line, re.IGNORECASE)
+        and _search(r"\b(?:doubled|double)\b(?!\s+crochet)", line, re.IGNORECASE)
+        and _search(r"\bsingle\b(?!\s+crochet)", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("The yarn cannot be held double and single at the same time.")
-    apart = re.search(
+    apart = _search(
         r"\beyes\s+([A-Za-z]+|\d+)\s+apart\b.{0,48}\bround\s+of\s+([A-Za-z]+|\d+)\s+stitches\b",
         line,
         re.IGNORECASE,
@@ -1207,12 +1255,12 @@ def _missed_wording(line: str) -> list[str]:
                 f"Eyes {left} stitches apart do not fit on a {right}-stitch round."
             )
     if (
-        re.search(r"\bfoundation\s+(?:single crochet|sc)\b", line, re.IGNORECASE)
-        and re.search(r"\bchain\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\bfoundation\s+(?:single crochet|sc)\b", line, re.IGNORECASE)
+        and _search(r"\bchain\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("Foundation single crochet replaces the starting chain.")
-    if re.search(r"\bfringe\b.{0,24}\bno strands\b", line, re.IGNORECASE):
+    if _search(r"\bfringe\b.{0,24}\bno strands\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
     return found
 
@@ -1223,100 +1271,100 @@ def _none_wording(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_NONE_WORDING):
         return []
     found: list[str] = []
-    if re.search(r"\bwork\s+no\s+stitches\b", line, re.IGNORECASE):
+    if _search(r"\bwork\s+no\s+stitches\b", line, re.IGNORECASE):
         found.append("Work 0 stitches does no work.")
-    if re.search(r"\bskip\s+no\s+stitches\b", line, re.IGNORECASE):
+    if _search(r"\bskip\s+no\s+stitches\b", line, re.IGNORECASE):
         found.append("Skip 0 does not move the hook.")
-    if re.search(r"\bdecrease\s+to\s+no\s+stitches\b", line, re.IGNORECASE):
+    if _search(r"\bdecrease\s+to\s+no\s+stitches\b", line, re.IGNORECASE):
         found.append("Decrease to 0 stitches leaves nothing to fasten.")
-    if re.search(r"\bpicot\b.{0,16}\b(?:of|with)\s+no\s+chains\b", line, re.IGNORECASE):
+    if _search(r"\bpicot\b.{0,16}\b(?:of|with)\s+no\s+chains\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\bchain\s+space\s+of\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bchain\s+space\s+of\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A ch-0 space has no chains to work into.")
-    if re.search(r"\bchain of none\b", line, re.IGNORECASE):
+    if _search(r"\bchain of none\b", line, re.IGNORECASE):
         found.append("ch 0 makes no chain.")
-    if re.search(r"\bzero\s+inches\b", line, re.IGNORECASE) and not re.search(
+    if _search(r"\bzero\s+inches\b", line, re.IGNORECASE) and not _search(
         r"\bnot\s+zero\s+inches\b", line, re.IGNORECASE
     ):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(r"\bpull through\s+(?:no|zero)(?:\s+loops)?\b", line, re.IGNORECASE):
+    if _search(r"\bpull through\s+(?:no|zero)(?:\s+loops)?\b", line, re.IGNORECASE):
         found.append("Pull through 0 loops leaves the loops on the hook.")
-    if re.search(r"\bwork even for\s+no\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\bwork even for\s+no\s+rows\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\bplace\s+no\s+safety eyes\b", line, re.IGNORECASE):
+    if _search(r"\bplace\s+no\s+safety eyes\b", line, re.IGNORECASE):
         found.append("Place 0 safety eyes mounts nothing.")
-    if re.search(r"\bstuff(?:ing|ed)?\s+with\s+(?:0|zero)\s+(?:g|grams|ounces)\b", line, re.IGNORECASE):
+    if _search(r"\bstuff(?:ing|ed)?\s+with\s+(?:0|zero)\s+(?:g|grams|ounces)\b", line, re.IGNORECASE):
         found.append("Stuffing with 0 does not fill the piece.")
-    if re.search(r"\bevery\s+no\s+(?:rows|rounds)\b", line, re.IGNORECASE):
+    if _search(r"\bevery\s+no\s+(?:rows|rounds)\b", line, re.IGNORECASE):
         found.append("Every 0 rows or rounds never happens.")
-    if re.search(r"\bbuttonhole\b.{0,16}\bwith\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbuttonhole\b.{0,16}\bwith\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(r"\bfringe\b.{0,20}\busing\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bfringe\b.{0,20}\busing\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
-    if re.search(r"\bcable\b.{0,16}\bof\s+zero\b", line, re.IGNORECASE):
+    if _search(r"\bcable\b.{0,16}\bof\s+zero\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\bspike\b.{0,20}\bof\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\bspike\b.{0,20}\bof\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bi[ -]?cord\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bi[ -]?cord\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\b(?:corner|tube|square)\s+made of\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:corner|tube|square)\s+made of\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A count of 0 does not make that shape.")
-    if re.search(r"\bsurface\s+slip\s+stitch\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bsurface\s+slip\s+stitch\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bshell\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bshell\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A shell of 1 is not a shell. Use at least 3 stitches.")
-    if re.search(r"\bbobble\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bbobble\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A bobble of 1 has nothing to gather.")
-    if re.search(r"\bpuff\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bpuff\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A puff of 1 is not a puff.")
-    if re.search(r"\bpopcorn\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
+    if _search(r"\bpopcorn\s+made of\s+(?:1|one)\b", line, re.IGNORECASE):
         found.append("A popcorn of 1 cannot be closed.")
-    if re.search(r"\bgauge\b.{0,16}\bno\s+stitches\b", line, re.IGNORECASE):
+    if _search(r"\bgauge\b.{0,16}\bno\s+stitches\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    if re.search(r"\bstitch\s+none\b", line, re.IGNORECASE):
+    if _search(r"\bstitch\s+none\b", line, re.IGNORECASE):
         found.append("Stitch 0 does not exist. The first stitch is stitch 1.")
-    if re.search(r"\bround\s+none\b", line, re.IGNORECASE):
+    if _search(r"\bround\s+none\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
-    if re.search(r"\brow\s+none\b", line, re.IGNORECASE):
+    if _search(r"\brow\s+none\b", line, re.IGNORECASE):
         found.append("Row 0 is not a row. Start at Row 1.")
-    if re.search(
+    if _search(
         r"\b(?:front post|back post|fpdc|bpdc|fptr|bptr)\b.{0,32}\baround an? chain\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A chain has no post. Do not work a post around the chain.")
     if (
-        re.search(r"\bback loop only\b", line, re.IGNORECASE)
-        and re.search(r"\bboth loops\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\bback loop only\b", line, re.IGNORECASE)
+        and _search(r"\bboth loops\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("BLO only and both loops cannot be the same stitch.")
-    if re.search(r"\b(?:turning )?chain\b.{0,24}\bcounted two times\b", line, re.IGNORECASE):
+    if _search(r"\b(?:turning )?chain\b.{0,24}\bcounted two times\b", line, re.IGNORECASE):
         found.append("A turning chain counted twice is added two times.")
     for match in re.finditer(r"\b(rounds|rows)\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE):
         start, end = int(match.group(2)), int(match.group(3))
         if start > end:
             label = "Rounds" if match.group(1).lower().startswith("round") else "Rows"
             found.append(f"{label} {start}-{end} run backwards.")
-    if re.search(r"\bthe round is worked across\b", line, re.IGNORECASE):
+    if _search(r"\bthe round is worked across\b", line, re.IGNORECASE):
         found.append("A round says across. Rounds are worked around.")
-    if re.search(r"\bthe row is worked around\b", line, re.IGNORECASE):
+    if _search(r"\bthe row is worked around\b", line, re.IGNORECASE):
         found.append("A row says around. Rows are worked across.")
-    if re.search(r"\bthis round turns\b(?!\s+the corner)", line, re.IGNORECASE):
+    if _search(r"\bthis round turns\b(?!\s+the corner)", line, re.IGNORECASE):
         found.append("A continuous round does not turn. Turn belongs to a flat row.")
-    if re.search(r"\bspiral\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bspiral\b", line, re.IGNORECASE) and _search(
         r"\bclosed by a slip stitch\b", line, re.IGNORECASE
     ):
         found.append("A continuous spiral does not join every round. The join was not added.")
-    if re.search(r"\bfasten off\b.{0,40}\bkeep going\b", line, re.IGNORECASE):
+    if _search(r"\bfasten off\b.{0,40}\bkeep going\b", line, re.IGNORECASE):
         found.append("Fasten off ended this yarn. The later work was not continued.")
     if (
-        re.search(r"\bwhip\s*stitch\b", line, re.IGNORECASE)
-        and re.search(r"\bmattress\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\bwhip\s*stitch\b", line, re.IGNORECASE)
+        and _search(r"\bmattress\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("Whipstitch and mattress stitch are two seams. The extra seam was not invented.")
-    chain_of = re.search(
+    chain_of = _search(
         r"\bchain of\s+(one|\d+)\s+counts as\s+(?:an? |the )?(dc|double crochet|hdc|tr|treble)\b",
         line,
         re.IGNORECASE,
@@ -1328,18 +1376,18 @@ def _none_wording(line: str) -> list[str]:
         stitch = names[chain_of.group(2).lower()]
         if (chains, stitch) in COUNTS_AS:
             found.append(f"ch {chains} cannot count as a {stitch}.")
-    risen = re.search(r"^Increase (\d+) to (\d+)\b", line, re.IGNORECASE)
+    risen = _search(r"^Increase (\d+) to (\d+)\b", line, re.IGNORECASE)
     if risen and int(risen.group(2)) <= int(risen.group(1)):
         found.append(
             f"Increase from {risen.group(1)} to {risen.group(2)} does not rise."
         )
-    even = re.search(r"\beven count that is (\d+)\b", line, re.IGNORECASE)
+    even = _search(r"\beven count that is (\d+)\b", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
         found.append(f"{even.group(1)} is odd, but the line says the count must be even.")
-    odd = re.search(r"\bodd count that is (\d+)\b", line, re.IGNORECASE)
+    odd = _search(r"\bodd count that is (\d+)\b", line, re.IGNORECASE)
     if odd and int(odd.group(1)) % 2 == 0:
         found.append(f"{odd.group(1)} is even, but the line says the count must be odd.")
-    past = re.search(
+    past = _search(
         r"\bstitch\s+(\d+|[A-Za-z]+)\s+of\s+(?:a|the)\s+(\d+|[A-Za-z]+)[- ]stitch\s+round\b",
         line,
         re.IGNORECASE,
@@ -1348,7 +1396,7 @@ def _none_wording(line: str) -> list[str]:
         left, right = _gap_count(past.group(1)), _gap_count(past.group(2))
         if left is not None and right is not None and left > right:
             found.append(f"Stitch {left} is past a {right}-stitch round.")
-    skipped = re.search(
+    skipped = _search(
         r"\bskip\s+(\d+|[A-Za-z]+)\s+stitches\s+of\s+(?:a|the)\s+(\d+|[A-Za-z]+)[- ]stitch\s+row\b",
         line,
         re.IGNORECASE,
@@ -1358,7 +1406,7 @@ def _none_wording(line: str) -> list[str]:
         if left is not None and right is not None and left >= right:
             found.append(f"Skip {left} does not fit on a {right}-stitch row.")
     words = {"one": 1, "two": 2, "three": 3}
-    turn = re.search(
+    turn = _search(
         r"\bch(?:ain)?\s+(one|two|three|\d+)\s*(?:,\s*)?(?:to\s+)?turn(?:,|\s+for(?:\s+an?)?)?(?:\s+then)?\s+"
         r"(sc|hdc|dc|single crochet|half double(?: crochet)?|double crochet)\b",
         line,
@@ -1380,7 +1428,7 @@ def _none_wording(line: str) -> list[str]:
         needed = {"sc": 1, "hdc": 2, "dc": 3}[stitch]
         if chains < needed:
             found.append(f"ch {chains} is too short to turn for a {stitch}. Use ch {needed}.")
-    counts = re.search(
+    counts = _search(
         r"\b(?:chain of\s+)?ch(?:ain)?\s+(one|two|three|\d+)\s+counts\s+as\s+(?:an?\s+|the\s+)?"
         r"(sc|hdc|dc|tr|dtr|single crochet|half double(?: crochet)?|double crochet|treble|double treble)\b",
         line,
@@ -1413,7 +1461,7 @@ def _abbrev_wording(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_ABBREV_WORDING):
         return []
     found: list[str] = []
-    move = re.search(
+    move = _search(
         r"\b(inc|increase|dec|decrease)\s+(?:from\s+)?(\d+|[A-Za-z]+)\s+to\s+(\d+|[A-Za-z]+)\b",
         line,
         re.IGNORECASE,
@@ -1437,7 +1485,7 @@ def _abbrev_wording(line: str) -> list[str]:
         re.IGNORECASE,
     ):
         found.extend(_range_back(match.group(1), match.group(2), match.group(3)))
-    down = re.search(
+    down = _search(
         r"\bfrom\s+(round|row|rnd)\s+(\d+|[A-Za-z]+)\s+down to\s+(?:round|row|rnd)\s+(\d+|[A-Za-z]+)\b",
         line,
         re.IGNORECASE,
@@ -1455,10 +1503,10 @@ def _abbrev_wording(line: str) -> list[str]:
         rf"\bturn,\s*ch(?:ain)?\s+{count},\s*then\s+{stitch}\b",
         rf"\bturning\s+ch(?:ain)?\s+is\s+{count}\s+for\s+(?:an?\s+)?{stitch}\b",
     ):
-        turn = re.search(pattern, line, re.IGNORECASE)
+        turn = _search(pattern, line, re.IGNORECASE)
         if turn:
             found.extend(_short_turn(turn.group(1), turn.group(2)))
-    hyphen = re.search(
+    hyphen = _search(
         rf"\bch-(\d+|one|two|three|four)\s+counts\s+as\s+(?:an?\s+|the\s+)?{stitch}\b",
         line,
         re.IGNORECASE,
@@ -1484,43 +1532,43 @@ def _abbrev_wording(line: str) -> list[str]:
         if pair in COUNTS_AS:
             found.append(f"ch {pair[0]} cannot count as a {pair[1]}.")
     if (
-        re.search(r"\bfront loop\b", line, re.IGNORECASE)
-        and re.search(r"\bboth loops\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\bfront loop\b", line, re.IGNORECASE)
+        and _search(r"\bboth loops\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("FLO and both loops cannot be the same stitch.")
     if (
-        re.search(r"\b(?:magic ring|magic circle|magic loop|adjustable ring)\b", line, re.IGNORECASE)
-        and re.search(r"\bchain(?:\s*-\s*\d+)?\s*ring\b|\bchain start\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\b(?:magic ring|magic circle|magic loop|adjustable ring)\b", line, re.IGNORECASE)
+        and _search(r"\bchain(?:\s*-\s*\d+)?\s*ring\b|\bchain start\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("A piece cannot start with both a magic ring and a chain ring.")
     if (
-        re.search(r"\bcrab stitch\b", line, re.IGNORECASE)
-        and re.search(r"\bforwards?\b", line, re.IGNORECASE)
-        and not re.search(r"\bbackward\b", line, re.IGNORECASE)
+        _search(r"\bcrab stitch\b", line, re.IGNORECASE)
+        and _search(r"\bforwards?\b", line, re.IGNORECASE)
+        and not _search(r"\bbackward\b", line, re.IGNORECASE)
     ):
         found.append("Reverse single crochet is worked backward, not forward.")
-    same = re.search(
+    same = _search(
         r"\bcolou?r\s+([A-Za-z])\s+to\s+colou?r\s+\1\b", line, re.IGNORECASE
     )
-    back = re.search(
+    back = _search(
         r"\bto\s+colou?r\s+([A-Za-z])\s+from\s+colou?r\s+\1\b", line, re.IGNORECASE
     )
     if same or back:
         letter = (same or back).group(1).upper()
         found.append(f"Changing from Color {letter} to Color {letter} is not a color change.")
-    if re.search(r"\b(?:work the round across|the round goes across)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:work the round across|the round goes across)\b", line, re.IGNORECASE):
         found.append("A round says across. Rounds are worked around.")
-    if re.search(r"\b(?:work the row around|the row goes around)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:work the row around|the row goes around)\b", line, re.IGNORECASE):
         found.append("A row says around. Rows are worked across.")
-    if re.search(
+    if _search(
         r"\b(?:this round says turn|turn at the end of the round|turn each round)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A round says turn. A continuous round does not turn.")
-    if re.search(
+    if _search(
         r"\b(?:front[- ]post|back[- ]post|fpdc|bpdc|fptr|bptr|post stitch)\b.{0,32}"
         r"\baround\s+(?:the\s+|a\s+)?ch(?:ain)?\b",
         line,
@@ -1541,11 +1589,11 @@ def _abbrev_wording(line: str) -> list[str]:
         re.IGNORECASE,
     ):
         found.extend(_hook_gap_match(match.group(1), match.group(2)))
-    if re.search(r"\bhook\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bhook\b", line, re.IGNORECASE) and _search(
         r"\d+(?:\.\d+)?\s*centimet(?:er|re)s?\b", line, re.IGNORECASE
     ):
         found.append("The hook is written in centimeters. Crochet hooks are written in millimeters.")
-    larger = re.search(
+    larger = _search(
         r"steel(?:\s+hook)?\s+(\d+|[A-Za-z]+).{0,40}\b(?:larger|bigger)\b.{0,30}"
         r"steel(?:\s+hook)?\s+(\d+|[A-Za-z]+)",
         line,
@@ -1555,70 +1603,70 @@ def _abbrev_wording(line: str) -> list[str]:
         left, right = _gap_count(larger.group(1)), _gap_count(larger.group(2))
         if left is not None and right is not None and left > right:
             found.append("A higher steel-hook number is smaller, not larger.")
-    if re.search(
+    if _search(
         r"\b(?:turning\s+)?chain\b.{0,32}\bcounted\s+(?:2|two)\s+times\b",
         line,
         re.IGNORECASE,
-    ) or re.search(
+    ) or _search(
         r"\bcount\s+(?:that|the)\s+(?:turning\s+)?chain\s+(?:twice|(?:2|two)\s+times)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A turning chain counted twice is added two times.")
-    if re.search(r"\b(?:0|zero)\s+inch\b", line, re.IGNORECASE) and not re.search(
+    if _search(r"\b(?:0|zero)\s+inch\b", line, re.IGNORECASE) and not _search(
         r"\bnot\s+(?:0|zero)\s+inch", line, re.IGNORECASE
     ):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(r"\bpicot\b.{0,20}\b(?:using|with)\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bpicot\b.{0,20}\b(?:using|with)\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(
+    if _search(
         r"\bshell\b.{0,24}\b(?:consisting of|using)\s+(?:1|one)\b|"
         r"\b(?:1|one)-stitch shell\b|\bshell of a single stitch\b|\bone stitch shell\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A shell of 1 is not a shell. Use at least 3 stitches.")
-    if re.search(
+    if _search(
         r"\bcluster\b.{0,20}\b(?:consisting of|using)\s+(?:1|one)\b|\bcluster of a single\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A 1-dc cluster is one stitch, not a cluster.")
-    if re.search(r"\bbobble\b.{0,24}\b(?:made from a single stitch|using\s+(?:1|one)|consisting of\s+(?:1|one))\b", line, re.IGNORECASE):
+    if _search(r"\bbobble\b.{0,24}\b(?:made from a single stitch|using\s+(?:1|one)|consisting of\s+(?:1|one))\b", line, re.IGNORECASE):
         found.append("A bobble of 1 has nothing to gather.")
-    if re.search(r"\bpuff\b.{0,24}\b(?:using\s+(?:1|one)|consisting of\s+(?:1|one)|using one stitch)\b", line, re.IGNORECASE):
+    if _search(r"\bpuff\b.{0,24}\b(?:using\s+(?:1|one)|consisting of\s+(?:1|one)|using one stitch)\b", line, re.IGNORECASE):
         found.append("A puff of 1 is not a puff.")
-    if re.search(r"\bpopcorn\b.{0,24}\b(?:using\s+(?:1|one)|consisting of\s+(?:1|one)|using one stitch)\b", line, re.IGNORECASE):
+    if _search(r"\bpopcorn\b.{0,24}\b(?:using\s+(?:1|one)|consisting of\s+(?:1|one)|using one stitch)\b", line, re.IGNORECASE):
         found.append("A popcorn of 1 cannot be closed.")
-    if re.search(
+    if _search(
         r"\b(?:v-stitch|v stitch)\b.{0,20}\busing\s+(?:1|one)\b|\bv made of a single stitch\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A V-stitch of 1 is not a V-stitch.")
-    if re.search(
+    if _search(
         r"\bfan\b.{0,20}\b(?:using|consisting of|made from)\s+(?:1|one)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A fan of 1 is not a fan.")
-    if re.search(
+    if _search(
         r"\bstar(?:\s+stitch)?\b.{0,20}\b(?:using|consisting of)\s+(?:1|one)\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A star stitch of 1 cannot make a star.")
-    if re.search(r"\b(?:0|zero)-chain space\b|\bch\s+sp of\s+(?:0|zero)\b|\bspace of\s+(?:0|zero)\s+chains\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)-chain space\b|\bch\s+sp of\s+(?:0|zero)\b|\bspace of\s+(?:0|zero)\s+chains\b", line, re.IGNORECASE):
         found.append("A ch-0 space has no chains to work into.")
-    if re.search(r"\brnds?\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\brnds?\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
-    if re.search(r"\bstarting\s+round\s*:?\s*(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bstarting\s+round\s*:?\s*(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
-    if re.search(r"\bstarting\s+row\s*:?\s*(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bstarting\s+row\s*:?\s*(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Row 0 is not a row. Start at Row 1.")
-    if re.search(r"\b(?:pm in st(?:itch)?|marker at stitch)\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:pm in st(?:itch)?|marker at stitch)\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Stitch 0 does not exist. Place the marker in stitch 1 or later.")
-    copied = re.search(
+    copied = _search(
         r"\b(\d+(?:\.\d+)?)\s+in(?:ches)?\b[^.\n]{0,24}\b(?:is|equals|=)\s*\1\s*(?:cm|centimet(?:er|re)s?)\b",
         line,
         re.IGNORECASE,
@@ -1627,7 +1675,7 @@ def _abbrev_wording(line: str) -> list[str]:
         found.append(
             f"{copied.group(1)} inches is not {copied.group(1)} cm. The line copies the same number."
         )
-    copied = re.search(
+    copied = _search(
         r"\b(\d+(?:\.\d+)?)\s*(?:cm|centimet(?:er|re)s?)\s*(?:=|is|equals)\s*\1\s*(?:in\b|inches)\b",
         line,
         re.IGNORECASE,
@@ -1636,67 +1684,67 @@ def _abbrev_wording(line: str) -> list[str]:
         found.append(
             f"{copied.group(1)} cm is not {copied.group(1)} inches. The line copies the same number."
         )
-    if re.search(r"\b(?:insert|mount|attach)\s+(?:0|zero|no)\s+(?:safety\s+)?eyes?\b", line, re.IGNORECASE):
+    if _search(r"\b(?:insert|mount|attach)\s+(?:0|zero|no)\s+(?:safety\s+)?eyes?\b", line, re.IGNORECASE):
         found.append("Place 0 safety eyes mounts nothing.")
-    if re.search(r"\(\s*make\s+(?:no|none)\s*\)", line, re.IGNORECASE):
+    if _search(r"\(\s*make\s+(?:no|none)\s*\)", line, re.IGNORECASE):
         found.append("Make 0 asks for none of that piece.")
     if (
-        re.search(r"\bjoin\b", line, re.IGNORECASE)
-        and re.search(r"\bunjoined\b|\bleave it open\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\bjoin\b", line, re.IGNORECASE)
+        and _search(r"\bunjoined\b|\bleave it open\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("The line says to join and not to join.")
-    if re.search(
+    if _search(
         r"\btight(?:ly)?\b.{0,16}\bloose(?:ly)?\b|\bloose(?:ly)?\b.{0,16}\btight(?:ly)?\b",
         line,
         re.IGNORECASE,
-    ) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    ) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("One round cannot be worked tightly and loosely.")
-    if re.search(r"\bfasten off\b.{0,48}\b(?:continue\s+with\s+(?:the\s+)?same yarn|keep crocheting)\b", line, re.IGNORECASE):
+    if _search(r"\bfasten off\b.{0,48}\b(?:continue\s+with\s+(?:the\s+)?same yarn|keep crocheting)\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
-    if re.search(r"\bx\s+0(?!\d|\.\d)\b|\btimes\s+(?:0(?!\d|\.\d)|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bx\s+0(?!\d|\.\d)\b|\btimes\s+(?:0(?!\d|\.\d)|zero)\b", line, re.IGNORECASE):
         found.append("A repeat of 0 does no work.")
-    if re.search(r"\bwork straight for\s+(?:0|zero|no)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\bwork straight for\s+(?:0|zero|no)\s+rows\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\bwork even for\s+(?:0|zero)\s+rounds\b", line, re.IGNORECASE):
+    if _search(r"\bwork even for\s+(?:0|zero)\s+rounds\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\b(?:0|zero)\s+rows\s+high\b|\b(?:0|zero)\s+rounds\s+high\b|\bheight:\s*(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)\s+rows\s+high\b|\b(?:0|zero)\s+rounds\s+high\b|\bheight:\s*(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("A piece that is 0 rows tall was not made.")
-    if re.search(r"\b(?:square|tube|corner|oval|rectangle)\b.{0,24}\b(?:of|using|with)\s+(?:no(?!\s+more)|zero|0)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:square|tube|corner|oval|rectangle)\b.{0,24}\b(?:of|using|with)\s+(?:no(?!\s+more)|zero|0)\b", line, re.IGNORECASE):
         found.append("A count of 0 does not make that shape.")
-    if re.search(r"\b(?:buttonhole|button loop)\b.{0,24}\b(?:from|with)\s+(?:no|0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:buttonhole|button loop)\b.{0,24}\b(?:from|with)\s+(?:no|0|zero)\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(r"\bfringe\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bfringe\b", line, re.IGNORECASE) and _search(
         r"\b(?:no|zero|0)\s+(?:cut\s+)?(?:yarn\s+)?strands\b|\bcut\s+(?:no|zero|0)\s+strands\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A fringe of 0 strands is not a fringe.")
-    if re.search(r"\bcable\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bcable\b", line, re.IGNORECASE) and _search(
         r"\b(?:over|cross|of)\s+(?:no|zero|0)\s+stitches\b", line, re.IGNORECASE
     ):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\b(?:spike|long stitch)\b.{0,24}\b(?:down|of)\s+(?:no|zero|0)\s+rows\b|\bdrop down\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\b(?:spike|long stitch)\b.{0,24}\b(?:down|of)\s+(?:no|zero|0)\s+rows\b|\bdrop down\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bsurface\b.{0,28}\b(?:line\s+)?of\s+(?:no|0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bsurface\b.{0,28}\b(?:line\s+)?of\s+(?:no|0|zero)\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bi[ -]?cord\b.{0,20}\b(?:on|using)\s+(?:no|0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bi[ -]?cord\b.{0,20}\b(?:on|using)\s+(?:no|0|zero)\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\b(?:pom\s*pom|pompom|tassel)\b.{0,20}\b(?:of|using)\s+(?:0|zero|no)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:pom\s*pom|pompom|tassel)\b.{0,20}\b(?:of|using)\s+(?:0|zero|no)\b", line, re.IGNORECASE):
         found.append("A wrap count of 0 has nothing to tie.")
-    if re.search(r"\b(?:solomon'?s?|lover'?s?)\s+knot\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:solomon'?s?|lover'?s?)\s+knot\b.{0,16}\bof\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("A Solomon knot of 0 is not a knot.")
-    if re.search(r"\bpineapple\b.{0,20}\b(?:motif\s+of|using)\s+(?:0|zero)\b|\bpineapple\b.{0,12}\bof\s+0\b", line, re.IGNORECASE):
+    if _search(r"\bpineapple\b.{0,20}\b(?:motif\s+of|using)\s+(?:0|zero)\b|\bpineapple\b.{0,12}\bof\s+0\b", line, re.IGNORECASE):
         found.append("A pineapple of 0 is not a pineapple motif.")
-    if re.search(r"\bbullion\b.{0,20}\bwith\s+(?:no|0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbullion\b.{0,20}\bwith\s+(?:no|0|zero)\b", line, re.IGNORECASE):
         found.append("A bullion of 0 wraps has no wraps.")
-    if re.search(r"\bbead\b.{0,20}\bevery\s+(?:no|0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbead\b.{0,20}\bevery\s+(?:no|0|zero)\b", line, re.IGNORECASE):
         found.append("A bead every 0 stitches is never placed.")
-    if re.search(r"\bgauge\b.{0,24}\b(?:0|zero)\s+stitches\b|\b(?:0|zero)\s+sc\s+per\b", line, re.IGNORECASE):
+    if _search(r"\bgauge\b.{0,24}\b(?:0|zero)\s+stitches\b|\b(?:0|zero)\s+sc\s+per\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    if re.search(r"\b(?:0|zero)\s+(?:meters|metres|yd)\b|\byardage of\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)\s+(?:meters|metres|yd)\b|\byardage of\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("0 yards cannot make the piece.")
-    if re.search(r"\bfill\s+with\s+(?:0|zero)\s+g\b|\bstuff(?:ing|ed)?\s+using\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bfill\s+with\s+(?:0|zero)\s+g\b|\bstuff(?:ing|ed)?\s+using\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Stuff with 0 g leaves the piece empty.")
     return found
 
@@ -1739,7 +1787,7 @@ def _glued_wording(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_GLUED_WORDING):
         return []
     found: list[str] = []
-    move = re.search(
+    move = _search(
         r"\b(inc|increase|dec|decrease)\s+from\s+(\d+|[A-Za-z]+)\s+(?:up|down)\s+to\s+(\d+|[A-Za-z]+)\b",
         line,
         re.IGNORECASE,
@@ -1751,7 +1799,7 @@ def _glued_wording(line: str) -> list[str]:
                 found.append(f"Increase from {move.group(2)} to {move.group(3)} does not rise.")
             if move.group(1).lower().startswith("dec") and right >= left:
                 found.append(f"Decrease from {move.group(2)} to {move.group(3)} does not fall.")
-    down = re.search(
+    down = _search(
         r"\b(rounds|rows)\s+from\s+(\d+|[A-Za-z]+)\s+down\s+(?:through|to)\s+(\d+|[A-Za-z]+)\b",
         line,
         re.IGNORECASE,
@@ -1762,14 +1810,14 @@ def _glued_wording(line: str) -> list[str]:
         r"(sc|hdc|dc|tr|dtr|single crochet|half double(?: crochet)?|"
         r"double crochet|treble|double treble)"
     )
-    glued_turn = re.search(
+    glued_turn = _search(
         rf"\bch(\d+)\s*,?\s*turn(?:\s*,|\s+for(?:\s+an?)?)?\s+{stitch}\b",
         line,
         re.IGNORECASE,
     )
     if glued_turn:
         found.extend(_short_turn(glued_turn.group(1), glued_turn.group(2)))
-    word_turn = re.search(
+    word_turn = _search(
         r"\bch(?:ain)?\s+(one|two|three|four|five|\d+)\s*,?\s*turn(?:\s*,|\s+for(?:\s+an?)?)?\s+"
         r"(treble|double treble)\b",
         line,
@@ -1777,14 +1825,14 @@ def _glued_wording(line: str) -> list[str]:
     )
     if word_turn:
         found.extend(_short_turn(word_turn.group(1), word_turn.group(2)))
-    after = re.search(
+    after = _search(
         rf"\b(?:after turning,\s*)?ch\s+(\d+)\s*,\s*{stitch}\b",
         line,
         re.IGNORECASE,
     )
-    if after and re.search(r"\bturn", line, re.IGNORECASE):
+    if after and _search(r"\bturn", line, re.IGNORECASE):
         found.extend(_short_turn(after.group(1), after.group(2)))
-    glued_counts = re.search(
+    glued_counts = _search(
         rf"\bch(\d+)\s+counts\s+as\s+(?:an?\s+|the\s+)?{stitch}\b",
         line,
         re.IGNORECASE,
@@ -1798,7 +1846,7 @@ def _glued_wording(line: str) -> list[str]:
         re.IGNORECASE,
     ):
         found.extend(_hook_gap_match(match.group(1), match.group(2)))
-    listed = re.search(
+    listed = _search(
         r"\b([A-P](?:/[A-Z])?(?:[-/]\d+(?:\.\d+)?)?)\s+(?:hook\s+)?(?:is\s+)?listed as\s+"
         r"(\d+(?:\.\d+)?)\s*(?:mm|millimet(?:er|re)s?)\b",
         line,
@@ -1806,7 +1854,7 @@ def _glued_wording(line: str) -> list[str]:
     )
     if listed:
         found.extend(_hook_gap_match(listed.group(1), listed.group(2)))
-    copied = re.search(
+    copied = _search(
         r"\b(\d+(?:\.\d+)?)\s*in(?:ches)?\s*=\s*\1\s*(?:cm|centimet(?:er|re)s?)\b",
         line,
         re.IGNORECASE,
@@ -1815,7 +1863,7 @@ def _glued_wording(line: str) -> list[str]:
         found.append(
             f"{copied.group(1)} inches is not {copied.group(1)} cm. The line copies the same number."
         )
-    even = re.search(
+    even = _search(
         r"\b(\d+)\s+stitches\s+must\s+be\s+even\b|\bstitch count\s+(\d+)\s+must\s+be\s+even\b|"
         r"\b(\d+)\s+is\s+required\s+to\s+be\s+even\b|\beven\s+(?:number\s+required|stitch count of)\s*:?\s*(\d+)\b",
         line,
@@ -1825,7 +1873,7 @@ def _glued_wording(line: str) -> list[str]:
         raw = next(group for group in even.groups() if group)
         if int(raw) % 2:
             found.append(f"{raw} is odd, but the line says the count must be even.")
-    odd = re.search(
+    odd = _search(
         r"\b(\d+)\s+stitches\s+must\s+be\s+odd\b|\bcount of\s+(\d+)\s+must\s+be\s+odd\b|"
         r"\bodd\s+number\s+required\s*:?\s*(\d+)\b",
         line,
@@ -1835,7 +1883,7 @@ def _glued_wording(line: str) -> list[str]:
         raw = next(group for group in odd.groups() if group)
         if int(raw) % 2 == 0:
             found.append(f"{raw} is even, but the line says the count must be odd.")
-    apart = re.search(
+    apart = _search(
         r"\beyes\s+(?:placed\s+)?(\d+|[A-Za-z]+)\s+sts?\s+apart\b.{0,40}\b(\d+|[A-Za-z]+)[- ]st\s+round\b",
         line,
         re.IGNORECASE,
@@ -1844,7 +1892,7 @@ def _glued_wording(line: str) -> list[str]:
         left, right = _gap_count(apart.group(1)), _gap_count(apart.group(2))
         if left is not None and right is not None and left >= right:
             found.append(f"Eyes {left} stitches apart do not fit on a {right}-stitch round.")
-    marker = re.search(
+    marker = _search(
         r"\b(?:marker|pm)\s+in\s+st(?:itch)?\s+(\d+|[A-Za-z]+)\b.{0,32}\b(\d+|[A-Za-z]+)[- ]st\s+round\b",
         line,
         re.IGNORECASE,
@@ -1853,7 +1901,7 @@ def _glued_wording(line: str) -> list[str]:
         left, right = _gap_count(marker.group(1)), _gap_count(marker.group(2))
         if left is not None and right is not None and left > right:
             found.append(f"Stitch {left} is past a {right}-stitch round.")
-    skipped = re.search(
+    skipped = _search(
         r"\b(?:skip|sk)\s+(\d+|[A-Za-z]+)(?:\s+sts?)?\b.{0,24}\b(\d+|[A-Za-z]+)[- ]st\s+row\b",
         line,
         re.IGNORECASE,
@@ -1862,83 +1910,83 @@ def _glued_wording(line: str) -> list[str]:
         left, right = _gap_count(skipped.group(1)), _gap_count(skipped.group(2))
         if left is not None and right is not None and left >= right:
             found.append(f"Skip {left} does not fit on a {right}-stitch row.")
-    if re.search(
+    if _search(
         r"\bshell\s*(?:=|is)\s*(?:1|one|a single)\b|\b(?:1|one)\s+dc\s+shell\b|"
         r"\bshell consisting of a single stitch\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A shell of 1 is not a shell. Use at least 3 stitches.")
-    if re.search(r"\bcluster\s*(?:=|is)\s*(?:1|one|a single)\b", line, re.IGNORECASE):
+    if _search(r"\bcluster\s*(?:=|is)\s*(?:1|one|a single)\b", line, re.IGNORECASE):
         found.append("A 1-dc cluster is one stitch, not a cluster.")
-    if re.search(r"\bbobble\s+is\s+(?:one|a single)\s+stitch\b", line, re.IGNORECASE):
+    if _search(r"\bbobble\s+is\s+(?:one|a single)\s+stitch\b", line, re.IGNORECASE):
         found.append("A bobble of 1 has nothing to gather.")
-    if re.search(r"\bpuff\s+is\s+a\s+single\s+stitch\b", line, re.IGNORECASE):
+    if _search(r"\bpuff\s+is\s+a\s+single\s+stitch\b", line, re.IGNORECASE):
         found.append("A puff of 1 is not a puff.")
-    if re.search(r"\bpopcorn\s+is\s+one\s+dc\b", line, re.IGNORECASE):
+    if _search(r"\bpopcorn\s+is\s+one\s+dc\b", line, re.IGNORECASE):
         found.append("A popcorn of 1 cannot be closed.")
-    if re.search(r"\bv-?st\b.{0,20}\b(?:of a single|made of one)\b", line, re.IGNORECASE):
+    if _search(r"\bv-?st\b.{0,20}\b(?:of a single|made of one)\b", line, re.IGNORECASE):
         found.append("A V-stitch of 1 is not a V-stitch.")
-    if re.search(r"\bfan\s+(?:is|made of)\s+one\b", line, re.IGNORECASE):
+    if _search(r"\bfan\s+(?:is|made of)\s+one\b", line, re.IGNORECASE):
         found.append("A fan of 1 is not a fan.")
-    if re.search(r"\bstar\s+is\s+one\s+stitch\b", line, re.IGNORECASE):
+    if _search(r"\bstar\s+is\s+one\s+stitch\b", line, re.IGNORECASE):
         found.append("A star stitch of 1 cannot make a star.")
-    if re.search(
+    if _search(
         r"\bpicot\s*:\s*(?:0|zero)\b|\bch\s*0\s+picot\b|\bpicot\s+with\s+0\s*ch\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\brsc\b", line, re.IGNORECASE) and re.search(r"\bforwards?\b", line, re.IGNORECASE) and not re.search(r"\bbackward\b", line, re.IGNORECASE):
+    if _search(r"\brsc\b", line, re.IGNORECASE) and _search(r"\bforwards?\b", line, re.IGNORECASE) and not _search(r"\bbackward\b", line, re.IGNORECASE):
         found.append("Reverse single crochet is worked backward, not forward.")
     if (
-        re.search(r"\b(?:magic circle|magic loop|adjustable ring|adjustable loop)\b", line, re.IGNORECASE)
-        and re.search(r"\bchain-ring\b|\bchain ring\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\b(?:magic circle|magic loop|adjustable ring|adjustable loop)\b", line, re.IGNORECASE)
+        and _search(r"\bchain-ring\b|\bchain ring\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("A piece cannot start with both a magic ring and a chain ring.")
     if (
-        re.search(r"\bfsc\b", line, re.IGNORECASE)
-        and re.search(r"\bchain\s+\d+\b", line, re.IGNORECASE)
-        and re.search(r"\b(?:to\s+start|as\s+the\s+start|to\s+begin)\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\bfsc\b", line, re.IGNORECASE)
+        and _search(r"\bchain\s+\d+\b", line, re.IGNORECASE)
+        and _search(r"\b(?:to\s+start|as\s+the\s+start|to\s+begin)\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("Foundation single crochet replaces the starting chain.")
-    if re.search(
+    if _search(
         r"\b(?:front[- ]post|back[- ]post|fpdc|bpdc|fptr|bptr|post stitch)\b.{0,28}"
         r"\b(?:into|around)\s+(?:the\s+|a\s+)?ch(?:ain)?\d*\b|\baround the post of the chain\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A chain has no post. Do not work a post around the chain.")
-    if re.search(r"\bturning chain\b.{0,24}\badded twice\b|\bcount the chain a second time\b", line, re.IGNORECASE):
+    if _search(r"\bturning chain\b.{0,24}\badded twice\b|\bcount the chain a second time\b", line, re.IGNORECASE):
         found.append("A turning chain counted twice is added two times.")
-    if re.search(r"\bfasten off\b.{0,40}\bproceed\b.{0,24}\bsame yarn\b", line, re.IGNORECASE):
+    if _search(r"\bfasten off\b.{0,40}\bproceed\b.{0,24}\bsame yarn\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
-    if re.search(r"(?<![\d.])0in\b", line, re.IGNORECASE):
+    if _search(r"(?<![\d.])0in\b", line, re.IGNORECASE):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(r"(?<![\d.])0yd\b", line, re.IGNORECASE):
+    if _search(r"(?<![\d.])0yd\b", line, re.IGNORECASE):
         found.append("0 yards cannot make the piece.")
-    if re.search(r"(?<![\d.])0sc\b", line, re.IGNORECASE):
+    if _search(r"(?<![\d.])0sc\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    if re.search(r"\bch\s+none\b|\bchains of none\b", line, re.IGNORECASE):
+    if _search(r"\bch\s+none\b|\bchains of none\b", line, re.IGNORECASE):
         found.append("ch 0 makes no chain.")
-    if re.search(r"\byo\s+none\b|\byarn over no times\b", line, re.IGNORECASE):
+    if _search(r"\byo\s+none\b|\byarn over no times\b", line, re.IGNORECASE):
         found.append("yo 0 does not put yarn on the hook.")
-    if re.search(r"\bpull through none\b|\bpull through no loop\b", line, re.IGNORECASE):
+    if _search(r"\bpull through none\b|\bpull through no loop\b", line, re.IGNORECASE):
         found.append("Pull through 0 loops leaves the loops on the hook.")
-    if re.search(r"\bstart(?:ing)?\s+round\s*:\s*(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bstart(?:ing)?\s+round\s*:\s*(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
     if (
-        re.search(r"\binside-?\s*out\b", line, re.IGNORECASE)
-        and re.search(r"\bright-?\s*side out\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\binside-?\s*out\b", line, re.IGNORECASE)
+        and _search(r"\bright-?\s*side out\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("Inside out and right side out disagree.")
     if (
-        re.search(r"\bleft-to-right\b", line, re.IGNORECASE)
-        and re.search(r"\bright-to-left\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b", line, re.IGNORECASE)
+        _search(r"\bleft-to-right\b", line, re.IGNORECASE)
+        and _search(r"\bright-to-left\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b", line, re.IGNORECASE)
     ):
         found.append("The line gives both directions and does not say or.")
     return found
@@ -1970,105 +2018,105 @@ def _uses_none(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_USES_NONE):
         return []
     found: list[str] = []
-    if re.search(r"\bloop stitch\b.{0,20}\b(?:has\s+)?(?:zero|no)\s+loops\b", line, re.IGNORECASE):
+    if _search(r"\bloop stitch\b.{0,20}\b(?:has\s+)?(?:zero|no)\s+loops\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
-    if re.search(r"\b(?:rectangle|square|tube|corner)\s+(?:has|uses)\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:rectangle|square|tube|corner)\s+(?:has|uses)\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A count of 0 does not make that shape.")
-    if re.search(r"\bi-?cord\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bi-?cord\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\bcable\b.{0,24}\bcross(?:es)?\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bcable\b.{0,24}\bcross(?:es)?\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\bspike\b.{0,20}\bdrops?\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bspike\b.{0,20}\bdrops?\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bsurface\b.{0,24}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bsurface\b.{0,24}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bfringe\b.{0,24}\bcuts?\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bfringe\b.{0,24}\bcuts?\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
-    if re.search(r"\bbuttonhole\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbuttonhole\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(r"\bbead\b.{0,16}\bevery\s+none\b", line, re.IGNORECASE):
+    if _search(r"\bbead\b.{0,16}\bevery\s+none\b", line, re.IGNORECASE):
         found.append("A bead every 0 stitches is never placed.")
-    if re.search(r"\bstripe\b.{0,16}\bevery\s+none\b|\bcolour every none\b|\bcolor every none\b", line, re.IGNORECASE):
+    if _search(r"\bstripe\b.{0,16}\bevery\s+none\b|\bcolour every none\b|\bcolor every none\b", line, re.IGNORECASE):
         found.append("A stripe every 0 rounds never stripes.")
-    if re.search(r"\b(?:pom-?pom|tassel)\b.{0,20}\bwraps?\s+(?:no|none|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:pom-?pom|tassel)\b.{0,20}\bwraps?\s+(?:no|none|zero)\b", line, re.IGNORECASE):
         found.append("A wrap count of 0 has nothing to tie.")
-    if re.search(r"\bpineapple\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bpineapple\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A pineapple of 0 is not a pineapple motif.")
-    if re.search(r"\bbullion\b.{0,16}\bwraps?\s+none\b", line, re.IGNORECASE):
+    if _search(r"\bbullion\b.{0,16}\bwraps?\s+none\b", line, re.IGNORECASE):
         found.append("A bullion of 0 wraps has no wraps.")
-    if re.search(r"\bsolomon(?:'s)?\s+knot\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bsolomon(?:'s)?\s+knot\b.{0,20}\buses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A Solomon knot of 0 is not a knot.")
-    if re.search(r"\b(?:stuff(?:ing|ed)?\s+using|fill\s+with)\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:stuff(?:ing|ed)?\s+using|fill\s+with)\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("Stuffing with 0 does not fill the piece.")
-    if re.search(r"\bplace\s+none of the safety eyes\b", line, re.IGNORECASE):
+    if _search(r"\bplace\s+none of the safety eyes\b", line, re.IGNORECASE):
         found.append("Place 0 safety eyes mounts nothing.")
-    if re.search(r"\byardage is none\b|\buses no yards\b", line, re.IGNORECASE):
+    if _search(r"\byardage is none\b|\buses no yards\b", line, re.IGNORECASE):
         found.append("0 yards cannot make the piece.")
-    if re.search(r"\bwork even across no rows\b|\bwork straight for none rows\b", line, re.IGNORECASE):
+    if _search(r"\bwork even across no rows\b|\bwork straight for none rows\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\b(?:inc|increase)\s+every\s+none\b", line, re.IGNORECASE):
+    if _search(r"\b(?:inc|increase)\s+every\s+none\b", line, re.IGNORECASE):
         found.append("Every 0 rows or rounds never happens.")
-    if re.search(r"\bmake\s+none\b|\bmake\s+no\b(?!\s+more)", line, re.IGNORECASE):
+    if _search(r"\bmake\s+none\b|\bmake\s+no\b(?!\s+more)", line, re.IGNORECASE):
         found.append("Make 0 asks for none of that piece.")
-    if re.search(r"\bheight is no rows\b|\bno rounds of height\b", line, re.IGNORECASE):
+    if _search(r"\bheight is no rows\b|\bno rounds of height\b", line, re.IGNORECASE):
         found.append("A piece that is 0 rows tall was not made.")
-    if re.search(r"\bmake no chains to start\b|\bchains of none\b", line, re.IGNORECASE):
+    if _search(r"\bmake no chains to start\b|\bchains of none\b", line, re.IGNORECASE):
         found.append("ch 0 makes no chain.")
-    if re.search(r"\buntil none (?:remain|are left)\b", line, re.IGNORECASE):
+    if _search(r"\buntil none (?:remain|are left)\b", line, re.IGNORECASE):
         found.append("Repeat until 0 stitches is not a workable stop.")
-    if re.search(r"\bpopcorn is a single stitch\b", line, re.IGNORECASE):
+    if _search(r"\bpopcorn is a single stitch\b", line, re.IGNORECASE):
         found.append("A popcorn of 1 cannot be closed.")
-    if re.search(r"\b0\s*ch\s+picot\b", line, re.IGNORECASE):
+    if _search(r"\b0\s*ch\s+picot\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\b(?:0|zero)\s+in\.?\s+wide\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)\s+in\.?\s+wide\b", line, re.IGNORECASE):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(r"\bround\b.{0,24}\b(?:from side to side|back and forth)\b", line, re.IGNORECASE):
+    if _search(r"\bround\b.{0,24}\b(?:from side to side|back and forth)\b", line, re.IGNORECASE):
         found.append("A round says across. Rounds are worked around.")
-    if re.search(r"\brow\b.{0,24}\bworked in the round\b|\bthis row is joined and worked around\b", line, re.IGNORECASE):
+    if _search(r"\brow\b.{0,24}\bworked in the round\b|\bthis row is joined and worked around\b", line, re.IGNORECASE):
         found.append("A row says around. Rows are worked across.")
-    if re.search(r"\bturn the round\b|\bat the end of each round, turn\b", line, re.IGNORECASE):
+    if _search(r"\bturn the round\b|\bat the end of each round, turn\b", line, re.IGNORECASE):
         found.append("A round says turn. A continuous round does not turn.")
-    if re.search(r"\bspiral\b", line, re.IGNORECASE) and re.search(
+    if _search(r"\bspiral\b", line, re.IGNORECASE) and _search(
         r"\bjoined at the end\b|\bjoins with a sl st\b|\ba joined round\b", line, re.IGNORECASE
     ):
         found.append("A continuous spiral does not join every round. The join was not added.")
-    if re.search(r"\bus\s+dc\b", line, re.IGNORECASE) and re.search(r"\buk\s+double\b", line, re.IGNORECASE) and not re.search(r"\buk\s+treble\b|\bnot a uk double\b", line, re.IGNORECASE):
+    if _search(r"\bus\s+dc\b", line, re.IGNORECASE) and _search(r"\buk\s+double\b", line, re.IGNORECASE) and not _search(r"\buk\s+treble\b|\bnot a uk double\b", line, re.IGNORECASE):
         found.append("A US double crochet is a UK treble, not a UK double.")
-    if re.search(r"\btr\b.{0,24}\bcalled uk tr\b", line, re.IGNORECASE):
+    if _search(r"\btr\b.{0,24}\bcalled uk tr\b", line, re.IGNORECASE):
         found.append("A US treble is a UK double treble, not a UK treble.")
-    if re.search(r"\bslipknot\b.{0,24}\bas\b|\bstarting knot counts as\b", line, re.IGNORECASE):
+    if _search(r"\bslipknot\b.{0,24}\bas\b|\bstarting knot counts as\b", line, re.IGNORECASE):
         found.append("The slip knot is not a chain stitch.")
     if (
-        re.search(r"\bright handed\b", line, re.IGNORECASE)
-        and re.search(r"\bleft handed\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|\bseparate\b", line, re.IGNORECASE)
+        _search(r"\bright handed\b", line, re.IGNORECASE)
+        and _search(r"\bleft handed\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|\bseparate\b", line, re.IGNORECASE)
     ):
         found.append("Right-handed and left-handed work need separate instructions.")
-    if re.search(r"\bjoin\b", line, re.IGNORECASE) and re.search(r"\bleave the round open\b|\bround stays open\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bjoin\b", line, re.IGNORECASE) and _search(r"\bleave the round open\b|\bround stays open\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The line says to join and not to join.")
-    if re.search(r"\b(?:sl\s*st|slst)\s+join\b", line, re.IGNORECASE) and re.search(r"\bno join\b", line, re.IGNORECASE):
+    if _search(r"\b(?:sl\s*st|slst)\s+join\b", line, re.IGNORECASE) and _search(r"\bno join\b", line, re.IGNORECASE):
         found.append("The line says to join and not to join.")
-    if re.search(r"\btwo strands\b", line, re.IGNORECASE) and re.search(r"\bsingle strand\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\btwo strands\b", line, re.IGNORECASE) and _search(r"\bsingle strand\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The yarn cannot be held double and single at the same time.")
-    steel = re.search(
+    steel = _search(
         r"\bsteel(?:\s+hook)?\b.{0,32}\b(\d+)\s+is\s+(?:larger|bigger)\s+than\s+(\d+)\b",
         line,
         re.IGNORECASE,
     )
     if steel and int(steel.group(1)) > int(steel.group(2)):
         found.append("A higher steel-hook number is smaller, not larger.")
-    if re.search(r"\bhook\b", line, re.IGNORECASE) and re.search(r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|nought)\s*cm\b", line, re.IGNORECASE):
+    if _search(r"\bhook\b", line, re.IGNORECASE) and _search(r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|nought)\s*cm\b", line, re.IGNORECASE):
         found.append("The hook is written in centimeters. Crochet hooks are written in millimeters.")
-    if re.search(r"\bhook\b", line, re.IGNORECASE) and re.search(r"\bnought\s*mm\b", line, re.IGNORECASE):
+    if _search(r"\bhook\b", line, re.IGNORECASE) and _search(r"\bnought\s*mm\b", line, re.IGNORECASE):
         found.append("A hook of 0 mm cannot make a stitch.")
-    shown = re.search(
+    shown = _search(
         r"\bturning chain:\s*(one|\d+)\s*,\s*then\s+(sc|hdc|dc|tr|dtr|treble|double treble)\b",
         line,
         re.IGNORECASE,
     )
     if shown:
         found.extend(_short_turn(shown.group(1), shown.group(2)))
-    later = re.search(
+    later = _search(
         r"\bturn then ch\s+(one|\d+)\s+for\s+(?:a\s+)?(sc|hdc|dc|tr|dtr|treble|double treble)\b",
         line,
         re.IGNORECASE,
@@ -2085,7 +2133,7 @@ def _uses_none(line: str) -> list[str]:
         count, base = int(nums[0]), int(nums[1])
         if base and count % base:
             found.append(f"{count} is not divisible by {base}.")
-    written = re.search(
+    written = _search(
         r"\bwritten as\s+(\d+|[A-Za-z]+)\s+on a\s+(\d+|[A-Za-z]+)-stitch\b|"
         r"\b(\d+|[A-Za-z]+)\s+stitch edge written as\s+(\d+|[A-Za-z]+)\b",
         line,
@@ -2099,37 +2147,37 @@ def _uses_none(line: str) -> list[str]:
             stated, edge = _gap_count(groups[0]), _gap_count(groups[1])
         if stated is not None and edge is not None and stated != edge:
             found.append(f"Written count {stated} does not match the {edge}-stitch edge.")
-    grown = re.search(r"\bsc2tog\s+from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    grown = _search(r"\bsc2tog\s+from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if grown and int(grown.group(2)) >= int(grown.group(1)):
         found.append(f"Decrease from {grown.group(1)} to {grown.group(2)} does not fall.")
-    shrunk = re.search(r"\b2\s+sc\s+in\s+each\s+from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    shrunk = _search(r"\b2\s+sc\s+in\s+each\s+from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if shrunk and int(shrunk.group(2)) <= int(shrunk.group(1)):
         found.append(f"Increase from {shrunk.group(1)} to {shrunk.group(2)} does not rise.")
-    moved = re.search(r"\bincrease\b.{0,20}\bfrom\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    moved = _search(r"\bincrease\b.{0,20}\bfrom\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if moved and int(moved.group(2)) <= int(moved.group(1)):
         found.append(f"Increase from {moved.group(1)} to {moved.group(2)} does not rise.")
-    mark = re.search(r"\b(\d+)\s*(?:\"|″)\s*=\s*\1\s*cm\b", line, re.IGNORECASE)
+    mark = _search(r"\b(\d+)\s*(?:\"|″)\s*=\s*\1\s*cm\b", line, re.IGNORECASE)
     if mark:
         found.append(f"{mark.group(1)} inches is not {mark.group(1)} cm. The line copies the same number.")
-    if re.search(r"\bx\s*\d+\.\d+\b|\b\d+\.\d+\s+single crochets\b|\b(?:repeat|rep)\s+\d+,\d+\s+times\b|\b(?:rep|repeat)\s+\d+\.\d+x\b", line, re.IGNORECASE):
+    if _search(r"\bx\s*\d+\.\d+\b|\b\d+\.\d+\s+single crochets\b|\b(?:repeat|rep)\s+\d+,\d+\s+times\b|\b(?:rep|repeat)\s+\d+\.\d+x\b", line, re.IGNORECASE):
         found.append("A fractional repeat is not a whole repeat.")
-    if re.search(r"\bboth ways\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bboth ways\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The line gives both directions and does not say or.")
-    if re.search(r"\bclockwise\b", line, re.IGNORECASE) and re.search(r"\b(?:counterclockwise|anti-clockwise)\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bclockwise\b", line, re.IGNORECASE) and _search(r"\b(?:counterclockwise|anti-clockwise)\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The line gives both directions and does not say or.")
-    if re.search(r"\bin the round plus flat\b|\bworked circular and also flat\b|\bin rounds and flat\b", line, re.IGNORECASE):
+    if _search(r"\bin the round plus flat\b|\bworked circular and also flat\b|\bin rounds and flat\b", line, re.IGNORECASE):
         found.append("In the round and in rows are two fabrics. The extra fabric was not invented.")
     if (
-        re.search(r"\bfoundation\s+(?:single crochet|sc)\b", line, re.IGNORECASE)
-        and re.search(r"\bch\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
-        and not re.search(r"\bor\b|instead|without", line, re.IGNORECASE)
+        _search(r"\bfoundation\s+(?:single crochet|sc)\b", line, re.IGNORECASE)
+        and _search(r"\bch\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
+        and not _search(r"\bor\b|instead|without", line, re.IGNORECASE)
     ):
         found.append("Foundation single crochet replaces the starting chain.")
-    if re.search(r"\byo\b", line, re.IGNORECASE) and re.search(r"\byarn under\b", line, re.IGNORECASE) and re.search(r"\bsame\s+st(?:itch)?\b", line, re.IGNORECASE):
+    if _search(r"\byo\b", line, re.IGNORECASE) and _search(r"\byarn under\b", line, re.IGNORECASE) and _search(r"\bsame\s+st(?:itch)?\b", line, re.IGNORECASE):
         found.append("Yarn over and yarn under cannot be the same stitch.")
-    if re.search(r"\bsame chain is in the count again\b", line, re.IGNORECASE):
+    if _search(r"\bsame chain is in the count again\b", line, re.IGNORECASE):
         found.append("A turning chain counted twice is added two times.")
-    if re.search(r"\bbreak yarn\b.{0,32}\bcontinue in the same yarn\b", line, re.IGNORECASE):
+    if _search(r"\bbreak yarn\b.{0,32}\bcontinue in the same yarn\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
     return found
 
@@ -2140,122 +2188,122 @@ def _has_one(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_HAS_ONE):
         return []
     found: list[str] = []
-    if re.search(r"\bfringe\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bfringe\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
-    if re.search(r"\bcable\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bcable\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\bspike\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bspike\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bi\s*cord\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bi\s*cord\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\b(?:pom\s*pom|tassel)\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:pom\s*pom|tassel)\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A wrap count of 0 has nothing to tie.")
-    if re.search(r"\bpineapple\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bpineapple\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A pineapple of 0 is not a pineapple motif.")
-    if re.search(r"\bbullion\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbullion\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A bullion of 0 wraps has no wraps.")
-    if re.search(r"\bsolomon(?:'s)?\s+knot\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bsolomon(?:'s)?\s+knot\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A Solomon knot of 0 is not a knot.")
-    if re.search(r"\boval\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\boval\s+has\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("An oval cannot start with 0 chains.")
-    if re.search(r"\bloop\s+has\s+no\s+yarn\b", line, re.IGNORECASE):
+    if _search(r"\bloop\s+has\s+no\s+yarn\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
-    if re.search(r"\bbutton loop\s+uses\s+(?:no|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bbutton loop\s+uses\s+(?:no|zero)\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(r"\bpuff\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
+    if _search(r"\bpuff\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
         found.append("A puff of 1 is not a puff.")
-    if re.search(r"\bv[- ]?stitch\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
+    if _search(r"\bv[- ]?stitch\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
         found.append("A V-stitch of 1 is not a V-stitch.")
-    if re.search(r"\bfan\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
+    if _search(r"\bfan\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
         found.append("A fan of 1 is not a fan.")
-    if re.search(r"\bstar(?:\s+stitch)?\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
+    if _search(r"\bstar(?:\s+stitch)?\s+is\s+(?:one|a single)\b", line, re.IGNORECASE):
         found.append("A star stitch of 1 cannot make a star.")
-    if re.search(r"\bpicot\s*=\s*(?:0|zero)\b|\bch-0\s+picot\b", line, re.IGNORECASE):
+    if _search(r"\bpicot\s*=\s*(?:0|zero)\b|\bch-0\s+picot\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\b(?:place|mount)\s+(?:0|zero|no)\s+eyes\b|\bsafety eyes:\s*none\b", line, re.IGNORECASE):
+    if _search(r"\b(?:place|mount)\s+(?:0|zero|no)\s+eyes\b|\bsafety eyes:\s*none\b", line, re.IGNORECASE):
         found.append("Place 0 safety eyes mounts nothing.")
-    if re.search(r"\byardage:\s*none\b", line, re.IGNORECASE):
+    if _search(r"\byardage:\s*none\b", line, re.IGNORECASE):
         found.append("0 yards cannot make the piece.")
-    if re.search(r"\bwork even for no rounds\b|\bstraight for\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\bwork even for no rounds\b|\bstraight for\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\bheight:\s*no rows\b|\b(?:0|zero)\s+rows of height\b", line, re.IGNORECASE):
+    if _search(r"\bheight:\s*no rows\b|\b(?:0|zero)\s+rows of height\b", line, re.IGNORECASE):
         found.append("A piece that is 0 rows tall was not made.")
-    if re.search(r"\bstuff with no fiber\b|\bfill using no grams\b", line, re.IGNORECASE):
+    if _search(r"\bstuff with no fiber\b|\bfill using no grams\b", line, re.IGNORECASE):
         found.append("Stuffing with 0 does not fill the piece.")
-    if re.search(r"\bevery none rows\b|\b(?:decrease|dec)\s+every none\b", line, re.IGNORECASE):
+    if _search(r"\bevery none rows\b|\b(?:decrease|dec)\s+every none\b", line, re.IGNORECASE):
         found.append("Every 0 rows or rounds never happens.")
-    if re.search(r"\bbead on none\b|\bstripe on none\b", line, re.IGNORECASE):
+    if _search(r"\bbead on none\b|\bstripe on none\b", line, re.IGNORECASE):
         found.append("A bead every 0 stitches is never placed.")
-    if re.search(r"\b(?:us\s+)?(?<!half )double crochet\b.{0,24}\buk double\b", line, re.IGNORECASE) and not re.search(r"\buk treble\b|\bnot a uk double\b", line, re.IGNORECASE):
+    if _search(r"\b(?:us\s+)?(?<!half )double crochet\b.{0,24}\buk double\b", line, re.IGNORECASE) and not _search(r"\buk treble\b|\bnot a uk double\b", line, re.IGNORECASE):
         found.append("A US double crochet is a UK treble, not a UK double.")
-    if re.search(r"\bdc\s+uk double\b", line, re.IGNORECASE):
+    if _search(r"\bdc\s+uk double\b", line, re.IGNORECASE):
         found.append("A US double crochet is a UK treble, not a UK double.")
-    if re.search(r"(?<!double )treble\s*\(\s*uk treble\s*\)|\bus\s+tr\s+is called uk tr\b", line, re.IGNORECASE):
+    if _search(r"(?<!double )treble\s*\(\s*uk treble\s*\)|\bus\s+tr\s+is called uk tr\b", line, re.IGNORECASE):
         found.append("A US treble is a UK double treble, not a UK treble.")
-    if re.search(r"\bround goes (?:side to side|back and forth)\b", line, re.IGNORECASE):
+    if _search(r"\bround goes (?:side to side|back and forth)\b", line, re.IGNORECASE):
         found.append("A round says across. Rounds are worked around.")
-    if re.search(r"\brow goes around\b", line, re.IGNORECASE):
+    if _search(r"\brow goes around\b", line, re.IGNORECASE):
         found.append("A row says around. Rows are worked across.")
-    if re.search(r"\bturn after (?:the|each) round\b|\bafter the round, turn\b", line, re.IGNORECASE):
+    if _search(r"\bturn after (?:the|each) round\b|\bafter the round, turn\b", line, re.IGNORECASE):
         found.append("A round says turn. A continuous round does not turn.")
-    if re.search(r"\bspiral\b.{0,32}\b(?:joined by sl st|closed with a sl st)\b", line, re.IGNORECASE):
+    if _search(r"\bspiral\b.{0,32}\b(?:joined by sl st|closed with a sl st)\b", line, re.IGNORECASE):
         found.append("A continuous spiral does not join every round. The join was not added.")
-    if re.search(r"\bcut yarn\b.{0,40}\bcontinue in the same yarn\b|\bfasten off\b.{0,40}\bproceed in that yarn\b|\bafter fastening off\b.{0,40}\bcontinue in the same yarn\b", line, re.IGNORECASE):
+    if _search(r"\bcut yarn\b.{0,40}\bcontinue in the same yarn\b|\bfasten off\b.{0,40}\bproceed in that yarn\b|\bafter fastening off\b.{0,40}\bcontinue in the same yarn\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
-    if re.search(r"\b(?:starting knot|slip knot) is stitch\b", line, re.IGNORECASE):
+    if _search(r"\b(?:starting knot|slip knot) is stitch\b", line, re.IGNORECASE):
         found.append("The slip knot is not a chain stitch.")
-    if re.search(r"\bjoin and leave open\b|\bjoined and left open\b", line, re.IGNORECASE):
+    if _search(r"\bjoin and leave open\b|\bjoined and left open\b", line, re.IGNORECASE):
         found.append("The line says to join and not to join.")
-    if re.search(r"\bright handers\b", line, re.IGNORECASE) and re.search(r"\bleft handers\b", line, re.IGNORECASE) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bright handers\b", line, re.IGNORECASE) and _search(r"\bleft handers\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("Right-handed and left-handed work need separate instructions.")
-    if re.search(r"\bRS out\b", line) and re.search(r"\bWS out\b", line) and not re.search(r"\bor\b", line, re.IGNORECASE):
+    if _search(r"\bRS out\b", line) and _search(r"\bWS out\b", line) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The right side and the wrong side cannot both face the worker.")
-    glued = re.search(r"\bchain1\s*,?\s*turn\s*,?\s*(sc|hdc|dc|tr|dtr|treble)\b", line, re.IGNORECASE)
+    glued = _search(r"\bchain1\s*,?\s*turn\s*,?\s*(sc|hdc|dc|tr|dtr|treble)\b", line, re.IGNORECASE)
     if glued:
         found.extend(_short_turn("1", glued.group(1)))
-    listed = re.search(
+    listed = _search(
         r"\b([A-P](?:/[A-Z])?(?:[-/]\d+(?:\.\d+)?)?)\s+listed\s+(\d+(?:\.\d+)?)\s*mm\b",
         line,
         re.IGNORECASE,
     )
     if listed:
         found.extend(_hook_gap_match(listed.group(1), listed.group(2)))
-    down = re.search(r"\binc(?:rease)?\s+down from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    down = _search(r"\binc(?:rease)?\s+down from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if down and int(down.group(2)) <= int(down.group(1)):
         found.append(f"Increase from {down.group(1)} to {down.group(2)} does not rise.")
-    up = re.search(r"\bdec(?:rease)?\s+up from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    up = _search(r"\bdec(?:rease)?\s+up from\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if up and int(up.group(2)) >= int(up.group(1)):
         found.append(f"Decrease from {up.group(1)} to {up.group(2)} does not fall.")
-    back = re.search(r"\b(rounds|rows)\s+run from\s+(\d+)\s+back to\s+(\d+)\b", line, re.IGNORECASE)
+    back = _search(r"\b(rounds|rows)\s+run from\s+(\d+)\s+back to\s+(\d+)\b", line, re.IGNORECASE)
     if back:
         found.extend(_range_back(back.group(1), back.group(2), back.group(3)))
-    rnd = re.search(r"\bfrom rnd\s+(\d+)\s+back to rnd\s+(\d+)\b", line, re.IGNORECASE)
+    rnd = _search(r"\bfrom rnd\s+(\d+)\s+back to rnd\s+(\d+)\b", line, re.IGNORECASE)
     if rnd:
         found.extend(_range_back("rnd", rnd.group(1), rnd.group(2)))
-    apart = re.search(
+    apart = _search(
         r"\beyes\b.{0,24}\b(\d+)\s+sts?\s+apart\b.{0,40}\bround (?:has|is)\s+(\d+)\s+sts?\b",
         line,
         re.IGNORECASE,
     )
     if apart and int(apart.group(1)) >= int(apart.group(2)):
         found.append(f"Eyes {apart.group(1)} stitches apart do not fit on a {apart.group(2)}-stitch round.")
-    marker = re.search(r"\bmarker\b.{0,24}\bstitch\s+(\d+)\b.{0,32}\bround is\s+(\d+)\b", line, re.IGNORECASE)
+    marker = _search(r"\bmarker\b.{0,24}\bstitch\s+(\d+)\b.{0,32}\bround is\s+(\d+)\b", line, re.IGNORECASE)
     if marker and int(marker.group(1)) > int(marker.group(2)):
         found.append(f"Stitch {marker.group(1)} is past a {marker.group(2)}-stitch round.")
-    skipped = re.search(r"\bskip\s+(\d+)\b.{0,32}\brow is\s+(\d+)\s+sts?\b", line, re.IGNORECASE)
+    skipped = _search(r"\bskip\s+(\d+)\b.{0,32}\brow is\s+(\d+)\s+sts?\b", line, re.IGNORECASE)
     if skipped and int(skipped.group(1)) >= int(skipped.group(2)):
         found.append(f"Skip {skipped.group(1)} does not fit on a {skipped.group(2)}-stitch row.")
-    mult = re.search(r"\bmultiple of\s+(\d+)\s+but the count is\s+(\d+)\b", line, re.IGNORECASE)
+    mult = _search(r"\bmultiple of\s+(\d+)\s+but the count is\s+(\d+)\b", line, re.IGNORECASE)
     if mult and int(mult.group(1)) and int(mult.group(2)) % int(mult.group(1)):
         found.append(f"{mult.group(2)} is not divisible by {mult.group(1)}.")
-    even = re.search(r"\beven number is required\b.{0,32}\bcount is\s+(\d+)\b", line, re.IGNORECASE)
+    even = _search(r"\beven number is required\b.{0,32}\bcount is\s+(\d+)\b", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
         found.append(f"{even.group(1)} is odd, but the line says the count must be even.")
-    if re.search(r"\b\d+,\d+\s+(?:sc|hdc|dc)\b", line, re.IGNORECASE):
+    if _search(r"\b\d+,\d+\s+(?:sc|hdc|dc)\b", line, re.IGNORECASE):
         found.append("A decimal stitch is not a whole stitch.")
-    if re.search(r"\bx\s+\d+,\d+\b", line, re.IGNORECASE):
+    if _search(r"\bx\s+\d+,\d+\b", line, re.IGNORECASE):
         found.append("A fractional repeat is not a whole repeat.")
-    together = re.search(r"\bsc2tog\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    together = _search(r"\bsc2tog\s+(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if together and int(together.group(2)) >= int(together.group(1)):
         found.append(f"Decrease from {together.group(1)} to {together.group(2)} does not fall.")
     return found
@@ -2268,37 +2316,37 @@ def _word_order(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_WORD_ORDER):
         return []
     found: list[str] = []
-    choice = re.search(r"\bor\b", line, re.IGNORECASE)
+    choice = _search(r"\bor\b", line, re.IGNORECASE)
     if (
-        re.search(r"\brighties\b", line, re.IGNORECASE)
-        and re.search(r"\blefties\b", line, re.IGNORECASE)
+        _search(r"\brighties\b", line, re.IGNORECASE)
+        and _search(r"\blefties\b", line, re.IGNORECASE)
         and not choice
-        and not re.search(r"\bseparate\b", line, re.IGNORECASE)
+        and not _search(r"\bseparate\b", line, re.IGNORECASE)
     ):
         found.append("Right-handed and left-handed work need separate instructions.")
-    if re.search(r"\binstructions for right hand and left hand\b", line, re.IGNORECASE) and not choice:
+    if _search(r"\binstructions for right hand and left hand\b", line, re.IGNORECASE) and not choice:
         found.append("Right-handed and left-handed work need separate instructions.")
     if (
-        re.search(r"\btwo strands\b", line, re.IGNORECASE)
-        and re.search(r"\bone strand\b", line, re.IGNORECASE)
+        _search(r"\btwo strands\b", line, re.IGNORECASE)
+        and _search(r"\bone strand\b", line, re.IGNORECASE)
         and not choice
     ):
         found.append("The yarn cannot be held double and single at the same time.")
     if (
-        re.search(r"\b(?:flo|front loop only)\b", line, re.IGNORECASE)
-        and re.search(r"\bback loop\b", line, re.IGNORECASE)
-        and re.search(r"\b(?:same stitch|plus)\b", line, re.IGNORECASE)
+        _search(r"\b(?:flo|front loop only)\b", line, re.IGNORECASE)
+        and _search(r"\bback loop\b", line, re.IGNORECASE)
+        and _search(r"\b(?:same stitch|plus)\b", line, re.IGNORECASE)
         and not choice
     ):
         found.append("FLO and BLO cannot be the same stitch.")
     if (
-        re.search(r"\b(?:magic loop|adjustable ring)\b", line, re.IGNORECASE)
-        and re.search(r"\bchain(?:-\d+)? start\b", line, re.IGNORECASE)
+        _search(r"\b(?:magic loop|adjustable ring)\b", line, re.IGNORECASE)
+        and _search(r"\bchain(?:-\d+)? start\b", line, re.IGNORECASE)
         and not choice
-        and not re.search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
+        and not _search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
     ):
         found.append("A piece cannot start with both a magic ring and a chain ring.")
-    turn = re.search(
+    turn = _search(
         r"\b(?:chain of (one|1)|turning chain of (one|1)|ch (one|1) is the turning chain)\b.{0,32}\b(dc|double crochet|tr|treble)\b",
         line,
         re.IGNORECASE,
@@ -2306,60 +2354,60 @@ def _word_order(line: str) -> list[str]:
     if turn:
         number = next(group for group in turn.groups()[:3] if group)
         found.extend(_short_turn(number, turn.group(4)))
-    steel = re.search(
+    steel = _search(
         r"\bsteel\b.{0,24}\bhook\s+(\d+)\s+is\s+(?:bigger|larger)\s+than\s+hook\s+(\d+)\b",
         line,
         re.IGNORECASE,
     )
     if steel and int(steel.group(1)) > int(steel.group(2)):
         found.append("A higher steel-hook number is smaller, not larger.")
-    if re.search(r"\bwork toward the left and the right\b|\bleftwards and rightwards\b", line, re.IGNORECASE) and not choice:
+    if _search(r"\bwork toward the left and the right\b|\bleftwards and rightwards\b", line, re.IGNORECASE) and not choice:
         found.append("The line gives both directions and does not say or.")
-    if re.search(r"\byo plus under in one stitch\b", line, re.IGNORECASE):
+    if _search(r"\byo plus under in one stitch\b", line, re.IGNORECASE):
         found.append("Yarn over and yarn under cannot be the same stitch.")
-    if re.search(
+    if _search(
         r"\bcount the turning chain a second time\b|\bthe chain is counted again\b|\badd the turning chain a second time\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A turning chain counted twice is added two times.")
-    if re.search(r"\bturning chain counts and does not count\b", line, re.IGNORECASE):
+    if _search(r"\bturning chain counts and does not count\b", line, re.IGNORECASE):
         found.append("The line says the chain counts as a stitch and does not count. The count was not invented.")
     if (
-        re.search(r"\bfsc\b", line, re.IGNORECASE)
-        and re.search(r"\bch\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
+        _search(r"\bfsc\b", line, re.IGNORECASE)
+        and _search(r"\bch\s+\d+\s+to\s+start\b", line, re.IGNORECASE)
         and not choice
-        and not re.search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
+        and not _search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
     ):
         found.append("Foundation single crochet replaces the starting chain.")
-    if re.search(r"\bcontinuous rounds joined\b", line, re.IGNORECASE) and not choice:
+    if _search(r"\bcontinuous rounds joined\b", line, re.IGNORECASE) and not choice:
         found.append("A continuous spiral does not join every round. The join was not added.")
-    shrunk = re.search(r"\bincrease shrinks,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    shrunk = _search(r"\bincrease shrinks,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if shrunk and int(shrunk.group(2)) <= int(shrunk.group(1)):
         found.append(f"Increase from {shrunk.group(1)} to {shrunk.group(2)} does not rise.")
-    grown = re.search(r"\bdecrease grows,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    grown = _search(r"\bdecrease grows,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if grown and int(grown.group(2)) >= int(grown.group(1)):
         found.append(f"Decrease from {grown.group(1)} to {grown.group(2)} does not fall.")
     if (
-        re.search(r"\bin the round and also worked flat\b|\bcircular and flat for the same piece\b", line, re.IGNORECASE)
+        _search(r"\bin the round and also worked flat\b|\bcircular and flat for the same piece\b", line, re.IGNORECASE)
         and not choice
     ):
         found.append("In the round and in rows are two fabrics. The extra fabric was not invented.")
-    if re.search(r"\bbreak the yarn and continue with it\b|\bfasten off and keep the yarn\b", line, re.IGNORECASE):
+    if _search(r"\bbreak the yarn and continue with it\b|\bfasten off and keep the yarn\b", line, re.IGNORECASE):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
-    claimed = re.search(
+    claimed = _search(
         r"\b(\d+) is not a multiple, it is claimed as a multiple of (\d+)\b",
         line,
         re.IGNORECASE,
     )
     if claimed and int(claimed.group(2)) and int(claimed.group(1)) % int(claimed.group(2)):
         found.append(f"{claimed.group(1)} is not divisible by {claimed.group(2)}.")
-    skipped = re.search(r"\bskip\s+(\d+)\s+sts?\b.{0,40}\brow is\s+(\d+)\s+stitches\b", line, re.IGNORECASE)
+    skipped = _search(r"\bskip\s+(\d+)\s+sts?\b.{0,40}\brow is\s+(\d+)\s+stitches\b", line, re.IGNORECASE)
     if skipped and int(skipped.group(1)) >= int(skipped.group(2)):
         found.append(f"Skip {skipped.group(1)} does not fit on a {skipped.group(2)}-stitch row.")
-    if re.search(r"\bboth loops and the back loop\b", line, re.IGNORECASE) and not choice:
+    if _search(r"\bboth loops and the back loop\b", line, re.IGNORECASE) and not choice:
         found.append("BLO only and both loops cannot be the same stitch.")
-    if re.search(r"\bus treble called a uk treble\b", line, re.IGNORECASE) and not re.search(r"\bnot a uk treble\b", line, re.IGNORECASE):
+    if _search(r"\bus treble called a uk treble\b", line, re.IGNORECASE) and not _search(r"\bnot a uk treble\b", line, re.IGNORECASE):
         found.append("A US treble is a UK double treble, not a UK treble.")
     return found
 
@@ -2371,37 +2419,37 @@ def _of_no(line: str) -> list[str]:
         return []
     found: list[str] = []
     empty = r"(?:no(?!\s+more)|zero|0)"
-    if re.search(rf"\bi-?cord\b.{{0,24}}\b(?:of|with)\s+{empty}\b", line, re.IGNORECASE):
+    if _search(rf"\bi-?cord\b.{{0,24}}\b(?:of|with)\s+{empty}\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(rf"\b(?:pom-?pom|pom|tassel)\b.{{0,20}}\bof\s+{empty}\s+wraps\b", line, re.IGNORECASE):
+    if _search(rf"\b(?:pom-?pom|pom|tassel)\b.{{0,20}}\bof\s+{empty}\s+wraps\b", line, re.IGNORECASE):
         found.append("A wrap count of 0 has nothing to tie.")
-    if re.search(rf"\bpineapple\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
+    if _search(rf"\bpineapple\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
         found.append("A pineapple of 0 is not a pineapple motif.")
-    if re.search(rf"\bbullion\b.{{0,16}}\bof\s+{empty}\b", line, re.IGNORECASE):
+    if _search(rf"\bbullion\b.{{0,16}}\bof\s+{empty}\b", line, re.IGNORECASE):
         found.append("A bullion of 0 wraps has no wraps.")
-    if re.search(rf"\bsolomon(?:'s)?\s+knot\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
+    if _search(rf"\bsolomon(?:'s)?\s+knot\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
         found.append("A Solomon knot of 0 is not a knot.")
-    if re.search(rf"\bbuttonhole\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
+    if _search(rf"\bbuttonhole\b.{{0,20}}\bof\s+{empty}\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(rf"\bsurface\b.{{0,24}}\b(?:with|of)\s+{empty}\s+chains\b", line, re.IGNORECASE):
+    if _search(rf"\bsurface\b.{{0,24}}\b(?:with|of)\s+{empty}\s+chains\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bheight of\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
+    if _search(r"\bheight of\s+(?:0|zero)\s+rows\b", line, re.IGNORECASE):
         found.append("A piece that is 0 rows tall was not made.")
-    if re.search(r"\bwork even across\s+(?:0|zero)\s+rows\b|\bstraight for zero rounds\b", line, re.IGNORECASE):
+    if _search(r"\bwork even across\s+(?:0|zero)\s+rows\b|\bstraight for zero rounds\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\b(?:0|zero)\s+stitches per\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)\s+stitches per\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    if re.search(r"\bround number\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bround number\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
-    if re.search(r"\bstitch number\s+(?:0|zero)\b", line, re.IGNORECASE):
+    if _search(r"\bstitch number\s+(?:0|zero)\b", line, re.IGNORECASE):
         found.append("Stitch 0 does not exist. The first stitch is stitch 1.")
-    if re.search(r"\b(?:repeat|rep)\s+x\s+zero\b|\bx\s+zero\b", line, re.IGNORECASE):
+    if _search(r"\b(?:repeat|rep)\s+x\s+zero\b|\bx\s+zero\b", line, re.IGNORECASE):
         found.append("A repeat of 0 does no work.")
-    if re.search(r"\buntil zero remain\b", line, re.IGNORECASE):
+    if _search(r"\buntil zero remain\b", line, re.IGNORECASE):
         found.append("Repeat until 0 stitches is not a workable stop.")
-    if re.search(r"\b(?:0|zero)\s+cm wide\b", line, re.IGNORECASE):
+    if _search(r"\b(?:0|zero)\s+cm wide\b", line, re.IGNORECASE):
         found.append("A finished width of 0 inches is not a piece.")
-    if re.search(r"\bhook\b.{0,24}\bnought\s+millimetres\b", line, re.IGNORECASE):
+    if _search(r"\bhook\b.{0,24}\bnought\s+millimetres\b", line, re.IGNORECASE):
         found.append("A hook of 0 mm cannot make a stitch.")
     return found
 
@@ -2412,78 +2460,78 @@ def _nothing(line: str) -> list[str]:
     """Catch the same empty count written as nothing."""
     if _guard_miss(line.lower(), _GUARD_NOTHING):
         return []
-    if re.search(r"\bunworked\b", line, re.IGNORECASE):
+    if _search(r"\bunworked\b", line, re.IGNORECASE):
         return []
     found: list[str] = []
-    if re.search(r"\bi-?cord\b.{0,32}\bnothing\b", line, re.IGNORECASE):
+    if _search(r"\bi-?cord\b.{0,32}\bnothing\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\bcable\b.{0,40}\bcross(?:es)?\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bcable\b.{0,40}\bcross(?:es)?\s+nothing\b", line, re.IGNORECASE):
         found.append("A cable over 0 stitches does not cross.")
-    if re.search(r"\bspike\b.{0,32}\b(?:drops?|down)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bspike\b.{0,32}\b(?:drops?|down)\s+nothing\b", line, re.IGNORECASE):
         found.append("A spike stitch down 0 rows does not leave the current row.")
-    if re.search(r"\bsurface\b.{0,32}\b(?:draws?|uses|of)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bsurface\b.{0,32}\b(?:draws?|uses|of)\s+nothing\b", line, re.IGNORECASE):
         found.append("Surface crochet of 0 chains draws no line.")
-    if re.search(r"\bfringe\b.{0,32}\b(?:cuts?|of|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bfringe\b.{0,32}\b(?:cuts?|of|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("A fringe of 0 strands is not a fringe.")
-    if re.search(r"\bbuttonhole\b.{0,32}\b(?:of|from|uses)\s+nothing\b|\bbuttonhole\b.{0,24}\bchained\s+from\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bbuttonhole\b.{0,32}\b(?:of|from|uses)\s+nothing\b|\bbuttonhole\b.{0,24}\bchained\s+from\s+nothing\b", line, re.IGNORECASE):
         found.append("A buttonhole of 0 chains has no opening.")
-    if re.search(r"\b(?:pom-?pom|tassel)\b.{0,32}\b(?:wrap(?:ped|s)?|of)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\b(?:pom-?pom|tassel)\b.{0,32}\b(?:wrap(?:ped|s)?|of)\s+nothing\b", line, re.IGNORECASE):
         found.append("A wrap count of 0 has nothing to tie.")
-    if re.search(r"\bpineapple\b.{0,32}\b(?:built|made|of|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bpineapple\b.{0,32}\b(?:built|made|of|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("A pineapple of 0 is not a pineapple motif.")
-    if re.search(r"\bbullion\b.{0,32}\b(?:wrap(?:ped|s)?|of)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bbullion\b.{0,32}\b(?:wrap(?:ped|s)?|of)\s+nothing\b", line, re.IGNORECASE):
         found.append("A bullion of 0 wraps has no wraps.")
-    if re.search(r"\bsolomon(?:'s)?\s+knot\b.{0,32}\b(?:tied|of|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bsolomon(?:'s)?\s+knot\b.{0,32}\b(?:tied|of|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("A Solomon knot of 0 is not a knot.")
-    if re.search(r"\byardage\b.{0,24}\bnothing\b(?!\s+(?:special|else|more|extra))", line, re.IGNORECASE):
+    if _search(r"\byardage\b.{0,24}\bnothing\b(?!\s+(?:special|else|more|extra))", line, re.IGNORECASE):
         found.append("0 yards cannot make the piece.")
-    if re.search(r"\bstuff(?:ing|ed)?\b.{0,20}\b(?:using|with)\s+nothing\b(?!\s+(?:extra|else|more))", line, re.IGNORECASE):
+    if _search(r"\bstuff(?:ing|ed)?\b.{0,20}\b(?:using|with)\s+nothing\b(?!\s+(?:extra|else|more))", line, re.IGNORECASE):
         found.append("Stuffing with 0 does not fill the piece.")
-    if re.search(r"\bwork even\b.{0,20}\bfor\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bwork even\b.{0,20}\bfor\s+nothing\b", line, re.IGNORECASE):
         found.append("Work even for 0 rows does no work.")
-    if re.search(r"\bheight\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bheight\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
         found.append("A piece that is 0 rows tall was not made.")
-    if re.search(r"\bbead\b.{0,24}\b(?:on|every|after)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bbead\b.{0,24}\b(?:on|every|after)\s+nothing\b", line, re.IGNORECASE):
         found.append("A bead every 0 stitches is never placed.")
-    if re.search(r"\bstripe\b.{0,24}\b(?:after|every|on)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bstripe\b.{0,24}\b(?:after|every|on)\s+nothing\b", line, re.IGNORECASE):
         found.append("A stripe every 0 rounds never stripes.")
-    if re.search(r"\bgauge\b.{0,24}\b(?:reads|of|is)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bgauge\b.{0,24}\b(?:reads|of|is)\s+nothing\b", line, re.IGNORECASE):
         found.append("A gauge of 0 sc is not a fabric.")
-    if re.search(r"\b(?:repeat|rep)\s+(?:x\s+)?nothing\b|\btimes\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\b(?:repeat|rep)\s+(?:x\s+)?nothing\b|\btimes\s+nothing\b", line, re.IGNORECASE):
         found.append("A repeat of 0 does no work.")
-    if re.search(r"\bround\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bround\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
         found.append("Round 0 is not a round. Start at Round 1.")
-    if re.search(r"\brow\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\brow\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
         found.append("Row 0 is not a row. Start at Row 1.")
-    if re.search(r"\bstitch\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bstitch\b.{0,24}\bnumbered\s+nothing\b", line, re.IGNORECASE):
         found.append("Stitch 0 does not exist. The first stitch is stitch 1.")
-    if re.search(r"\bhook\b.{0,32}\bnothing\s+(?:mm|millimet(?:er|re)s?|millimeters?)\b", line, re.IGNORECASE):
+    if _search(r"\bhook\b.{0,32}\bnothing\s+(?:mm|millimet(?:er|re)s?|millimeters?)\b", line, re.IGNORECASE):
         found.append("A hook of 0 mm cannot make a stitch.")
-    if re.search(r"\b(?:ch|chain)\s+(?:of\s+)?nothing\b", line, re.IGNORECASE):
+    if _search(r"\b(?:ch|chain)\s+(?:of\s+)?nothing\b", line, re.IGNORECASE):
         found.append("ch 0 makes no chain.")
-    if re.search(r"\bdec(?:rease)?\b.{0,16}\bto\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bdec(?:rease)?\b.{0,16}\bto\s+nothing\b", line, re.IGNORECASE):
         found.append("Decrease to 0 stitches leaves nothing to fasten.")
-    if re.search(r"\bmake\s+nothing\b(?!\s+(?:else|extra|more|up))", line, re.IGNORECASE):
+    if _search(r"\bmake\s+nothing\b(?!\s+(?:else|extra|more|up))", line, re.IGNORECASE):
         found.append("Make 0 asks for none of that piece.")
-    if re.search(r"\bsafety eyes?\b.{0,16}(?::|are|is)\s*nothing\b|\b(?:place|mount)\s+nothing\b.{0,20}\beyes\b", line, re.IGNORECASE):
+    if _search(r"\bsafety eyes?\b.{0,16}(?::|are|is)\s*nothing\b|\b(?:place|mount)\s+nothing\b.{0,20}\beyes\b", line, re.IGNORECASE):
         found.append("Place 0 safety eyes mounts nothing.")
-    if re.search(r"\bloop stitch\b.{0,24}\b(?:of|uses|has)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bloop stitch\b.{0,24}\b(?:of|uses|has)\s+nothing\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
-    if re.search(r"\bsquare\b.{0,24}\b(?:of|from|for)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bsquare\b.{0,24}\b(?:of|from|for)\s+nothing\b", line, re.IGNORECASE):
         found.append("A square of 0 rounds was not worked.")
-    if re.search(r"\brectangle\b.{0,24}\b(?:of|for|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\brectangle\b.{0,24}\b(?:of|for|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("A rectangle of 0 rows was not worked.")
-    if re.search(r"\btube\b.{0,24}\b(?:of|with|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\btube\b.{0,24}\b(?:of|with|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("A tube of 0 stitches has no opening.")
-    if re.search(r"\bcorner\b.{0,24}\b(?:of|uses)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bcorner\b.{0,24}\b(?:of|uses)\s+nothing\b", line, re.IGNORECASE):
         found.append("A corner of 0 chains does not turn the corner.")
-    if re.search(r"\boval\b.{0,24}\b(?:of|with|from)\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\boval\b.{0,24}\b(?:of|with|from)\s+nothing\b", line, re.IGNORECASE):
         found.append("An oval cannot start with 0 chains.")
-    if re.search(r"\bpicot\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bpicot\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\bshell\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
+    if _search(r"\bshell\b.{0,16}\bof\s+nothing\b", line, re.IGNORECASE):
         found.append("A shell of 0 is not a shell. Use at least 3 stitches.")
-    if re.search(r"\b(?:width of nothing|nothing inches wide|nothing cm wide)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:width of nothing|nothing inches wide|nothing cm wide)\b", line, re.IGNORECASE):
         found.append("A finished width of 0 inches is not a piece.")
     return found
 
@@ -2495,19 +2543,19 @@ def _final_same(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_FINAL_SAME):
         return []
     found: list[str] = []
-    choice = re.search(r"\bor\b", line, re.IGNORECASE)
+    choice = _search(r"\bor\b", line, re.IGNORECASE)
 
-    down = re.search(
+    down = _search(
         r"\b(?:the increase goes down,\s*|inc(?:rease)? that shrinks from\s+)(\d+)\s+to\s+(\d+)\b",
         line,
         re.IGNORECASE,
     )
     if down and int(down.group(2)) <= int(down.group(1)):
         found.append(f"Increase from {down.group(1)} to {down.group(2)} does not rise.")
-    drops = re.search(r"\bincrease drops,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
+    drops = _search(r"\bincrease drops,\s*(\d+)\s+to\s+(\d+)\b", line, re.IGNORECASE)
     if drops and int(drops.group(2)) <= int(drops.group(1)):
         found.append(f"Increase from {drops.group(1)} to {drops.group(2)} does not rise.")
-    up = re.search(
+    up = _search(
         r"\b(?:the decrease goes up,\s*|dec(?:rease)? that grows from\s+|decrease (?:rises|climbs) from\s+)(\d+)\s+to\s+(\d+)\b",
         line,
         re.IGNORECASE,
@@ -2515,7 +2563,7 @@ def _final_same(line: str) -> list[str]:
     if up and int(up.group(2)) >= int(up.group(1)):
         found.append(f"Decrease from {up.group(1)} to {up.group(2)} does not fall.")
 
-    turn = re.search(
+    turn = _search(
         r"\bch (one|1), then turn, then (dc|tr)\b|\bafter ch (one|1), turn and (dc|tr)\b|"
         r"\bch (1|one) then turn then (tr|dc)\b|\bturning chain is (one|1), then (treble|dc|double crochet)\b|"
         r"\bafter (one|1) chain, turn for a (double crochet|treble|dc|tr)\b",
@@ -2526,7 +2574,7 @@ def _final_same(line: str) -> list[str]:
         groups = [group for group in turn.groups() if group]
         found.extend(_short_turn(groups[0], groups[1]))
 
-    written = re.search(
+    written = _search(
         r"\b([A-P](?:/[A-Z0-9]+)?)\s+written\s+(\d+(?:\.\d+)?)\s*mm\b|"
         r"\b([A-P](?:/[A-Z0-9]+)?)\s+is written as\s+(\d+(?:\.\d+)?)\s*millimet(?:er|re)s?\b|"
         r"\bhook\s+([A-P](?:[-/][A-Z0-9]+)?)\s+given(?:\s+as)?\s+(\d+(?:\.\d+)?)\s*millimet(?:er|re)s?\b",
@@ -2537,7 +2585,7 @@ def _final_same(line: str) -> list[str]:
         nums = [group for group in written.groups() if group]
         found.extend(_hook_gap_match(nums[0], nums[1]))
 
-    steel = re.search(
+    steel = _search(
         r"\bsteel\b.{0,32}\b(\d+)\s+is called bigger than\s+(\d+)\b",
         line,
         re.IGNORECASE,
@@ -2545,15 +2593,15 @@ def _final_same(line: str) -> list[str]:
     if steel and int(steel.group(1)) > int(steel.group(2)):
         found.append("A higher steel-hook number is smaller, not larger.")
 
-    if not choice and re.search(r"\bwork leftwards plus rightwards\b", line, re.IGNORECASE):
+    if not choice and _search(r"\bwork leftwards plus rightwards\b", line, re.IGNORECASE):
         found.append("The line gives both directions and does not say or.")
-    if not choice and re.search(r"\bclockwise\b", line, re.IGNORECASE) and re.search(
+    if not choice and _search(r"\bclockwise\b", line, re.IGNORECASE) and _search(
         r"\b(?:anti(?:-|\s)?clockwise|counter(?:-|\s)?clockwise)\b", line, re.IGNORECASE
     ):
         found.append("The line gives both directions and does not say or.")
-    if re.search(r"\byo and under for the same stitch\b|\byo and yu in the same stitch\b", line, re.IGNORECASE):
+    if _search(r"\byo and under for the same stitch\b|\byo and yu in the same stitch\b", line, re.IGNORECASE):
         found.append("Yarn over and yarn under cannot be the same stitch.")
-    if re.search(
+    if _search(
         r"\bturning chain is added a second time\b|\bturning chain into the count a second time\b|"
         r"\bcounted, then counted once more\b|\b(?:turning )?chain counts and does not count\b|"
         r"\bturning chain both counts and is ignored\b",
@@ -2561,66 +2609,66 @@ def _final_same(line: str) -> list[str]:
         re.IGNORECASE,
     ):
         found.append("A turning chain counted twice is added two times.")
-    if not choice and re.search(
+    if not choice and _search(
         r"\bcontinuous spiral joined\b|\bcontinuous spiral that is closed each round\b|"
         r"\bspiral and closed with a slip stitch\b|\bjoined spiral rounds\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A continuous spiral does not join every round. The join was not added.")
-    if not choice and re.search(
+    if not choice and _search(
         r"\bworked flat while also in the round\b|\bflat rows and circular rounds for the same piece\b",
         line,
         re.IGNORECASE,
     ):
         found.append("In the round and in rows are two fabrics. The extra fabric was not invented.")
-    if re.search(
+    if _search(
         r"\bbreak yarn and keep using it\b|\bcut the yarn\b.{0,40}\bcontinue that same strand\b|"
         r"\bbreak off and proceed with the same strand\b",
         line,
         re.IGNORECASE,
     ):
         found.append("Fasten off ends the yarn. The same yarn was not continued.")
-    if not choice and re.search(
+    if not choice and _search(
         r"\bjoined round that stays open\b|\bslip-stitch the round closed and leave it unjoined\b",
         line,
         re.IGNORECASE,
     ):
         found.append("The line says to join and not to join.")
-    if re.search(r"\bflo plus blo on one stitch\b", line, re.IGNORECASE):
+    if _search(r"\bflo plus blo on one stitch\b", line, re.IGNORECASE):
         found.append("FLO and BLO cannot be the same stitch.")
-    if not choice and re.search(
+    if not choice and _search(
         r"\bfront loop and back loop of the same stitch\b|\bFLO and the back loop together\b",
         line,
         re.IGNORECASE,
     ):
         found.append("FLO and BLO cannot be the same stitch.")
-    if re.search(
+    if _search(
         r"\b(?:fpdc|bpdc|fptr|bptr|front post|back post)\b.{0,32}\baround the starting chain\b|"
         r"\bpost stitch on the chain\b",
         line,
         re.IGNORECASE,
     ):
         found.append("A chain has no post. Do not work a post around the chain.")
-    if not re.search(r"\bnot a (?:uk|british)\b", line, re.IGNORECASE):
-        if re.search(
+    if not _search(r"\bnot a (?:uk|british)\b", line, re.IGNORECASE):
+        if _search(
             r"\bus dc called uk dc\b|\ba us double is a uk double\b|"
             r"\bamerican double crochet equals a british double\b",
             line,
             re.IGNORECASE,
         ):
             found.append("A US double crochet is a UK treble, not a UK double.")
-        if re.search(
+        if _search(
             r"\bamerican treble is a uk treble\b|\bus tr equals uk tr\b",
             line,
             re.IGNORECASE,
         ):
             found.append("A US treble is a UK double treble, not a UK treble.")
-        if re.search(r"\bus half double is called a uk treble\b|\bhdc called a uk treble\b", line, re.IGNORECASE):
+        if _search(r"\bus half double is called a uk treble\b|\bhdc called a uk treble\b", line, re.IGNORECASE):
             found.append("A US half double is a UK half treble, not a UK treble.")
-        if re.search(r"\bsc called a uk treble\b", line, re.IGNORECASE):
+        if _search(r"\bsc called a uk treble\b", line, re.IGNORECASE):
             found.append("A US single crochet is a UK double, not a UK treble.")
-    if re.search(
+    if _search(
         r"\bstarting slip knot counts in the stitch total\b|\bstarting knot as a stitch\b|"
         r"\bbeginning knot is included in the chain count\b",
         line,
@@ -2628,7 +2676,7 @@ def _final_same(line: str) -> list[str]:
     ):
         found.append("The slip knot is not a chain stitch.")
 
-    skipped = re.search(
+    skipped = _search(
         r"\bskip\s+(\d+|[A-Za-z]+)\s+stitches\b.{0,48}\b(?:row has|row of)\s+(\d+|[A-Za-z]+)\b|"
         r"\bskip\s+(\d+|[A-Za-z]+)\b.{0,24}\brow count is\s+(\d+|[A-Za-z]+)\b|"
         r"\bskip\s+(\d+|[A-Za-z]+)\s+stitches on a row of\s+(\d+|[A-Za-z]+)\b",
@@ -2640,7 +2688,7 @@ def _final_same(line: str) -> list[str]:
         left, right = _gap_count(nums[0]), _gap_count(nums[1])
         if left is not None and right is not None and left >= right:
             found.append(f"Skip {left} does not fit on a {right}-stitch row.")
-    apart = re.search(
+    apart = _search(
         r"\beyes (?:are|sit)\s+(\d+|[A-Za-z]+)\s+apart\b.{0,40}\b(?:round has|on)\s+(\d+|[A-Za-z]+)\b|"
         r"\beyes\s+(\d+|[A-Za-z]+)\s+stitches apart on\s+(\d+|[A-Za-z]+)\b",
         line,
@@ -2651,7 +2699,7 @@ def _final_same(line: str) -> list[str]:
         left, right = _gap_count(nums[0]), _gap_count(nums[1])
         if left is not None and right is not None and left >= right:
             found.append(f"Eyes {left} stitches apart do not fit on a {right}-stitch round.")
-    marker = re.search(
+    marker = _search(
         r"\bpm in stitch\s+(\d+|[A-Za-z]+)\b.{0,40}\bround has\s+(\d+|[A-Za-z]+)\b|"
         r"\bstitch\s+(\d+|[A-Za-z]+)\b.{0,40}\bonly\s+(\d+|[A-Za-z]+)\s+stitches\b",
         line,
@@ -2662,7 +2710,7 @@ def _final_same(line: str) -> list[str]:
         left, right = _gap_count(nums[0]), _gap_count(nums[1])
         if left is not None and right is not None and left > right:
             found.append(f"Stitch {left} is past a {right}-stitch round.")
-    said = re.search(
+    said = _search(
         r"\b(\d+|[A-Za-z]+)\s+stitches, said to be a multiple of\s+(\d+|[A-Za-z]+)\b|"
         r"\b(\d+|[A-Za-z]+)\s+stitches claimed as a multiple of\s+(\d+|[A-Za-z]+)\b|"
         r"\bcount\s+(\d+|[A-Za-z]+), required multiple\s+(\d+|[A-Za-z]+)\b|"
@@ -2675,13 +2723,13 @@ def _final_same(line: str) -> list[str]:
         count, base = _gap_count(nums[0]), _gap_count(nums[1])
         if count is not None and base and count % base:
             found.append(f"{count} is not divisible by {base}.")
-    odd = re.search(r"\bodd count is required\b.{0,40}\bnumber is\s+(\d+)\b", line, re.IGNORECASE)
+    odd = _search(r"\bodd count is required\b.{0,40}\bnumber is\s+(\d+)\b", line, re.IGNORECASE)
     if odd and int(odd.group(1)) % 2 == 0:
         found.append(f"{odd.group(1)} is even, but the line says the count must be odd.")
-    even = re.search(r"\beven count\b.{0,32}\bnumber is\s+(\d+)\b", line, re.IGNORECASE)
+    even = _search(r"\beven count\b.{0,32}\bnumber is\s+(\d+)\b", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
         found.append(f"{even.group(1)} is odd, but the line says the count must be even.")
-    back = re.search(
+    back = _search(
         r"\b(rounds|rows)\s+run\s+(\d+|[A-Za-z]+)\s+back down to\s+(\d+|[A-Za-z]+)\b|"
         r"\brows go from\s+(\d+|[A-Za-z]+)\s+back down to\s+(\d+|[A-Za-z]+)\b",
         line,
@@ -2692,21 +2740,21 @@ def _final_same(line: str) -> list[str]:
             found.extend(_range_back(back.group(1), back.group(2), back.group(3)))
         else:
             found.extend(_range_back("rows", back.group(4), back.group(5)))
-    if re.search(r"\b(?:repeat|rep)\s+two (?:and a half|point five) times\b", line, re.IGNORECASE):
+    if _search(r"\b(?:repeat|rep)\s+two (?:and a half|point five) times\b", line, re.IGNORECASE):
         found.append("A fractional repeat is not a whole repeat.")
-    if re.search(r"\bsc\s+\d+,\d+\b", line, re.IGNORECASE):
+    if _search(r"\bsc\s+\d+,\d+\b", line, re.IGNORECASE):
         found.append("A decimal stitch is not a whole stitch.")
-    copied = re.search(r"\b(\d+)\s*in\s+equals\s+\1\s*cm\b", line, re.IGNORECASE)
+    copied = _search(r"\b(\d+)\s*in\s+equals\s+\1\s*cm\b", line, re.IGNORECASE)
     if copied:
         found.append(f"{copied.group(1)} inches is not {copied.group(1)} cm. The line copies the same number.")
-    if re.search(r"\bcluster made of one dc\b", line, re.IGNORECASE):
+    if _search(r"\bcluster made of one dc\b", line, re.IGNORECASE):
         found.append("A 1-dc cluster is one stitch, not a cluster.")
-    if not choice and re.search(r"\bRS facing\b", line) and re.search(r"\bWS facing\b", line):
+    if not choice and _search(r"\bRS facing\b", line) and _search(r"\bWS facing\b", line):
         found.append("The right side and the wrong side cannot both face the worker.")
     if (
         not choice
-        and not re.search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
-        and re.search(
+        and not _search(r"\binstead\b|\bwithout\b", line, re.IGNORECASE)
+        and _search(
             r"\bfsc plus a starting chain\b|\bfoundation sc plus ch\s+\d+\b|"
             r"\bfsc and a chain start\b|\bfoundation sc\b.{0,32}\bchain\s+\d+\s+to begin\b|"
             r"\bmagic ring plus ch\s+\d+\s+to start\b",
@@ -2714,25 +2762,25 @@ def _final_same(line: str) -> list[str]:
             re.IGNORECASE,
         )
     ):
-        if re.search(r"\bmagic ring\b", line, re.IGNORECASE):
+        if _search(r"\bmagic ring\b", line, re.IGNORECASE):
             found.append("A piece cannot start with both a magic ring and a chain ring.")
         else:
             found.append("Foundation single crochet replaces the starting chain.")
-    if not choice and not re.search(r"\bseparate\b", line, re.IGNORECASE) and re.search(
+    if not choice and not _search(r"\bseparate\b", line, re.IGNORECASE) and _search(
         r"\bboth hands use this one line\b|\bright-handers and left-handers\b|"
         r"\bwritten once for right and left hands\b",
         line,
         re.IGNORECASE,
     ):
         found.append("Right-handed and left-handed work need separate instructions.")
-    if re.search(r"\bturn when the round ends\b|\bwhen the round finishes, turn\b", line, re.IGNORECASE):
+    if _search(r"\bturn when the round ends\b|\bwhen the round finishes, turn\b", line, re.IGNORECASE):
         found.append("A round says turn. A continuous round does not turn.")
-    if re.search(r"\bthis row is worked in a circle\b|\bthe row is joined into a round\b", line, re.IGNORECASE):
+    if _search(r"\bthis row is worked in a circle\b|\bthe row is joined into a round\b", line, re.IGNORECASE):
         found.append("A row says around. Rows are worked across.")
-    if re.search(r"\bheld double and held single\b", line, re.IGNORECASE) and not choice:
+    if _search(r"\bheld double and held single\b", line, re.IGNORECASE) and not choice:
         found.append("The yarn cannot be held double and single at the same time.")
 
-    same = re.search(
+    same = _search(
         r"\b(?:colour|color)\s+([A-Z])\b.{0,24}\b(?:back to|then|to the same)\s+(?:colour|color)\s+\1\b",
         line,
         re.IGNORECASE,
@@ -2741,37 +2789,37 @@ def _final_same(line: str) -> list[str]:
         letter = same.group(1).upper()
         found.append(f"Changing from Color {letter} to Color {letter} is not a color change.")
 
-    if re.search(r"\bgauge\b.{0,32}\b(?:minus|negative)\s+(?:one|1)\b", line, re.IGNORECASE):
+    if _search(r"\bgauge\b.{0,32}\b(?:minus|negative)\s+(?:one|1)\b", line, re.IGNORECASE):
         found.append("A negative gauge is not a fabric.")
-    if re.search(r"\b(?:length|long)\b.{0,32}\b(?:minus|negative)\s+(?:\d+|[A-Za-z]+)\b", line, re.IGNORECASE):
+    if _search(r"\b(?:length|long)\b.{0,32}\b(?:minus|negative)\s+(?:\d+|[A-Za-z]+)\b", line, re.IGNORECASE):
         found.append("A negative length is not a piece.")
-    if re.search(r"\brepeat\b.{0,32}\b(?:negative|minus)\s+(?:one|\d+)\b", line, re.IGNORECASE):
+    if _search(r"\brepeat\b.{0,32}\b(?:negative|minus)\s+(?:one|\d+)\b", line, re.IGNORECASE):
         found.append("A negative repeat count is not a repeat.")
-    if re.search(r"\bmake\s+(?:minus|negative)\s+\d+\b", line, re.IGNORECASE):
+    if _search(r"\bmake\s+(?:minus|negative)\s+\d+\b", line, re.IGNORECASE):
         found.append("A negative make count is not a piece. The copies were not invented.")
-    if re.search(r"\b(?:round|row)\s+(?:minus|negative)\s+\d+\b", line, re.IGNORECASE):
+    if _search(r"\b(?:round|row)\s+(?:minus|negative)\s+\d+\b", line, re.IGNORECASE):
         found.append("A negative round or row number is not a round. Start at 1.")
-    if re.search(r"\bi-?cord\b.{0,32}\bfrom no stitches\b", line, re.IGNORECASE):
+    if _search(r"\bi-?cord\b.{0,32}\bfrom no stitches\b", line, re.IGNORECASE):
         found.append("An i-cord of 0 stitches has no cord.")
-    if re.search(r"\bsquare\b.{0,32}\b(?:made from|worked for) no rounds\b", line, re.IGNORECASE):
+    if _search(r"\bsquare\b.{0,32}\b(?:made from|worked for) no rounds\b", line, re.IGNORECASE):
         found.append("A square of 0 rounds was not worked.")
-    if re.search(r"\brectangle\b.{0,32}\bworked for no rows\b", line, re.IGNORECASE):
+    if _search(r"\brectangle\b.{0,32}\bworked for no rows\b", line, re.IGNORECASE):
         found.append("A rectangle of 0 rows was not worked.")
-    if re.search(r"\bloop stitch\b.{0,24}\b(?:uses no loop|has zero loop)\b", line, re.IGNORECASE):
+    if _search(r"\bloop stitch\b.{0,24}\b(?:uses no loop|has zero loop)\b", line, re.IGNORECASE):
         found.append("A loop stitch of 0 has no loop.")
-    if re.search(r"\bshell uses one dc\b", line, re.IGNORECASE):
+    if _search(r"\bshell uses one dc\b", line, re.IGNORECASE):
         found.append("A shell of 1 is not a shell. Use at least 3 stitches.")
-    if re.search(r"\bpuff made from one stitch\b", line, re.IGNORECASE):
+    if _search(r"\bpuff made from one stitch\b", line, re.IGNORECASE):
         found.append("A puff of 1 is not a puff.")
-    if re.search(r"\bv stitch made of one dc\b", line, re.IGNORECASE):
+    if _search(r"\bv stitch made of one dc\b", line, re.IGNORECASE):
         found.append("A V-stitch of 1 is not a V-stitch.")
-    if re.search(r"\bstar made of one stitch\b", line, re.IGNORECASE):
+    if _search(r"\bstar made of one stitch\b", line, re.IGNORECASE):
         found.append("A star stitch of 1 cannot make a star.")
-    if re.search(r"\bpicot using no chain\b", line, re.IGNORECASE):
+    if _search(r"\bpicot using no chain\b", line, re.IGNORECASE):
         found.append("A picot of 0 is not a picot.")
-    if re.search(r"\bnought inches wide\b|\bwidth\s+0\s+centimet", line, re.IGNORECASE) or (
-        re.search(r"\b(?:width|wide)\b", line, re.IGNORECASE)
-        and re.search(r"\b(?:0|zero)\s+centimet", line, re.IGNORECASE)
+    if _search(r"\bnought inches wide\b|\bwidth\s+0\s+centimet", line, re.IGNORECASE) or (
+        _search(r"\b(?:width|wide)\b", line, re.IGNORECASE)
+        and _search(r"\b(?:0|zero)\s+centimet", line, re.IGNORECASE)
     ):
         found.append("A finished width of 0 inches is not a piece.")
     return found
@@ -2783,7 +2831,7 @@ def _weight_category(line: str) -> list[str]:
     low = line.lower()
     best: tuple[str, tuple[int, ...], int] | None = None
     for name, allowed in WEIGHTS:
-        match = re.search(
+        match = _search(
             rf"\bcategory\s+(\d+)\b.{{0,24}}(?<![a-z]){re.escape(name)}\b"
             rf"|(?<![a-z]){re.escape(name)}\b.{{0,24}}\bcategory\s+(\d+)\b",
             low,
@@ -2804,14 +2852,14 @@ def _nearby_counts(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_NEARBY_COUNTS):
         return []
     found: list[str] = []
-    even = re.search(r"\bmust be even\D{0,16}(\d+)", line, re.IGNORECASE)
+    even = _search(r"\bmust be even\D{0,16}(\d+)", line, re.IGNORECASE)
     if even and int(even.group(1)) % 2:
         found.append(f"{even.group(1)} is odd, but the line says the count must be even.")
-    odd = re.search(r"\bmust be odd\D{0,16}(\d+)", line, re.IGNORECASE)
+    odd = _search(r"\bmust be odd\D{0,16}(\d+)", line, re.IGNORECASE)
     if odd and int(odd.group(1)) % 2 == 0:
         found.append(f"{odd.group(1)} is even, but the line says the count must be odd.")
-    if not re.search(r"\bplus\b", line, re.IGNORECASE):
-        match = re.search(r"\bmultiple of (\d+)\D{0,12}(\d+) stitches\b", line, re.IGNORECASE)
+    if not _search(r"\bplus\b", line, re.IGNORECASE):
+        match = _search(r"\bmultiple of (\d+)\D{0,12}(\d+) stitches\b", line, re.IGNORECASE)
         if match and int(match.group(1)) and int(match.group(2)) % int(match.group(1)):
             found.append(f"{match.group(2)} is not divisible by {match.group(1)}.")
     for match in re.finditer(r"\bstitch (\d+)\b.{0,32}\b(\d+)-stitch\b", line, re.IGNORECASE):
@@ -2819,13 +2867,13 @@ def _nearby_counts(line: str) -> list[str]:
             found.append(
                 f"Stitch {match.group(1)} is past a {match.group(2)}-stitch round."
             )
-    apart = re.search(r"\b(\d+) stitches apart\b.{0,40}\b(\d+)-stitch\b", line, re.IGNORECASE)
+    apart = _search(r"\b(\d+) stitches apart\b.{0,40}\b(\d+)-stitch\b", line, re.IGNORECASE)
     if apart and int(apart.group(1)) >= int(apart.group(2)):
         found.append(
             f"Eyes {apart.group(1)} stitches apart do not fit on a "
             f"{apart.group(2)}-stitch round."
         )
-    skip = re.search(r"\bskip (\d+)\b.{0,24}\bon an? (\d+)-stitch\b", line, re.IGNORECASE)
+    skip = _search(r"\bskip (\d+)\b.{0,24}\bon an? (\d+)-stitch\b", line, re.IGNORECASE)
     if skip and int(skip.group(1)) >= int(skip.group(2)):
         found.append(f"Skip {skip.group(1)} does not fit on a {skip.group(2)}-stitch row.")
     return found
@@ -2834,14 +2882,14 @@ def _nearby_counts(line: str) -> list[str]:
 def _steel_order(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_STEEL_ORDER):
         return []
-    larger = re.search(
+    larger = _search(
         r"steel(?:\s+hook)?\s+(\d+).{0,40}\b(?:larger|bigger)\b.{0,30}steel(?:\s+hook)?\s+(\d+)",
         line,
         re.IGNORECASE,
     )
     if larger and int(larger.group(1)) > int(larger.group(2)):
         return ["A higher steel-hook number is smaller, not larger."]
-    smaller = re.search(
+    smaller = _search(
         r"steel(?:\s+hook)?\s+(\d+).{0,40}\bsmaller\b.{0,30}steel(?:\s+hook)?\s+(\d+)",
         line,
         re.IGNORECASE,
@@ -2855,7 +2903,7 @@ def _flat_turn(line: str) -> list[str]:
     if _guard_miss(line.lower(), _GUARD_FLAT_TURN):
         return []
     needed = {"sc": 1, "hdc": 2, "dc": 3}
-    match = re.search(r"\bch (\d+), turn, (sc|hdc|dc)\b", line, re.IGNORECASE)
+    match = _search(r"\bch (\d+), turn, (sc|hdc|dc)\b", line, re.IGNORECASE)
     if not match:
         return []
     chains = int(match.group(1))
@@ -2933,7 +2981,7 @@ def _weight_number(line: str) -> list[str]:
 
 
 def _turn_height(line: str) -> list[str]:
-    match = _TURN.search(line)
+    match = _search(_TURN, line)
     if not match:
         return []
     chains = int(match.group(1))
@@ -2945,7 +2993,7 @@ def _turn_height(line: str) -> list[str]:
 
 
 def _counts_as(line: str) -> list[str]:
-    match = _COUNTS.search(line)
+    match = _search(_COUNTS, line)
     if not match:
         return []
     pair = (match.group(1), match.group(2).lower())
@@ -2963,7 +3011,7 @@ def _uk(line: str) -> list[str]:
 
 
 def _skip(line: str) -> bool:
-    return line.lstrip().startswith(">") or bool(_PROHIBITION.search(line))
+    return line.lstrip().startswith(">") or bool(_search(_PROHIBITION, line))
 
 
 def _unique(items: list[str]) -> list[str]:

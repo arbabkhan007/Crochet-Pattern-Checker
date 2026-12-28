@@ -8,7 +8,44 @@ looks for join and do-not-join on the same line.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from dataclasses import dataclass
+
+_WS_RUN_RE = re.compile(r"[^\S\n]{2,}")
+
+_HUGE_LINE = 8192
+
+
+@lru_cache(maxsize=16)
+def _collapsed(string: str) -> str:
+    return _WS_RUN_RE.sub(" ", string)
+
+
+def _search(pattern, string, flags=0):
+    """re.search with a screening pass for pathological long lines.
+
+    On inputs over _HUGE_LINE chars, first search a copy with long
+    space/tab runs collapsed to one space. Every pattern used with this
+    helper is whitespace-flexible, so a match in the original implies a
+    match in the collapsed copy; if the screen misses, the real search
+    would miss too and is skipped. When the screen hits (or the input is
+    normal-sized), the real regex runs on the original string, so results
+    are identical to a plain re.search. Accepts a pattern string or a
+    compiled pattern.
+    """
+    compiled = hasattr(pattern, "search")
+    if len(string) > _HUGE_LINE:
+        screen = _collapsed(string)
+        if screen != string:
+            if compiled:
+                if pattern.search(screen) is None:
+                    return None
+            elif not re.search(pattern, screen, flags):
+                return None
+    if compiled:
+        return pattern.search(string)
+    return re.search(pattern, string, flags)
+
 
 
 @dataclass(frozen=True)
@@ -498,11 +535,11 @@ def _line_hits(line: str) -> frozenset[str]:
     """Slugs whose phrase matches this one line (quoted/prohibited skip)."""
     if line.lstrip().startswith(">"):
         return frozenset()
-    prohibited = _PROHIBITION.search(line) is not None
+    prohibited = _search(_PROHIBITION, line) is not None
     return frozenset(
         rule.slug
         for rule, pattern in _COMPILED_RULES
-        if (rule.allow_prohibition or not prohibited) and pattern.search(line)
+        if (rule.allow_prohibition or not prohibited) and _search(pattern, line)
     )
 
 

@@ -75,7 +75,10 @@ def find_repeated_numbered_headers(text: str) -> tuple[list[tuple[str, int]], in
                 seen = {key for key in seen if key[0] != kind}
             # Qualifier suffixes distinguish make-two pieces ("Rounds 1-12,
             # Leg 1" vs "Leg 2"); plain headers have none.
-            qualifier_match = _QUALIFIER.match(line, match.end())
+            # Bound the qualifier scan: the capture is at most 30 chars,
+            # and an unbounded [^A-Za-z0-9]* prefix partitions a long
+            # whitespace run between adjacent quantifiers (quadratic).
+            qualifier_match = _QUALIFIER.match(line[match.end() : match.end() + 64])
             qualifier = (
                 " ".join(qualifier_match.group(1).lower().split())
                 if qualifier_match

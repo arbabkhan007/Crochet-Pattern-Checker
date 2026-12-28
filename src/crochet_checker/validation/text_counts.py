@@ -36,7 +36,7 @@ def _heading_name(line: str) -> tuple[int, str] | None:
     match = re.match(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$", line)
     if not match:
         return None
-    title = re.sub(r"\s*\(.*?\)\s*$", "", match.group(2)).strip(" :#\t")
+    title = re.sub(r"(?<!\s)\s*\(.*?\)\s*$", "", match.group(2)).strip(" :#\t")
     title = re.sub(r"^\d+[.)]?\s*", "", title).strip()
     return len(match.group(1)), title
 

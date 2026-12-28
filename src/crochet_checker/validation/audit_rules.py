@@ -703,5 +703,5 @@ def _tab_widths(text: str) -> list[tuple[str, int]]:
 
 def _piece_name(line: str) -> str:
     name = re.sub(r"^#+\s*", "", line.strip())
-    name = re.sub(r"\s*\(make\s+\d+\)\s*:?\s*$", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"(?<!\s)\s*\(make\s+\d+\)\s*:?\s*$", "", name, flags=re.IGNORECASE)
     return name.strip() or "Tab"

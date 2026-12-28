@@ -14,6 +14,42 @@ from .batch import batch_findings, batch_names
 from .span import COUNTS_AS, HOOK_GAP, HOOKS, TURN_MIN, span_findings, span_names
 from dataclasses import dataclass, field
 
+_WS_RUN_RE = re.compile(r"[^\S\n]{2,}")
+
+_HUGE_LINE = 8192
+
+
+@lru_cache(maxsize=16)
+def _collapsed(string: str) -> str:
+    return _WS_RUN_RE.sub(" ", string)
+
+
+def _search(pattern, string, flags=0):
+    """re.search with a screening pass for pathological long lines.
+
+    On inputs over _HUGE_LINE chars, first search a copy with long
+    space/tab runs collapsed to one space. Every pattern used with this
+    helper is whitespace-flexible, so a match in the original implies a
+    match in the collapsed copy; if the screen misses, the real search
+    would miss too and is skipped. When the screen hits (or the input is
+    normal-sized), the real regex runs on the original string, so results
+    are identical to a plain re.search. Accepts a pattern string or a
+    compiled pattern.
+    """
+    compiled = hasattr(pattern, "search")
+    if len(string) > _HUGE_LINE:
+        screen = _collapsed(string)
+        if screen != string:
+            if compiled:
+                if pattern.search(screen) is None:
+                    return None
+            elif not re.search(pattern, screen, flags):
+                return None
+    if compiled:
+        return pattern.search(string)
+    return re.search(pattern, string, flags)
+
+
 
 # Craft Yarn Council crochet single-crochet ranges per 4 inches.
 # Source: https://www.craftyarncouncil.com/standards/yarn-weight-system
@@ -284,20 +320,20 @@ def dialect_scope(text: str) -> list[str]:
 
 def termination(text: str) -> list[str]:
     """Flag a repeat that has no stitch, round, or inch stop."""
-    if not re.search(r"\buntil\b|\bforever\b|\bindefinitely\b", text, re.IGNORECASE):
+    if not _search(r"\buntil\b|\bforever\b|\bindefinitely\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or line.lstrip().startswith("|"):
             continue
-        if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
+        if _search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
             continue
-        match = re.search(
+        match = _search(
             r"\b(?:repeat|continue|rep)\b(.{0,40}?)\buntil\b(.*)$",
             line,
             re.IGNORECASE,
         )
-        forever = re.search(
+        forever = _search(
             r"\b(?:repeat|continue|rep)\b.{0,20}\b(?:forever|indefinitely)\b",
             line,
             re.IGNORECASE,
@@ -309,8 +345,8 @@ def termination(text: str) -> list[str]:
             if (
                 not line.lstrip().startswith(">")
                 and not line.lstrip().startswith("|")
-                and re.search(r"\buntil\b.{0,48}\blong enough\b", line, re.IGNORECASE)
-                and not re.search(r"\d", line)
+                and _search(r"\buntil\b.{0,48}\blong enough\b", line, re.IGNORECASE)
+                and not _search(r"\d", line)
             ):
                 errors.append(
                     "This repeat does not terminate. "
@@ -318,7 +354,7 @@ def termination(text: str) -> list[str]:
                 )
             continue
         clause = match.group(2)
-        if re.search(
+        if _search(
             r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b",
             clause,
             re.IGNORECASE,
@@ -333,7 +369,7 @@ def termination(text: str) -> list[str]:
 
 def reachability(text: str) -> list[str]:
     """Flag a stitch index, skip, or leftover loop the previous round cannot reach."""
-    if not re.search(
+    if not _search(
         r"\b\d+(?:st|nd|rd|th)\s+st(?:itch)?\b|\b(?:sk|skip)\s+\d+\b"
         r"|\b(?:unused|free|remaining)\s+loops?\b|\b(?:blo|flo|back loop|front loop)\b",
         text,
@@ -353,7 +389,7 @@ def reachability(text: str) -> list[str]:
         scope = header.group(3) if header else stripped
         number = int(header.group(2)) if header else None
         if previous is not None:
-            ordinal = re.search(
+            ordinal = _search(
                 r"\b(\d+)(?:st|nd|rd|th)\s+st(?:itch)?\b",
                 scope,
                 re.IGNORECASE,
@@ -363,7 +399,7 @@ def reachability(text: str) -> list[str]:
                     f"Stitch {ordinal.group(1)} is not reachable. "
                     f"The previous round has {previous} stitches."
                 )
-            skipped = re.search(r"\b(?:sk|skip)\s+(\d+)\b", scope, re.IGNORECASE)
+            skipped = _search(r"\b(?:sk|skip)\s+(\d+)\b", scope, re.IGNORECASE)
             if skipped and int(skipped.group(1)) > previous:
                 errors.append(
                     f"Skip of {skipped.group(1)} stitches goes past the "
@@ -383,10 +419,10 @@ def reachability(text: str) -> list[str]:
                 )
         if number is not None and previous is not None:
             loops[number - 1] = loops.get(number - 1, set())
-        stated_match = _STATED.search(stripped) if header else None
+        stated_match = _search(_STATED, stripped) if header else None
         if header and stated_match and number is not None:
             previous = int(stated_match.group(1))
-            if re.search(r"\b(?:blo|flo|back loop|front loop)\b", scope, re.IGNORECASE):
+            if _search(r"\b(?:blo|flo|back loop|front loop)\b", scope, re.IGNORECASE):
                 loops[number] = {"other"}
             else:
                 loops[number] = set()
@@ -415,7 +451,7 @@ def _piece_key(name: str) -> str:
 
 def references(text: str) -> list[str]:
     """Flag a named piece or round the pattern never starts."""
-    if not re.search(r"\b(?:join|sew|attach|graft|see)\b", text, re.IGNORECASE):
+    if not _search(r"\b(?:join|sew|attach|graft|see)\b", text, re.IGNORECASE):
         return []
     errors = []
     known_rounds = {
@@ -425,7 +461,7 @@ def references(text: str) -> list[str]:
     }
     known_pieces = {_piece_key(name) for name in _piece_names(text)}
     for line in text.splitlines():
-        if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
+        if _search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
             continue
         for match in re.finditer(
             r"\b(?:join|sew|attach|graft|see)\s+to\s+(?:round|rnd)\s+(\d+)\b",
@@ -460,9 +496,9 @@ def references(text: str) -> list[str]:
 
 def short_row_gap(text: str) -> list[str]:
     """Flag a short-row span whose missing row-ends are not written."""
-    if not re.search(r"\bshort rows?\b", text, re.IGNORECASE):
+    if not _search(r"\bshort rows?\b", text, re.IGNORECASE):
         return []
-    match = re.search(
+    match = _search(
         r"\b(?:works?|worked)\s+(\d+)\s+of\s+(\d+)\b",
         text,
         re.IGNORECASE,
@@ -494,7 +530,7 @@ def chart_text(text: str) -> list[str]:
     legend = dict(_DEFAULT_SYMBOLS)
     errors = []
     for line in text.splitlines():
-        if re.search(r"\blegend\b|\bsymbols\b", line, re.IGNORECASE):
+        if _search(r"\blegend\b|\bsymbols\b", line, re.IGNORECASE):
             for symbol, meaning in re.findall(
                 r"([A-Za-z+•])\s*=\s*([A-Za-z]+(?:\s+[A-Za-z]+)?)",
                 line,
@@ -502,9 +538,9 @@ def chart_text(text: str) -> list[str]:
                 legend[symbol] = meaning.strip().lower()
         if not re.match(r"^(?:#{1,6}\s+)?chart\b", line.strip(), re.IGNORECASE):
             continue
-        if re.search(r"\blegend\b|\bsymbols\b", line, re.IGNORECASE):
+        if _search(r"\blegend\b|\bsymbols\b", line, re.IGNORECASE):
             continue
-        stated = _STATED.search(line.strip())
+        stated = _search(_STATED, line.strip())
         body = re.sub(
             r"^(?:#{1,6}\s+)?chart\s+(?:row|round|rnd)?\s*\d*\s*[:.]?\s*",
             "",
@@ -539,9 +575,9 @@ def ambiguity(text: str) -> list[str]:
             header = _HEADER.match(line.strip())
             if header:
                 body = _STATED.sub("", header.group(3)).strip()
-                if body and not re.search(r"\bdo not\b|\bdon't\b", body, re.IGNORECASE):
-                    if not re.search(r"\d|\beach\b|\baround\b|\bacross\b|\bremaining\b|\bx\b|×|\btimes\b", body, re.IGNORECASE):
-                        if re.search(r"\b(?:sc|hdc|dc|tr|htr|inc|dec|sl\s*st)\b|\bwork even\b", body, re.IGNORECASE):
+                if body and not _search(r"\bdo not\b|\bdon't\b", body, re.IGNORECASE):
+                    if not _search(r"\d|\beach\b|\baround\b|\bacross\b|\bremaining\b|\bx\b|×|\btimes\b", body, re.IGNORECASE):
+                        if _search(r"\b(?:sc|hdc|dc|tr|htr|inc|dec|sl\s*st)\b|\bwork even\b", body, re.IGNORECASE):
                             kind = header.group(1).title()
                             hit.append(
                                 f"{kind} {header.group(2)} does not say how many stitches to work."
@@ -553,19 +589,19 @@ def ambiguity(text: str) -> list[str]:
 
 def eyes_on_frill(text: str) -> list[str]:
     """Flag safety eyes mounted on a frill. A prohibition does not fail."""
-    if not re.search(r"\beyes?\b", text, re.IGNORECASE):
+    if not _search(r"\beyes?\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
-        if re.search(
+        if _search(
             r"\bdo not\b|\bdon't\b|\bnot\s+on\s+the\s+frill\b|\bshould\s+not\b|\bnot\s+be\s+mounted\b",
             line,
             re.IGNORECASE,
         ):
             continue
-        if not re.search(r"\b(?:safety\s+)?eyes?\b", line, re.IGNORECASE):
+        if not _search(r"\b(?:safety\s+)?eyes?\b", line, re.IGNORECASE):
             continue
-        if re.search(r"\bon\s+(?:the|a)\s+frill\b", line, re.IGNORECASE):
+        if _search(r"\bon\s+(?:the|a)\s+frill\b", line, re.IGNORECASE):
             errors.append(
                 "Safety eyes are mounted on the frill. "
                 "A frill has no fabric behind it for the washer. "
@@ -577,7 +613,7 @@ def eyes_on_frill(text: str) -> list[str]:
 
 def cinch_close(text: str) -> list[str]:
     """Read a cinch with no stitch count as closing the last stated round."""
-    if not re.search(r"\bcinch\b", text, re.IGNORECASE):
+    if not _search(r"\bcinch\b", text, re.IGNORECASE):
         return []
     errors = []
     last = None
@@ -589,12 +625,12 @@ def cinch_close(text: str) -> list[str]:
         line = raw.strip()
         if not line or _quoted_or_explained(line):
             continue
-        found = count.search(line)
+        found = _search(count, line)
         if found:
             last = int(found.group(1))
-        if re.search(r"\d", line) or not re.search(r"\bcinch\b", line, re.IGNORECASE):
+        if _search(r"\d", line) or not _search(r"\bcinch\b", line, re.IGNORECASE):
             continue
-        if not instruction.search(line):
+        if not _search(instruction, line):
             continue
         if last is None:
             errors.append(
@@ -608,18 +644,18 @@ def cinch_close(text: str) -> list[str]:
 
 def closed_join(text: str) -> list[str]:
     """Flag a join into a closed tentacle, or a cinched round sewn flat."""
-    if not re.search(r"\btentacle\b|\bcinch\b", text, re.IGNORECASE):
+    if not _search(r"\btentacle\b|\bcinch\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
         if _prohibition(line):
             continue
-        if re.search(r"\bjoin\b.{0,50}\b(?:closed|sealed)\s+tentacle\b", line, re.IGNORECASE):
+        if _search(r"\bjoin\b.{0,50}\b(?:closed|sealed)\s+tentacle\b", line, re.IGNORECASE):
             errors.append(
                 "A closed tentacle has no live stitches to join. "
                 "Leave an open edge and state how many stitches it holds."
             )
-        if re.search(r"\bcinch\b.{0,40}\bshut\b.{0,40}\bsew\b.{0,30}\bflat\b", line, re.IGNORECASE):
+        if _search(r"\bcinch\b.{0,40}\bshut\b.{0,40}\bsew\b.{0,30}\bflat\b", line, re.IGNORECASE):
             errors.append(
                 "A cinched round is a sealed cap. It cannot be sewn flat. Leave the last round open."
             )
@@ -652,7 +688,7 @@ def domain_isolation(text: str) -> list[str]:
         for piece in pieces:
             if piece.lower() == current.lower():
                 continue
-            if piece_patterns[piece].search(line):
+            if _search(piece_patterns[piece], line):
                 errors.append(
                     f"Stitches of {piece} are outside this round. "
                     "They were not added to the local sum."
@@ -670,7 +706,7 @@ def edge_lineage(text: str) -> list[str]:
     )
     seam_count = re.compile(r"\b(\d+)\s+(?:sts?|stitches)\b", re.IGNORECASE)
     verb = re.compile(r"\b(?:sew|sewn|sewing|attach|attached|graft)\b", re.IGNORECASE)
-    if not verb.search(text):
+    if not _search(verb, text):
         return []
     for raw in text.splitlines():
         line = raw.strip()
@@ -679,9 +715,9 @@ def edge_lineage(text: str) -> list[str]:
         prior = set(seen)
         for match in stated.finditer(line):
             seen.add(int(match.group(1) or match.group(2)))
-        if _quoted_or_explained(line) or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if _quoted_or_explained(line) or _search(r"\bdefect\b", line, re.IGNORECASE):
             continue
-        if not verb.search(line) or re.search(r"\battach(?:ed)?\s+yarn\b", line, re.IGNORECASE):
+        if not _search(verb, line) or _search(r"\battach(?:ed)?\s+yarn\b", line, re.IGNORECASE):
             continue
         for match in seam_count.finditer(line):
             count = int(match.group(1))
@@ -701,17 +737,17 @@ def open_boundary(text: str) -> list[str]:
         re.IGNORECASE,
     )
     closed = re.compile(r"\bmagic\s+ring\b|\bcinch(?:ed)?(?:\s+shut)?\b", re.IGNORECASE)
-    if not verb.search(text) or not closed.search(text):
+    if not _search(verb, text) or not _search(closed, text):
         return []
     for raw in text.splitlines():
         line = raw.strip()
         if (
             _quoted_or_explained(line)
             or line.lstrip().startswith("|")
-            or re.search(r"\bdefect\b", line, re.IGNORECASE)
+            or _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             continue
-        if verb.search(line) and closed.search(line):
+        if _search(verb, line) and _search(closed, line):
             errors.append(
                 "A seam cannot target a closed magic ring or a cinched point. "
                 "Leave an open edge and state its stitch count. The join was not invented."
@@ -728,14 +764,14 @@ def two_sheet_seam(text: str) -> list[str]:
     verb = re.compile(r"\b(?:sew|sewn|attach|graft)\b", re.IGNORECASE)
     for raw in text.splitlines():
         line = raw.strip()
-        if _quoted_or_explained(line) or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if _quoted_or_explained(line) or _search(r"\bdefect\b", line, re.IGNORECASE):
             continue
-        if not verb.search(line) or re.search(r"\battach(?:ed)?\s+yarn\b", line, re.IGNORECASE):
+        if not _search(verb, line) or _search(r"\battach(?:ed)?\s+yarn\b", line, re.IGNORECASE):
             continue
         found = {
             name.lower()
             for name in names
-            if re.search(rf"\b{re.escape(name)}\b", line, re.IGNORECASE)
+            if _search(rf"\b{re.escape(name)}\b", line, re.IGNORECASE)
         }
         if len(found) >= 3:
             errors.append(
@@ -756,17 +792,17 @@ def self_seam(text: str) -> list[str]:
         r"\b(?:sew|sewn|graft|attach)\b(?!\s+yarn).{0,80}\bto\s+itself\b",
         re.IGNORECASE,
     )
-    if not re.search(r"\b(?:sew|sewn|graft|attach)\b", text, re.IGNORECASE):
+    if not _search(r"\b(?:sew|sewn|graft|attach)\b", text, re.IGNORECASE):
         return []
     for raw in text.splitlines():
         line = raw.strip()
         if (
             _quoted_or_explained(line)
             or line.startswith("|")
-            or re.search(r"\bdefect\b", line, re.IGNORECASE)
+            or _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             continue
-        if pair.search(line) or itself.search(line):
+        if _search(pair, line) or _search(itself, line):
             errors.append(
                 "This seam joins a piece to itself. The other side was not invented."
             )
@@ -775,7 +811,7 @@ def self_seam(text: str) -> list[str]:
 
 def ended_yarn(text: str) -> list[str]:
     """Flag a counted round that continues after fasten off in the same piece."""
-    if not re.search(r"\bfasten\s+off\b", text, re.IGNORECASE):
+    if not _search(r"\bfasten\s+off\b", text, re.IGNORECASE):
         return []
     errors = []
     closed = False
@@ -796,7 +832,7 @@ def ended_yarn(text: str) -> list[str]:
             is_round
             and closed
             and not _quoted_or_explained(line)
-            and not re.search(r"\bdefect\b", line, re.IGNORECASE)
+            and not _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             round_label = _numbered_part(line)
             if closed_label and round_label and closed_label != round_label:
@@ -810,14 +846,14 @@ def ended_yarn(text: str) -> list[str]:
                 closed = False
                 closed_label = ""
         if (
-            re.search(r"\bfasten\s+off\b", line, re.IGNORECASE)
-            and not re.search(r"\b(?:do not|don't)\s+fasten\s+off\b", line, re.IGNORECASE)
-            and not re.search(
+            _search(r"\bfasten\s+off\b", line, re.IGNORECASE)
+            and not _search(r"\b(?:do not|don't)\s+fasten\s+off\b", line, re.IGNORECASE)
+            and not _search(
                 r"\bkeep\s+(?:the\s+)?(?:working\s+)?yarn\b|\bkeep yarn\b",
                 line,
                 re.IGNORECASE,
             )
-            and not re.search(r"\bdefect\b", line, re.IGNORECASE)
+            and not _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             closed = True
             closed_label = _numbered_part(line)
@@ -826,7 +862,7 @@ def ended_yarn(text: str) -> list[str]:
 
 def round_turn(text: str) -> list[str]:
     """Flag a round line that also turns. Turn belongs to a row."""
-    if not re.search(r"\bturn\b", text, re.IGNORECASE):
+    if not _search(r"\bturn\b", text, re.IGNORECASE):
         return []
     errors = []
     for raw in text.splitlines():
@@ -834,7 +870,7 @@ def round_turn(text: str) -> list[str]:
         if _quoted_or_explained(line) or line.startswith("|"):
             continue
         plain = re.sub(r"^[*_]+", "", line)
-        if re.match(r"^(?:round|rnd)s?\b", plain, re.IGNORECASE) and re.search(
+        if re.match(r"^(?:round|rnd)s?\b", plain, re.IGNORECASE) and _search(
             r"\bturn\b", line, re.IGNORECASE
         ):
             errors.append("A round says turn. A continuous round does not turn.")
@@ -849,14 +885,14 @@ def _section_break(line: str) -> bool:
         plain.endswith(":")
         and len(plain) < 80
         and not re.match(r"^(?:round|row|rnd)s?\b", plain, re.IGNORECASE)
-        and not re.search(r"\b(?:sc|hdc|dc|inc|dec|ch)\b", plain, re.IGNORECASE)
+        and not _search(r"\b(?:sc|hdc|dc|inc|dec|ch)\b", plain, re.IGNORECASE)
     ):
         return True
     return False
 
 
 def _numbered_part(line: str) -> str:
-    match = re.search(
+    match = _search(
         r"\b(leg|arm|ear|head|body|tentacle|wing|fin)\s*(\d+)\b",
         line,
         re.IGNORECASE,
@@ -868,7 +904,7 @@ def _numbered_part(line: str) -> str:
 
 def closed_piece(text: str) -> list[str]:
     """Flag stuffing, eyes, or a later round after the piece is cinched shut."""
-    if not re.search(r"\bcinch", text, re.IGNORECASE):
+    if not _search(r"\bcinch", text, re.IGNORECASE):
         return []
     errors = []
     closed = False
@@ -881,13 +917,13 @@ def closed_piece(text: str) -> list[str]:
             continue
         if line.startswith(("|", ">")):
             continue
-        if re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if _search(r"\bdefect\b", line, re.IGNORECASE):
             continue
         plain = re.sub(r"^[*_]+", "", line)
         is_round = bool(re.match(r"^(?:round|row|rnd)s?\b", plain, re.IGNORECASE))
         close_at = _close_at(line)
         if closed and not _quoted_or_explained(line):
-            if is_round or re.search(r"\bstuff(?:ing|ed)?\b", line, re.IGNORECASE) or re.search(
+            if is_round or _search(r"\bstuff(?:ing|ed)?\b", line, re.IGNORECASE) or _search(
                 r"\bsafety\s+eyes\b", line, re.IGNORECASE
             ):
                 errors.append(
@@ -897,7 +933,7 @@ def closed_piece(text: str) -> list[str]:
                 closed = False
         if close_at is not None and not _quoted_or_explained(line):
             rest = line[close_at:]
-            if re.search(r"\bstuff(?:ing|ed)?\b", rest, re.IGNORECASE) or re.search(
+            if _search(r"\bstuff(?:ing|ed)?\b", rest, re.IGNORECASE) or _search(
                 r"\bsafety\s+eyes\b", rest, re.IGNORECASE
             ):
                 errors.append(
@@ -909,13 +945,13 @@ def closed_piece(text: str) -> list[str]:
 
 
 def _close_at(line: str) -> int | None:
-    if re.search(
+    if _search(
         r"\b(?:do not|don't|cannot|can't)\b[^.]{0,48}\bcinch\b|\bnot\s+cinch\b",
         line,
         re.IGNORECASE,
     ):
         return None
-    match = re.search(
+    match = _search(
         r"\bcinch(?:ed)?\s+shut\b|\bcinch(?:ed)?\b[^.]{0,48}\bclosed\b",
         line,
         re.IGNORECASE,
@@ -931,7 +967,7 @@ def second_start(text: str) -> list[str]:
     A new Round/Row 1 with a magic-ring foundation is an explicit signal that
     the writer has begun another piece even when a heading was omitted.
     """
-    if not re.search(r"\bmagic\s+ring\b", text, re.IGNORECASE):
+    if not _search(r"\bmagic\s+ring\b", text, re.IGNORECASE):
         return []
     errors = []
     seen = False
@@ -947,7 +983,7 @@ def second_start(text: str) -> list[str]:
         if (
             line.startswith(("|", ">"))
             or _quoted_or_explained(line)
-            or re.search(r"\bdefect\b", line, re.IGNORECASE)
+            or _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             continue
         plain = re.sub(r"^[*_]+", "", line)
@@ -955,7 +991,7 @@ def second_start(text: str) -> list[str]:
         if not header:
             continue
         number = int(header.group(2))
-        has_ring = bool(re.search(r"\bmagic\s+ring\b", line, re.IGNORECASE))
+        has_ring = bool(_search(r"\bmagic\s+ring\b", line, re.IGNORECASE))
         if has_ring and last_number is not None and number <= last_number:
             seen = False
         if has_ring:
@@ -973,9 +1009,9 @@ def count_role(text: str) -> list[str]:
     errors = []
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith(("|", ">")) or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if line.startswith(("|", ">")) or _search(r"\bdefect\b", line, re.IGNORECASE):
             continue
-        if re.search(r"\bcounts\s+as\b", line, re.IGNORECASE) and re.search(
+        if _search(r"\bcounts\s+as\b", line, re.IGNORECASE) and _search(
             r"\bdoes\s+not\s+count\b", line, re.IGNORECASE
         ):
             errors.append(
@@ -991,9 +1027,9 @@ def fasten_contradiction(text: str) -> list[str]:
     ban = re.compile(r"\b(?:do not|don't)\s+fasten\s+off\b", re.IGNORECASE)
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith(("|", ">")) or re.search(r"\bdefect\b", line, re.IGNORECASE):
+        if line.startswith(("|", ">")) or _search(r"\bdefect\b", line, re.IGNORECASE):
             continue
-        if ban.search(line) and re.search(r"\bfasten\s+off\b", ban.sub("", line), re.IGNORECASE):
+        if _search(ban, line) and _search(r"\bfasten\s+off\b", ban.sub("", line), re.IGNORECASE):
             errors.append(
                 "The line fastens off and does not fasten off. The ending was not invented."
             )
@@ -1027,13 +1063,13 @@ def open_and_shut(text: str) -> list[str]:
         r"\bleave\b[^.]{0,32}\bopen\b|\bopening\s+open\b|\bkeep\b[^.]{0,24}\bopen\b",
         re.IGNORECASE,
     )
-    if not close.search(text):
+    if not _search(close, text):
         return []
     for raw in text.splitlines():
         line = raw.strip()
         if _skip_line(line) or _quoted_or_explained(line):
             continue
-        if close.search(line) and leave.search(line):
+        if _search(close, line) and _search(leave, line):
             errors.append(
                 "The line closes the piece and leaves it open. The opening was not invented."
             )
@@ -1042,7 +1078,7 @@ def open_and_shut(text: str) -> list[str]:
 
 def two_endings(text: str) -> list[str]:
     """Flag an invisible join and a slip-stitch join on one line."""
-    if not re.search(r"\binvisible\b", text, re.IGNORECASE):
+    if not _search(r"\binvisible\b", text, re.IGNORECASE):
         return []
     errors = []
     invisible = re.compile(r"\binvisible\s+join\b", re.IGNORECASE)
@@ -1054,7 +1090,7 @@ def two_endings(text: str) -> list[str]:
         line = raw.strip()
         if _skip_line(line) or _quoted_or_explained(line):
             continue
-        if invisible.search(line) and slip.search(line):
+        if _search(invisible, line) and _search(slip, line):
             errors.append(
                 "An invisible join and a slip-stitch join are two endings. "
                 "The extra join was not invented."
@@ -1072,7 +1108,7 @@ def spiral_join(text: str) -> list[str]:
         r"|\bjoin\s+(?:each|every)\s+round\b",
         re.IGNORECASE,
     )
-    if not spiral.search(text):
+    if not _search(spiral, text):
         return []
     waiting = False
     for raw in text.splitlines():
@@ -1085,29 +1121,29 @@ def spiral_join(text: str) -> list[str]:
         if _skip_line(line):
             continue
         if _quoted_or_explained(line):
-            if spiral.search(line) and re.search(r"\b(?:do not|don't)\s+join\b", line, re.IGNORECASE):
+            if _search(spiral, line) and _search(r"\b(?:do not|don't)\s+join\b", line, re.IGNORECASE):
                 waiting = False
             continue
-        if spiral.search(line) and join.search(line):
+        if _search(spiral, line) and _search(join, line):
             errors.append(
                 "A continuous spiral does not join every round. The join was not added."
             )
             waiting = False
             continue
-        if waiting and join.search(line):
+        if waiting and _search(join, line):
             errors.append(
                 "A continuous spiral does not join every round. The join was not added."
             )
             waiting = False
             continue
-        if spiral.search(line):
+        if _search(spiral, line):
             waiting = True
     return _unique(errors)
 
 
 def stuff_after_ban(text: str) -> list[str]:
     """Flag stuffing after the same piece says not to stuff."""
-    if not re.search(r"\b(?:do not|don't)\s+stuff\b", text, re.IGNORECASE):
+    if not _search(r"\b(?:do not|don't)\s+stuff\b", text, re.IGNORECASE):
         return []
     errors = []
     banned = False
@@ -1120,10 +1156,10 @@ def stuff_after_ban(text: str) -> list[str]:
             continue
         if _skip_line(line):
             continue
-        if re.search(r"\b(?:do not|don't)\s+stuff\b", line, re.IGNORECASE):
+        if _search(r"\b(?:do not|don't)\s+stuff\b", line, re.IGNORECASE):
             banned = True
             continue
-        if banned and re.search(r"\bstuff(?:ing|ed)?\b", line, re.IGNORECASE) and not _quoted_or_explained(line):
+        if banned and _search(r"\bstuff(?:ing|ed)?\b", line, re.IGNORECASE) and not _quoted_or_explained(line):
             errors.append(
                 "The piece says not to stuff, then stuffs. The stuffing was not added."
             )
@@ -1133,7 +1169,7 @@ def stuff_after_ban(text: str) -> list[str]:
 
 def make_disagree(text: str) -> list[str]:
     """Flag one piece written with two different make counts."""
-    if not re.search(r"\(make\s+\d+\)", text, re.IGNORECASE):
+    if not _search(r"\(make\s+\d+\)", text, re.IGNORECASE):
         return []
     errors = []
     seen: dict[str, tuple[str, int]] = {}
@@ -1165,7 +1201,7 @@ def _skip_line(line: str) -> bool:
         not line.strip()
         or line.lstrip().startswith("|")
         or line.lstrip().startswith(">")
-        or bool(re.search(r"\bdefect\b", line, re.IGNORECASE))
+        or bool(_search(r"\bdefect\b", line, re.IGNORECASE))
     )
 
 
@@ -1217,7 +1253,7 @@ def written_pairs(text: str) -> list[str]:
                 if not _quoted_or_explained(line):
                     hit.extend(_pair_messages(line))
                     hit.extend(_word_digit(line))
-                    if _NEGATIVE_MEASURE.search(line):
+                    if _search(_NEGATIVE_MEASURE, line):
                         hit.append("A negative measure is not a size. No length was invented.")
                     if _copied_unit(line):
                         hit.append("The line copies the same number into both units. The length was not converted.")
@@ -1227,11 +1263,11 @@ def written_pairs(text: str) -> list[str]:
 
 
 def _choice(line: str) -> bool:
-    return bool(re.search(r"\bor\b|\bcannot\b", line, re.IGNORECASE))
+    return bool(_search(r"\bor\b|\bcannot\b", line, re.IGNORECASE))
 
 
 def _has(line: str, pattern: str) -> bool:
-    return bool(re.search(pattern, line, re.IGNORECASE))
+    return bool(_search(pattern, line, re.IGNORECASE))
 
 
 def _pair_messages(line: str) -> list[str]:
@@ -1273,7 +1309,7 @@ def _word_digit(line: str) -> list[str]:
     ):
         for match in pattern.finditer(line):
             before = line[max(0, match.start() - 12):match.start()]
-            if re.search(r"\b(?:round|row|rnd)s?\s*$", before, re.IGNORECASE):
+            if _search(r"\b(?:round|row|rnd)s?\s*$", before, re.IGNORECASE):
                 continue
             word = match.group(word_group).lower()
             digit = int(match.group(digit_group))
@@ -1290,7 +1326,7 @@ def _copied_unit(line: str) -> bool:
         r"\b(\d+(?:\.\d+)?)\s*cm\b[^.]{0,40}\b(\d+(?:\.\d+)?)\s*inches\b",
     )
     for pattern in patterns:
-        match = re.search(pattern, line, re.IGNORECASE)
+        match = _search(pattern, line, re.IGNORECASE)
         if match and match.group(1) == match.group(2):
             return True
     return False
@@ -1298,20 +1334,20 @@ def _copied_unit(line: str) -> bool:
 
 def _banned_and_done(line: str, ban: str, verb: str) -> bool:
     pattern = re.compile(ban, re.IGNORECASE)
-    if not pattern.search(line):
+    if not _search(pattern, line):
         return False
-    return bool(re.search(verb, pattern.sub("", line), re.IGNORECASE))
+    return bool(_search(verb, pattern.sub("", line), re.IGNORECASE))
 
 
 def chain_underside(text: str) -> list[str]:
     """Flag a stated count that needs both sides of a chain when only one is written."""
-    if not re.search(r"\bsc\s+\d+\s+across\b", text, re.IGNORECASE):
+    if not _search(r"\bsc\s+\d+\s+across\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
-        if re.search(r"\bunderside\b|\bboth sides\b", line, re.IGNORECASE):
+        if _search(r"\bunderside\b|\bboth sides\b", line, re.IGNORECASE):
             continue
-        stated = _STATED.search(line.strip())
+        stated = _search(_STATED, line.strip())
         chains = [int(item) for item in re.findall(r"\bch\s+(\d+)\b", line, re.IGNORECASE)]
         if not stated or len(chains) != 1:
             continue
@@ -1336,7 +1372,7 @@ def dropped_body(text: str) -> list[str]:
     """Flag body stitches taken from a larger count with no skip written."""
     errors = []
     for line in text.splitlines():
-        match = re.search(
+        match = _search(
             r"\bwork(?:ed)?\s+(\d+)\b.{0,40}?\bfrom\s+(?:an?\s+)?(\d+)-stitch\b",
             line,
             re.IGNORECASE,
@@ -1348,7 +1384,7 @@ def dropped_body(text: str) -> list[str]:
         gap = source - worked
         if gap <= 0:
             continue
-        if re.search(rf"\bskip(?:ped)?\s+{gap}\b", line, re.IGNORECASE):
+        if _search(rf"\bskip(?:ped)?\s+{gap}\b", line, re.IGNORECASE):
             continue
         errors.append(
             f"Dropped body stitches: {worked} worked from {source} leaves {gap} unwritten. "
@@ -1359,14 +1395,14 @@ def dropped_body(text: str) -> list[str]:
 
 def front_back_post(text: str) -> list[str]:
     """Flag a back post worked in the front loop. A quoted line is not an instruction."""
-    if not re.search(r"\b(?:flo|front loop)\b", text, re.IGNORECASE):
+    if not _search(r"\b(?:flo|front loop)\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        front = re.search(r"\b(?:flo|front loop)\b", line, re.IGNORECASE)
-        back = re.search(r"\bbp(?:sc|hdc|dc|tr)\b", line, re.IGNORECASE)
+        front = _search(r"\b(?:flo|front loop)\b", line, re.IGNORECASE)
+        back = _search(r"\bbp(?:sc|hdc|dc|tr)\b", line, re.IGNORECASE)
         if front and back:
             errors.append(
                 "A back post in the front loop turns the ridge inward. "
@@ -1377,7 +1413,7 @@ def front_back_post(text: str) -> list[str]:
 
 def eyes_before_stuff(text: str) -> list[str]:
     """Flag safety eyes placed after the piece has been stuffed."""
-    if not re.search(r"\bstuff", text, re.IGNORECASE) or not re.search(
+    if not _search(r"\bstuff", text, re.IGNORECASE) or not _search(
         r"\beye", text, re.IGNORECASE
     ):
         return []
@@ -1386,9 +1422,9 @@ def eyes_before_stuff(text: str) -> list[str]:
         stuff_at = None
         eyes_at = None
         for index, line in enumerate(body.splitlines()):
-            if stuff_at is None and re.search(r"\bstuff(?:ed)?\b", line, re.IGNORECASE):
+            if stuff_at is None and _search(r"\bstuff(?:ed)?\b", line, re.IGNORECASE):
                 stuff_at = index
-            if eyes_at is None and re.search(
+            if eyes_at is None and _search(
                 r"\b(?:insert|mount|place|attach)\b.{0,30}\beyes?\b",
                 line,
                 re.IGNORECASE,
@@ -1405,13 +1441,13 @@ def eyes_before_stuff(text: str) -> list[str]:
 
 def row_end_density(text: str) -> list[str]:
     """Warn when more than 3 stitches are worked in each row end."""
-    if not re.search(r"\brow[-\s]?ends?\b", text, re.IGNORECASE):
+    if not _search(r"\brow[-\s]?ends?\b", text, re.IGNORECASE):
         return []
     warnings = []
     for line in text.splitlines():
         if _quoted_or_explained(line):
             continue
-        match = re.search(
+        match = _search(
             r"\b(\d+)\s+stitches\s+in\s+each\s+row[-\s]?ends?\b",
             line,
             re.IGNORECASE,
@@ -1427,19 +1463,42 @@ def row_end_density(text: str) -> list[str]:
     return _unique(warnings)
 
 
+def _repeat_match(line: str):
+    """First ``(unit) x N`` repeat in *line* as (unit, count), or None.
+
+    Finds the first closing paren with str.find instead of a regex
+    search, so a line full of unmatched "(" cannot force quadratic
+    regex backtracking.
+    """
+    start = 0
+    while True:
+        open_at = line.find("(", start)
+        if open_at < 0:
+            return None
+        close_at = line.find(")", open_at + 1)
+        if close_at < 0:
+            return None
+        unit = line[open_at + 1 : close_at]
+        if unit:
+            tail = re.match(r"\s*[x×]\s*(\d+)", line[close_at + 1 :], re.IGNORECASE)
+            if tail:
+                return unit, tail.group(1)
+        start = close_at + 1
+
+
 def incoming_cover(text: str) -> list[str]:
     """Flag a written repeat that does not consume the incoming count on the same line."""
     errors = []
     for line in text.splitlines():
-        incoming = re.search(r"\bon\s+(\d+)\s+stitches\b", line, re.IGNORECASE)
-        repeat = re.search(r"\(([^)]+)\)\s*[x×]\s*(\d+)", line, re.IGNORECASE)
-        if not incoming or not repeat:
+        incoming = _search(r"\bon\s+(\d+)\s+stitches\b", line, re.IGNORECASE)
+        repeat = _repeat_match(line)
+        if not incoming or repeat is None:
             continue
         available = int(incoming.group(1))
-        used = _repeat_use(repeat.group(1), int(repeat.group(2)))
+        used = _repeat_use(repeat[0], int(repeat[1]))
         if used is None or used == available:
             continue
-        if re.search(rf"\bskip(?:ped)?\s+{abs(available - used)}\b", line, re.IGNORECASE):
+        if _search(rf"\bskip(?:ped)?\s+{abs(available - used)}\b", line, re.IGNORECASE):
             continue
         errors.append(
             f"Incoming cover: the repeat uses {used} of {available} stitches. "
@@ -1450,7 +1509,7 @@ def incoming_cover(text: str) -> list[str]:
 
 def missing_color(text: str) -> list[str]:
     """Flag a Color letter used when a yarn list names other colors but not this one."""
-    if not re.search(r"\bColor\s+[A-Z]\b", text):
+    if not _search(r"\bColor\s+[A-Z]\b", text):
         return []
     listed = set()
     used = []
@@ -1493,11 +1552,11 @@ def round_order(text: str) -> list[str]:
         if not header:
             continue
         start = int(header.group(2))
-        end_match = re.search(r"\d+\s*[-–—]\s*(\d+)", line)
+        end_match = _search(r"\d+\s*[-–—]\s*(\d+)", line)
         end = int(end_match.group(1)) if end_match else start
         # A numbered round restart at a magic ring begins a new piece; do not
         # treat the reset as a duplicate round in the prior piece.
-        if last is not None and start <= last and re.search(
+        if last is not None and start <= last and _search(
             r"\bmagic\s+ring\b", line, re.IGNORECASE
         ):
             seen = set()
@@ -1514,13 +1573,13 @@ def round_order(text: str) -> list[str]:
 
 def every_base(text: str) -> list[str]:
     """Warn when more than 2.5 stitches are worked into every base stitch."""
-    if not re.search(r"\bevery\s+base\b", text, re.IGNORECASE):
+    if not _search(r"\bevery\s+base\b", text, re.IGNORECASE):
         return []
     warnings = []
     for line in text.splitlines():
         if _quoted_or_explained(line):
             continue
-        match = re.search(
+        match = _search(
             r"\b(\d+(?:\.\d+)?)\s+stitches\s+worked\s+into\s+every\s+base\b",
             line,
             re.IGNORECASE,
@@ -1536,13 +1595,13 @@ def every_base(text: str) -> list[str]:
 
 
 def _prohibition(line: str) -> bool:
-    return bool(re.search(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", line, re.IGNORECASE))
+    return bool(_search(r"\bdo not\b|\bdon't\b|\bshould\s+not\b", line, re.IGNORECASE))
 
 
 def _quoted_or_explained(line: str) -> bool:
     if line.lstrip().startswith(">") or _prohibition(line):
         return True
-    return bool(re.search(r"\binstead of\b|\bcreates\b|\bexcessive\b|\bstated\b", line, re.IGNORECASE))
+    return bool(_search(r"\binstead of\b|\bcreates\b|\bexcessive\b|\bstated\b", line, re.IGNORECASE))
 
 
 def _repeat_use(unit: str, times: int) -> int | None:
@@ -1550,12 +1609,12 @@ def _repeat_use(unit: str, times: int) -> int | None:
     found = False
     for part in unit.split(","):
         part = part.strip()
-        counted = re.search(
+        counted = _search(
             r"(\d+)\s+(sc|hdc|dc|tr|inc|dec|sc2tog)\b",
             part,
             re.IGNORECASE,
         )
-        bare = re.search(r"\b(sc|hdc|dc|tr|inc|dec|sc2tog)\b", part, re.IGNORECASE)
+        bare = _search(r"\b(sc|hdc|dc|tr|inc|dec|sc2tog)\b", part, re.IGNORECASE)
         if counted:
             count = int(counted.group(1))
             name = counted.group(2).lower()
@@ -1576,10 +1635,10 @@ def chain_too_short(text: str) -> list[str]:
     """Flag a foundation chain that is shorter than the stitches worked into it."""
     errors = []
     for line in text.splitlines():
-        if not re.search(r"\b2nd\s+ch\b|\beach\s+ch\b", line, re.IGNORECASE):
+        if not _search(r"\b2nd\s+ch\b|\beach\s+ch\b", line, re.IGNORECASE):
             continue
-        chain = re.search(r"\bch\s+(\d+)\b", line, re.IGNORECASE)
-        stated = _STATED.search(line.strip())
+        chain = _search(r"\bch\s+(\d+)\b", line, re.IGNORECASE)
+        stated = _search(_STATED, line.strip())
         if not chain or not stated:
             continue
         if _starts_with_turning_chain(line.strip()):
@@ -1590,7 +1649,7 @@ def chain_too_short(text: str) -> list[str]:
             # negative capacity from the second-chain offset.
             continue
         count = int(stated.group(1))
-        limit = length - 1 if re.search(r"\b2nd\s+ch\b", line, re.IGNORECASE) else length
+        limit = length - 1 if _search(r"\b2nd\s+ch\b", line, re.IGNORECASE) else length
         if count > limit:
             errors.append(
                 f"Chain of {length} cannot hold {count} stitches. "
@@ -1617,13 +1676,13 @@ def unclosed_repeat(text: str) -> list[str]:
 
 def missing_star(text: str) -> list[str]:
     """Flag rep from * when the line never opens the star."""
-    if not re.search(r"\brep(?:eat)?\s+from\s+\*", text, re.IGNORECASE):
+    if not _search(r"\brep(?:eat)?\s+from\s+\*", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        if not re.search(r"\brep(?:eat)?\s+from\s+\*", line, re.IGNORECASE):
+        if not _search(r"\brep(?:eat)?\s+from\s+\*", line, re.IGNORECASE):
             continue
         if line.count("*") < 2:
             errors.append("Rep from * has no opening star. Mark the start of the repeat with *.")
@@ -1634,7 +1693,7 @@ def decrease_cover(text: str) -> list[str]:
     """Flag a decrease repeat that does not consume the count written on the same line."""
     errors = []
     for line in text.splitlines():
-        match = re.search(
+        match = _search(
             r"\bdec(?:rease)?\s*[x×]\s*(\d+)\s+on\s+(\d+)\s+stitches\b",
             line,
             re.IGNORECASE,
@@ -1655,7 +1714,7 @@ def decrease_cover(text: str) -> list[str]:
 def _simple_repeat_count(text: str) -> int | None:
     """Accept only a wholly recognized, flat repeat expression."""
     expression = text.strip().rstrip(".").strip()
-    stated = re.search(r"\s*\(\d+\)\s*$", expression)
+    stated = _search(r"\s*\(\d+\)\s*$", expression)
     if stated:
         expression = expression[: stated.start()].strip()
 
@@ -1789,7 +1848,7 @@ def repeat_consumption(text: str) -> list[str]:
                 )
                 consumption_error = True
 
-        stated = _STATED.search(line)
+        stated = _search(_STATED, line)
         if fully_parsed and not has_context and stated and not consumption_error:
             computed = sum(
                 instruction.total_stitches_produced for instruction in instructions
@@ -1823,7 +1882,7 @@ def over_double(text: str) -> list[str]:
             previous = None
             continue
         header = _HEADER.match(line.strip())
-        stated = _STATED.search(line.strip()) if header else None
+        stated = _search(_STATED, line.strip()) if header else None
         if not header or not stated:
             continue
         produced = int(stated.group(1))
@@ -1844,7 +1903,7 @@ def written_as_mismatch(text: str) -> list[str]:
     for line in text.splitlines():
         if line.lstrip().startswith(">"):
             continue
-        match = re.search(
+        match = _search(
             r"\b(\d+)-stitch\b.{0,80}?\bwritten\s+as\s+(\d+)\b",
             line,
             re.IGNORECASE,
@@ -1903,7 +1962,7 @@ def make_count(text: str) -> list[str]:
     for section in _sections(text):
         made = {}
         for line in section.splitlines():
-            match = re.search(
+            match = _search(
                 r"\b([A-Za-z][A-Za-z]+)\s*\(make\s+(\d+)\)",
                 line,
                 re.IGNORECASE,
@@ -1914,7 +1973,7 @@ def make_count(text: str) -> list[str]:
             if line.lstrip().startswith(">"):
                 continue
             for name, count in made.items():
-                found = re.search(rf"\b(\d+)\s+{name}s?\b", line, re.IGNORECASE)
+                found = _search(rf"\b(\d+)\s+{name}s?\b", line, re.IGNORECASE)
                 if found and int(found.group(1)) != count:
                     errors.append(
                         f"Make count: {name} is made {count} times, "
@@ -1925,7 +1984,7 @@ def make_count(text: str) -> list[str]:
 
 def zero_hook(text: str) -> list[str]:
     """Flag a hook size of 0 mm in any sentence, not only "Hook: 0 mm"."""
-    if not re.search(r"\bhook\b", text, re.IGNORECASE):
+    if not _search(r"\bhook\b", text, re.IGNORECASE):
         return []
     zero = re.compile(
         r"\bhook\b[^.\n]{0,48}?(?<![\d.])0(?:\.0+)?\s*mm\b"
@@ -1936,7 +1995,7 @@ def zero_hook(text: str) -> list[str]:
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        if zero.search(line):
+        if _search(zero, line):
             errors.append("A hook of 0 mm cannot make a stitch.")
     return _unique(errors)
 
@@ -1945,7 +2004,7 @@ def zero_hook(text: str) -> list[str]:
 
 def huge_hook(text: str) -> list[str]:
     """Warn when a hook of 30 mm or more is named in any sentence."""
-    if not re.search(r"\bhook\b", text, re.IGNORECASE):
+    if not _search(r"\bhook\b", text, re.IGNORECASE):
         return []
     huge = re.compile(
         r"\bhook\b[^.\n]{0,32}?(?<![\d.])(?:[3-9]\d|\d{3,})(?:\.0+)?\s*mm\b"
@@ -1956,7 +2015,7 @@ def huge_hook(text: str) -> list[str]:
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        if huge.search(line):
+        if _search(huge, line):
             warnings.append(
                 "A hook of 40 mm or more is past normal crochet. This is a warning."
             )
@@ -2074,7 +2133,7 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
     for raw in text.splitlines():
         if raw.lstrip().startswith(">") or _prohibition(raw):
             continue
-        found = increase.search(raw)
+        found = _search(increase, raw)
         if found:
             left, right = as_int(found.group(2)), as_int(found.group(3))
             if found.group(1).lower() == "increase" and right <= left:
@@ -2085,18 +2144,18 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
                 errors.append(
                     f"Decrease from {found.group(2)} to {found.group(3)} does not fall."
                 )
-        found = plus.search(raw)
+        found = _search(plus, raw)
         if found:
             base, remainder, count = (as_int(found.group(i)) for i in (1, 2, 3))
             if base > 0 and remainder < base and count % base != remainder:
                 errors.append(
                     f"{found.group(3)} is not a multiple of {found.group(1)} plus {found.group(2)}."
                 )
-        elif (found := multiple.search(raw)):
+        elif (found := _search(multiple, raw)):
             base, count = as_int(found.group(1)), as_int(found.group(2))
             if base > 0 and count % base:
                 errors.append(f"{found.group(2)} is not divisible by {found.group(1)}.")
-        found = parity.search(raw)
+        found = _search(parity, raw)
         if found:
             count = as_int(found.group(2))
             if found.group(1).lower() == "even" and count % 2:
@@ -2107,18 +2166,18 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
                 errors.append(
                     f"{found.group(2)} is even, but the line says the count must be odd."
                 )
-        found = apart.search(raw)
+        found = _search(apart, raw)
         if found and as_int(found.group(1)) >= as_int(found.group(2)):
             errors.append(
                 f"Eyes {found.group(1)} stitches apart do not fit on a "
                 f"{found.group(2)}-stitch round."
             )
-        found = marker.search(raw)
+        found = _search(marker, raw)
         if found and as_int(found.group(1)) > as_int(found.group(2)):
             errors.append(
                 f"Stitch {found.group(1)} is past a {found.group(2)}-stitch round."
             )
-        found = skip.search(raw)
+        found = _search(skip, raw)
         if found and as_int(found.group(1)) >= as_int(found.group(2)):
             errors.append(
                 f"Skip {found.group(1)} does not fit on a {found.group(2)}-stitch row."
@@ -2129,19 +2188,19 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
                 errors.append(
                     f"{label} {found.group(2)}-{found.group(3)} run backwards."
                 )
-        found = inches.search(raw)
+        found = _search(inches, raw)
         if found and found.group(1).lower() == found.group(2).lower():
             errors.append(
                 f"{found.group(1)} inches is not {found.group(2)} cm. "
                 "The line copies the same number."
             )
-        found = centimeters.search(raw)
+        found = _search(centimeters, raw)
         if found and found.group(1).lower() == found.group(2).lower():
             errors.append(
                 f"{found.group(1)} cm is not {found.group(2)} inches. "
                 "The line copies the same number."
             )
-        found = hook_letter.search(raw)
+        found = _search(hook_letter, raw)
         if found:
             label = found.group(1).upper().replace("/", "-")
             if label not in HOOKS:
@@ -2161,7 +2220,7 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
                     f"but the Craft Yarn Council nominal size is {nominal:g} mm. "
                     "The gap is more than 1.5 mm."
                 )
-        found = turn.search(raw)
+        found = _search(turn, raw)
         if found:
             chains = as_int(found.group(1))
             stitch = found.group(2).lower()
@@ -2170,41 +2229,41 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
                 errors.append(
                     f"ch {chains} is too short to turn for a {stitch}. Use ch {needed}."
                 )
-        found = counts_as.search(raw)
+        found = _search(counts_as, raw)
         if found:
             shown = str(as_int(found.group(1)))
             pair = (shown, found.group(2).lower())
             if pair in COUNTS_AS:
                 errors.append(f"ch {shown} cannot count as a {pair[1]}.")
-        if zero_mm.search(raw):
+        if _search(zero_mm, raw):
             errors.append("A hook of 0 mm cannot make a stitch.")
-        if huge_mm.search(raw):
+        if _search(huge_mm, raw):
             warnings.append(
                 "A hook of 40 mm or more is past normal crochet. This is a warning."
             )
-        found = written.search(raw)
+        found = _search(written, raw)
         if found and as_int(found.group(1)) != as_int(found.group(2)):
             errors.append(
                 f"Written count {found.group(2)} does not match the {found.group(1)}-stitch edge."
             )
-        found = steel.search(raw)
+        found = _search(steel, raw)
         if found and as_int(found.group(1)) > as_int(found.group(2)):
             errors.append("A higher steel-hook number is smaller, not larger.")
-        if reverse.search(raw):
+        if _search(reverse, raw):
             errors.append("Reverse single crochet is worked backward, not forward.")
-        if spiral.search(raw):
+        if _search(spiral, raw):
             errors.append("A continuous spiral does not turn every round.")
-        if fasten.search(raw):
+        if _search(fasten, raw):
             errors.append("Fasten off ends the yarn.")
-        if chain_line.search(raw):
-            chain = chain_count.search(raw)
-            stated = _STATED.search(raw.strip())
+        if _search(chain_line, raw):
+            chain = _search(chain_count, raw)
+            stated = _search(_STATED, raw.strip())
             if chain and stated and not _starts_with_turning_chain(raw.strip()):
                 length = as_int(chain.group(1))
                 count = int(stated.group(1))
                 if length == 0:
                     continue
-                second = re.search(r"\b(?:2nd|second)\s+ch\b", raw, re.IGNORECASE)
+                second = _search(r"\b(?:2nd|second)\s+ch\b", raw, re.IGNORECASE)
                 limit = length - 1 if second else length
                 if count > limit:
                     errors.append(
@@ -2221,14 +2280,14 @@ def spoken_counts(text: str) -> tuple[list[str], list[str]]:
             )
         made_counts = {}
         for line in section.splitlines():
-            match = made.search(line)
+            match = _search(made, line)
             if match:
                 made_counts[match.group(1).lower()] = as_int(match.group(2))
         for line in section.splitlines():
             if line.lstrip().startswith(">") or _prohibition(line):
                 continue
             for name, count in made_counts.items():
-                found = re.search(rf"\b{token}\s+{name}s?\b", line, re.IGNORECASE)
+                found = _search(rf"\b{token}\s+{name}s?\b", line, re.IGNORECASE)
                 if found and as_int(found.group(1)) != count:
                     errors.append(
                         f"Make count: {name} is made {count} times, "
@@ -2318,11 +2377,11 @@ def spoken_forms(text: str) -> tuple[list[str], list[str]]:
             line_warnings: list[str] = []
             if not (raw.lstrip().startswith(">") or _prohibition(raw)):
                 for pattern, message in pairs:
-                    if re.search(pattern, raw, re.IGNORECASE):
+                    if _search(pattern, raw, re.IGNORECASE):
                         line_errors.append(message)
-                if huge.search(raw):
+                if _search(huge, raw):
                     line_warnings.append("A hook of 40 mm or more is past normal crochet. This is a warning.")
-                found = decrease.search(raw)
+                found = _search(decrease, raw)
                 if found:
                     times = as_int(found.group(1))
                     incoming = as_int(found.group(2))
@@ -2348,19 +2407,19 @@ def zero_words(text: str) -> list[str]:
         r"|(?<![\d.])\d+(?:\.\d+)?\s*(?:cm|centimeters?)\s+hook\b",
         re.IGNORECASE,
     )
-    if not re.search(r"\bzero\b|\b0\b|\bhook\b", text, re.IGNORECASE):
+    if not _search(r"\bzero\b|\b0\b|\bhook\b", text, re.IGNORECASE):
         return []
     errors = []
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        if chain.search(line):
+        if _search(chain, line):
             errors.append("ch 0 makes no chain.")
-        if work.search(line):
+        if _search(work, line):
             errors.append("Work 0 stitches does no work.")
-        if skip.search(line):
+        if _search(skip, line):
             errors.append("Skip 0 does not move the hook.")
-        if hook_cm.search(line):
+        if _search(hook_cm, line):
             errors.append(
                 "The hook is written in centimeters. "
                 "Crochet hooks are written in millimeters."
@@ -2370,7 +2429,7 @@ def zero_words(text: str) -> list[str]:
 
 def zero_repeat(text: str) -> list[str]:
     """Flag a repeat of zero. It does no work."""
-    if not re.search(
+    if not _search(
         r"\btimes\b|\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b", text, re.IGNORECASE
     ):
         return []
@@ -2378,7 +2437,7 @@ def zero_repeat(text: str) -> list[str]:
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
             continue
-        if re.search(r"\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b|\b0\s+times\b|\bzero\s+times\b", line, re.IGNORECASE):
+        if _search(r"\b(?:repeat|rep)\b[^.\n]{0,20}?[x×]\s*0\b|\b0\s+times\b|\bzero\s+times\b", line, re.IGNORECASE):
             errors.append("A repeat of zero does no work. Give the repeat a count above zero.")
     return _unique(errors)
 
@@ -2391,15 +2450,15 @@ def _sections(text: str) -> list[str]:
 def prose_frill(text: str) -> list[str]:
 
     """Warn when prose says one edge is worked more than 2.5 times full."""
-    if not re.search(
+    if not _search(
         r"\bstitches\s+worked\s+into\b|\btimes\s+full\b", text, re.IGNORECASE
     ):
         return []
     warnings = []
     for line in text.splitlines():
-        if re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
+        if _search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE):
             continue
-        worked = re.search(
+        worked = _search(
             r"\b(\d+)\s+stitches\s+worked\s+into\s+(\d+)\s+base\b",
             line,
             re.IGNORECASE,
@@ -2412,12 +2471,12 @@ def prose_frill(text: str) -> list[str]:
                     f"Prose frill: {made} stitches worked into {base} base stitches "
                     f"is {made / base:.1f}x full. Above 2.5x the edge bunches."
                 )
-        times = re.search(
+        times = _search(
             r"\b(\d+(?:\.\d+)?)\s+times\s+full\b",
             line,
             re.IGNORECASE,
         )
-        if times and float(times.group(1)) > 2.5 and re.search(r"\bfrill\b", line, re.IGNORECASE):
+        if times and float(times.group(1)) > 2.5 and _search(r"\bfrill\b", line, re.IGNORECASE):
             warnings.append(
                 f"Prose frill: {float(times.group(1)):g} times full is above 2.5x. "
                 "The edge will bunch."
@@ -2445,21 +2504,21 @@ def unverified_claims(text: str) -> list[str]:
         r"|blocked sample measured|tested sample",
         re.IGNORECASE,
     )
-    if not measured_sample.search(text) and size_label.search(text):
+    if not _search(measured_sample, text) and _search(size_label, text):
         for line in text.splitlines():
             if line.lstrip().startswith(">"):
                 continue
-            if size_label.search(line) and number_range.search(line):
+            if _search(size_label, line) and _search(number_range, line):
                 warnings.append(
                     "Finished size is a target range, not a measurement from a completed sample."
                 )
                 break
-    if re.search(
+    if _search(
         r"\bmatch\b.{0,48}\bgauge\b|\bgauge\b.{0,48}\bmatch\b"
         r"|\bcheck your gauge\b|\bstitch and round gauge\b",
         text,
         re.IGNORECASE,
-    ) and not re.search(
+    ) and not _search(
         r"tested sample|swatch measured|measured swatch|sample result",
         text,
         re.IGNORECASE,
@@ -2472,14 +2531,14 @@ def unverified_claims(text: str) -> list[str]:
         r"\d+(?:\.\d+)?\s*(?:[–—-]|to)\s*\d{1,3}(?:,\d{3})?(?:\.\d+)?\s*(?:g|grams|yards|yd)\b",
         re.IGNORECASE,
     )
-    has_yarn_range = yarn_range.search(text) is not None
+    has_yarn_range = _search(yarn_range, text) is not None
     for line in text.splitlines() if has_yarn_range else ():
-        if line.lstrip().startswith(">") or not yarn_range.search(line):
+        if line.lstrip().startswith(">") or not _search(yarn_range, line):
             continue
-        if re.search(r"\bweighed\b|\bmeasured\b", line, re.IGNORECASE):
+        if _search(r"\bweighed\b|\bmeasured\b", line, re.IGNORECASE):
             continue
         extra = ""
-        if re.search(r"standard\s*/\s*large|standard or large", text, re.IGNORECASE) and not re.search(
+        if _search(r"standard\s*/\s*large|standard or large", text, re.IGNORECASE) and not _search(
             r"\bmini\b.{0,40}\d", text, re.IGNORECASE
         ):
             extra = " No measured mini-size quantity or colour split is written."
@@ -2488,10 +2547,10 @@ def unverified_claims(text: str) -> list[str]:
     for line in text.splitlines():
         if line.lstrip().startswith(">"):
             continue
-        opening = re.search(r"\b(?:centre|center)?\s*opening\b|\btree stand\b", line, re.IGNORECASE)
-        approx = re.search(r"\bapprox(?:imate(?:ly)?)?\b|\btarget\b", line, re.IGNORECASE)
-        ranged = number_range.search(line) and re.search(r"\b(?:in|inch|inches|cm)\b", line, re.IGNORECASE)
-        if (opening and (approx or ranged)) or re.search(r"\btree stand\b", line, re.IGNORECASE):
+        opening = _search(r"\b(?:centre|center)?\s*opening\b|\btree stand\b", line, re.IGNORECASE)
+        approx = _search(r"\bapprox(?:imate(?:ly)?)?\b|\btarget\b", line, re.IGNORECASE)
+        ranged = _search(number_range, line) and _search(r"\b(?:in|inch|inches|cm)\b", line, re.IGNORECASE)
+        if (opening and (approx or ranged)) or _search(r"\btree stand\b", line, re.IGNORECASE):
             warnings.append(
                 "The opening is an approximate target. It was not checked against a finished stand."
             )
@@ -2508,7 +2567,7 @@ def gauge_band(text: str) -> list[str]:
     name, low, high = weight
     warnings = []
     for line in text.splitlines():
-        match = re.search(
+        match = _search(
             r"\bgauge\b\s*:?\s*(\d+(?:\.\d+)?)\s*(?:sc|hdc|dc|tr|sts?|stitches)\b"
             r"[^.\n]{0,48}?(?:=|per)\s*4\s*(?:inches|in)\b",
             line,
@@ -2585,8 +2644,8 @@ def _piece_name(line: str) -> str | None:
     stripped = re.sub(r"^#{1,6}\s+", "", line.strip())
     # A bracketed note after the name ("HEAD (cream)", "HORNS make 2
     # (dark brown)") is not part of the piece name.
-    stripped = re.sub(r"\s*\([^()]*\)\s*:?\s*$", "", stripped).strip()
-    stripped = re.sub(r"\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
+    stripped = re.sub(r"(?<!\s)\s*\([^()]*\)\s*:?\s*$", "", stripped).strip()
+    stripped = re.sub(r"(?<!\s)\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
                       flags=re.IGNORECASE).strip()
     match = re.match(
         r"^([A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,3})"
@@ -2619,9 +2678,9 @@ def _starts_with_turning_chain(stripped: str) -> bool:
 
 
 def _declared_dialect(body: str) -> str | None:
-    if re.search(r"\b(?:terms?\s*:\s*UK|UK\s+terms?|UK\s+terminology)\b", body, re.IGNORECASE):
+    if _search(r"\b(?:terms?\s*:\s*UK|UK\s+terms?|UK\s+terminology)\b", body, re.IGNORECASE):
         return "UK"
-    if re.search(r"\b(?:terms?\s*:\s*US|US\s+terms?|US\s+terminology)\b", body, re.IGNORECASE):
+    if _search(r"\b(?:terms?\s*:\s*US|US\s+terms?|US\s+terminology)\b", body, re.IGNORECASE):
         return "US"
     return None
 
@@ -2636,7 +2695,7 @@ def _terms(body: str, words: tuple[str, ...]) -> list[str]:
         skipped = _TERMS_SKIP_CACHE.get(line)
         if skipped is None:
             skipped = bool(
-                re.search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE)
+                _search(r"\bdo not\b|\bdon't\b", line, re.IGNORECASE)
                 or (
                     re.match(r"^[A-Za-z0-9-]+:\s+\S", line.strip())
                     and not _HEADER.match(line.strip())
@@ -2652,7 +2711,7 @@ def _terms(body: str, words: tuple[str, ...]) -> list[str]:
             key = (line, word)
             hit = _TERMS_HIT_CACHE.get(key)
             if hit is None:
-                hit = bool(re.search(rf"\b{word}\b", line, re.IGNORECASE))
+                hit = bool(_search(rf"\b{word}\b", line, re.IGNORECASE))
                 if len(_TERMS_HIT_CACHE) < 32768:
                     _TERMS_HIT_CACHE[key] = hit
             if hit:
@@ -2662,7 +2721,7 @@ def _terms(body: str, words: tuple[str, ...]) -> list[str]:
 
 def _weight(text: str):
     low = text.lower()
-    if any(re.search(rf"\b{name}\b", low) for name in _NO_BAND) and not any(
+    if any(_search(rf"\b{name}\b", low) for name in _NO_BAND) and not any(
         name in low for name, _band in _WEIGHTS
     ):
         return None

@@ -97,7 +97,7 @@ def _source_row_anchors(text: str) -> list[dict[str, Any]]:
             continue
         line = re.sub(r"^\s*[-*+]\s+", "", stripped)
         line = line.lstrip("|").strip()
-        line = re.sub(r"^[*_`]+|[*_`]+$", "", line).strip()
+        line = re.sub(r"^[*_`]+|(?<![*_`])[*_`]+$", "", line).strip()
         match = _ROW_HEADER.match(line)
         if not match:
             continue

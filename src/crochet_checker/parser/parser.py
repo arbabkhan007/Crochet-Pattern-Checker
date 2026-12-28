@@ -1838,8 +1838,8 @@ def _piece_heading_core(line: str) -> str:
     """
     core = line.strip()
     for _ in range(3):
-        stripped = re.sub(r"\s*\([^()]*\)\s*:?\s*$", "", core).strip()
-        stripped = re.sub(r"\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
+        stripped = re.sub(r"(?<!\s)\s*\([^()]*\)\s*:?\s*$", "", core).strip()
+        stripped = re.sub(r"(?<!\s)\s*\bmake\s+\d+\s*:?\s*$", "", stripped,
                           flags=re.IGNORECASE).strip()
         if stripped == core:
             break

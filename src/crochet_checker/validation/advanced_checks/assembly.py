@@ -38,7 +38,7 @@ class PieceConstruction:
 
 def _clean_name(name: str) -> str:
     value = re.sub(r"\(\s*make\s+\d+\s*\)", "", name, flags=re.IGNORECASE)
-    value = re.sub(r"\s*\(.*?\)\s*$", "", value)
+    value = re.sub(r"(?<!\s)\s*\(.*?\)\s*$", "", value)
     return value.strip(" :#\t")
 
 
@@ -96,7 +96,7 @@ def _piece_sections(text: str) -> list[PieceConstruction]:
 
 def _is_assembly_heading(line: str) -> bool:
     value = re.sub(r"^\s*#{1,6}\s*", "", line)
-    value = re.sub(r"\s*#*\s*$", "", value).strip(" :\t")
+    value = re.sub(r"(?<![\s#])[\s#]+$", "", value).strip(" :\t")
     return bool(
         re.fullmatch(
             r"(?:final\s+)?assembly(?:\s+(?:steps|instructions))?",
