@@ -112,11 +112,14 @@ def test_detailed_count_report_does_not_replace_compatibility_verdict():
     corrected = validate_pattern(_fixture("CORRECTED"))
 
     # Statuses are the existing compatibility verdicts. The detailed count
-    # report remains attached separately; its one objective error the
+    # report remains attached separately; its objective errors the
     # compatibility loop could not see (Cranial Round 19 leaves 2 of 44
-    # stitches unworked) now participates in the main verdict, so the
-    # original's score reflects 3 errors instead of 2.
-    assert (original.overall_status, original.score) == ("ERROR", 25)
+    # stitches unworked; Dorsal Fin Row 4 states 18 but produces 17) now
+    # participate in the main verdict, so the original's score reflects
+    # 4 errors instead of 2. The fork round's ch-2 bridge and the Row 6
+    # per-row-end edging are not flagged: the compatibility loop cannot
+    # judge bridge/per-site production and correctly stays silent.
+    assert (original.overall_status, original.score) == ("ERROR", 0)
     assert (corrected.overall_status, corrected.score) == ("ERROR", 25)
     assert original.stitch_count_report["total_rows_checked"] == 108
     assert corrected.stitch_count_report["total_rows_checked"] == 115

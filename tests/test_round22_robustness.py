@@ -550,6 +550,43 @@ def test_seeded_generated_patterns_engines_agree():
 
 # --- Item 13: time limits (deep brackets, huge numbers, huge ranges) ---------------
 
+def _produce_errors(text):
+    report = validate_pattern(text)
+    return [
+        str(getattr(f, "message", f))
+        for f in report.errors
+        if "operations produce" in str(getattr(f, "message", f))
+    ]
+
+
+def test_chain_bridge_stated_count_includes_bridge():
+    # "sc 6, ch 2, skip 6 sts (8 sts)": the ch-2 bridge occupies loop
+    # positions counted in the stated total (the next round works across
+    # it), so the compatibility loop must count non-leading chains when
+    # comparing stated vs produced — while a wrong total still fails.
+    ok = (
+        "Round 1: 12 sc in magic ring (12)\n"
+        "Round 2: sc 6, ch 2, skip 6 sts (8 sts)\n"
+    )
+    assert _produce_errors(ok) == []
+    wrong = ok.replace("(8 sts)", "(9 sts)")
+    (message,) = _produce_errors(wrong)
+    assert "stated 9" in message and "produce 8" in message
+
+
+def test_per_site_edging_stated_count_not_judged_by_compat_loop():
+    # "*[unit]* into each row end across (25 sts)": production multiplies
+    # by the number of row ends, which the compatibility loop does not
+    # track (the detailed trace resolves it), so no stated-count error
+    # may be emitted for the edging row.
+    text = (
+        "Row 1: ch 21, sc in 2nd ch from hook and each ch across (20 sts)\n"
+        "Row 2: ch 1, turn, sc in each st across (20 sts)\n"
+        "Row 3: *[sl st, hdc, dc, hdc, sl st]* into each row end across (25 sts)\n"
+    )
+    assert _produce_errors(text) == []
+
+
 def test_deep_brackets_fast_both_engines():
     text = "Round 1: " + "[" * 2000 + "sc" + "]" * 2000 + " x 6 (6)"
     _report, elapsed = _timed(validate_pattern, text)

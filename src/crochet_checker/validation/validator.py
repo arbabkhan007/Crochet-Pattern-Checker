@@ -1237,6 +1237,34 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                                 error_locations[message] = f"{item_kind} {number}"
                     if stated is None:
                         continue
+                    # Productions this compatibility loop cannot judge:
+                    # per-site edge repeats ("into each row end across")
+                    # multiply by a site count the loop does not track (the
+                    # detailed trace resolves them via row_end_sites), so
+                    # the stated total is unverifiable here. Chain bridges
+                    # after worked stitches occupy loop positions included
+                    # in the stated total, while the model total excludes
+                    # every chain (turning chains correctly so); add the
+                    # non-leading chain counts back for the comparison.
+                    stated_ops = getattr(instruction, "operations", []) or []
+                    if any(
+                        getattr(op, "into_stitch", None) == "each_row_end"
+                        for op in stated_ops
+                    ):
+                        continue
+                    bridge_chains = 0
+                    seen_work = False
+                    for op in stated_ops:
+                        op_value = getattr(
+                            getattr(op, "stitch_type", None), "value", ""
+                        )
+                        if op_value in ("chain", "turning_chain"):
+                            if seen_work and op_value == "chain":
+                                bridge_chains += int(getattr(op, "count", 0) or 0)
+                        else:
+                            seen_work = True
+                    if bridge_chains:
+                        computed += bridge_chains
                     round_label = str(
                         getattr(item, "round_number", getattr(item, "row_number", "?"))
                     )
