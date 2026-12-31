@@ -18,8 +18,9 @@ absent), so this folder carries the work product.
 | `reports/legacy_summary.json` | Compact per-part legacy verdicts (valid, errors, warnings, score). |
 | `audit_patterns/` | The 17 parts copied to the filenames `tools/pattern_release_audit.py` expects, for running that gate with `PATTERN_DIR` patched. |
 | `build_pattern_pdf.py` | Renders one corrected pattern to a customer-facing PDF (strips the volume part header + audit strap-line, then calls `scripts/md_to_pdf.py`). |
-| `covers/NS-06_cover.jpg` | Cover illustration embedded on page 1 of the NS-06 PDF. |
-| `pdf/NS-06_Momo_the_Loaf_Cat.pdf` | The rendered corrected pattern PDF (6 pages, cover image on page 1). Git-ignored (`*.pdf`), lives in the working tree. |
+| `covers/NS-06_cover.jpg`, `covers/NS-03_cover.jpg` | Cover illustrations embedded on page 1 of the NS-06 / NS-03 PDFs. |
+| `pdf/NS-06_Momo_the_Loaf_Cat.pdf` | Rendered corrected NS-06 (6 pages, cover image on page 1). Git-ignored (`*.pdf`), lives in the working tree. |
+| `pdf/NS-03_Axel_the_Axolotl.pdf` | Rendered corrected NS-03 (7 pages, cover image on page 1). Git-ignored. |
 
 ## Rebuild and re-verify
 
