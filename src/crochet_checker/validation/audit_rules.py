@@ -631,7 +631,7 @@ def _unit_consumption(unit: str) -> int | None:
             flags=re.IGNORECASE,
         )
     stitch = (
-        r"sc2tog|hdc2tog|dc2tog|fpdc|bpdc|fphdc|bphdc|fptr|bptr|fpsc|bpsc|"
+        r"sc2tog|hdc2tog|dc2tog|invdec|fpdc|bpdc|fphdc|bphdc|fptr|bptr|fpsc|bpsc|"
         r"hdc|dtr|inc|dec|sc|dc|tr|ch|sl\s*st"
     )
     total = 0
@@ -657,7 +657,7 @@ def _unit_consumption(unit: str) -> int | None:
             continue
         found = True
         key = re.sub(r"\s+", "", name.lower())
-        if key in {"dec", "sc2tog", "hdc2tog", "dc2tog"}:
+        if key in {"dec", "invdec", "sc2tog", "hdc2tog", "dc2tog"}:
             total += 2 * count
         elif key == "ch":
             total += 0
