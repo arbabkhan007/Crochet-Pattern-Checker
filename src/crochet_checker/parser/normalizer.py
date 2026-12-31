@@ -300,6 +300,17 @@ def _normalize_round_table_lines(text: str) -> str:
         if not _TABLE_STITCH_RE.search(remainder):
             out_lines.append(line)
             continue
+        # A flattened table instruction starts with stitch work (a count,
+        # a bracketed repeat, or a stitch abbreviation). Numbered prose
+        # that merely mentions a round ("2. Round 16 works fptr into
+        # round 14...") starts with an English verb and stays prose.
+        if not re.match(
+            r"^(?:\d|[\[(]|\*|(?:sc|hdc|dc|tr|dtr|inc|dec|invdec|ch|sl|mr)\b)",
+            remainder,
+            re.IGNORECASE,
+        ):
+            out_lines.append(line)
+            continue
         kind = "Row" if loose.group(1).lower().startswith("row") else "Round"
         instr = remainder
         stated = None
