@@ -134,11 +134,11 @@ def styles(print_saver: bool = False) -> dict[str, ParagraphStyle]:
                     spaceAfter=2, textColor=accent),
         "sub": mk(name="s", fontSize=9.5, leading=13, textColor=muted, spaceAfter=10),
         "h1": mk(name="h1", fontName=BOLD, fontSize=15.5, leading=19, spaceBefore=16,
-                 spaceAfter=6, textColor=accent),
+                 spaceAfter=6, textColor=accent, keepWithNext=1),
         "h2": mk(name="h2", fontName=BOLD, fontSize=12, leading=15, spaceBefore=11, spaceAfter=5,
-                 textColor=secondary),
+                 textColor=secondary, keepWithNext=1),
         "h3": mk(name="h3", fontName=BOLD, fontSize=10.3, leading=13, spaceBefore=9, spaceAfter=4,
-                 textColor=accent),
+                 textColor=accent, keepWithNext=1),
         "p": mk(name="p", fontSize=9.2, leading=13.2, spaceAfter=5, alignment=TA_LEFT),
         "li": mk(name="li", fontSize=9.2, leading=13.2, spaceAfter=2.5, leftIndent=11,
                  bulletIndent=2),
@@ -395,6 +395,94 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
     return flow
 
 
+class _BookmarkDoc(BaseDocTemplate):
+    """BaseDocTemplate that outlines every heading as a PDF bookmark."""
+
+    _LEVELS = {"t": 0, "h1": 0, "h2": 1, "h3": 2}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._bookmark_counter = 0
+        self._last_level = -1
+        self._seen_top = False
+
+    def afterFlowable(self, flowable):
+        style = getattr(flowable, "style", None)
+        name = getattr(style, "name", "")
+        if name not in self._LEVELS:
+            return
+        text = re.sub(r"\s+", " ", flowable.getPlainText()).strip()
+        if not text:
+            return
+        key = f"bm{self._bookmark_counter}"
+        self._bookmark_counter += 1
+        # ReportLab outline levels must not skip. Headings are mapped
+        # under a title/H1 anchor when one exists; in cover mode the H1
+        # is stripped from the content story, so H2s anchor level 0.
+        if name in ("t", "h1"):
+            self._seen_top = True
+        requested = self._LEVELS[name] if self._seen_top else max(self._LEVELS[name] - 1, 0)
+        level = min(requested, self._last_level + 1)
+        self._last_level = level
+        self.canv.bookmarkPage(key)
+        self.canv.addOutlineEntry(text, key, level=level, closed=False)
+
+
+def _finalise_pdf(pdf_path: Path) -> None:
+    """Embed-check the ReportLab output: drop dead font resources, set /Lang.
+
+    ReportLab always emits its default base-14 Helvetica (F1) resource plus
+    empty ``BT /F1 .. Tf .. TL ET`` blocks, even when every glyph is set in
+    an embedded face. Those empty blocks draw nothing, so they are stripped
+    and the resource entry removed when the font is referenced nowhere
+    else; a font that does draw glyphs (the no-DejaVu fallback) is kept.
+    Bookmarks come from ReportLab itself; /Lang has no ReportLab API, so it
+    is set on the catalog here. Skipped silently without PyMuPDF.
+    """
+    try:
+        import pymupdf
+    except ImportError:  # pragma: no cover - PyMuPDF is a build extra
+        return
+    doc = pymupdf.open(str(pdf_path))
+    try:
+        fonts: dict[str, tuple] = {}
+        for page in doc:
+            for font in page.get_fonts(full=True):
+                fonts[font[4]] = font
+        unembedded = {
+            name for name, font in fonts.items() if font[1] in ("", "n/a")
+        }
+        if unembedded:
+            for page in doc:
+                for xref in page.get_contents():
+                    data = doc.xref_stream(xref) or b""
+                    new = data
+                    for name in unembedded:
+                        pattern = (
+                            rb"BT\s*/" + re.escape(name.encode())
+                            + rb"\s+[\d.]+\s+Tf\s+[\d.]+\s+TL\s+ET"
+                        )
+                        new = re.sub(pattern, b"", new)
+                    if new != data:
+                        doc.update_stream(xref, new)
+            remaining = b""
+            for page in doc:
+                for xref in page.get_contents():
+                    remaining += doc.xref_stream(xref) or b""
+            for page in doc:
+                for name in unembedded:
+                    if not re.search(
+                        rb"/" + re.escape(name.encode()) + rb"(?![\w+])", remaining
+                    ):
+                        doc.xref_set_key(page.xref, f"Resources/Font/{name}", "null")
+        doc.xref_set_key(doc.pdf_catalog(), "Lang", "(en-US)")
+        tmp_path = pdf_path.with_suffix(".finalised.pdf")
+        doc.save(str(tmp_path), garbage=3, deflate=True)
+    finally:
+        doc.close()
+    tmp_path.replace(pdf_path)
+
+
 def render(
     md_path: Path,
     pdf_path: Path,
@@ -421,7 +509,7 @@ def render(
 
     title_match = re.search(r"(?m)^#\s+(.+)$", md)
     document_title = title_match.group(1).strip() if title_match else md_path.stem
-    doc = BaseDocTemplate(
+    doc = _BookmarkDoc(
         str(pdf_path),
         pagesize=page,
         leftMargin=lm,
@@ -656,6 +744,7 @@ def render(
         md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
     story.extend(parse(md, fw))
     doc.build(story)
+    _finalise_pdf(pdf_path)
 
 
 DEFAULT_HEADER = "Novality Store  |  US Terms Edition"

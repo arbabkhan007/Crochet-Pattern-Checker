@@ -110,7 +110,10 @@ def test_bookmarks_for_main_sections(rendered_pdf: Path) -> None:
     assert "Instructions" in titles
     assert "Materials" in titles
     levels = {entry[1]: entry[0] for entry in toc}
-    assert levels["Safety"] == 2  # H2 under the implicit document level
+    # Cover mode strips the H1, so the first H2 anchors outline level 1
+    # (PyMuPDF levels are 1-based) and no level is skipped to reach H3.
+    assert levels["Safety"] == 1
+    assert levels["Sub Detail"] == 2
 
 
 def test_document_language_is_en_us(rendered_pdf: Path) -> None:
