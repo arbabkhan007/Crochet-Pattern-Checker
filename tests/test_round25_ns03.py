@@ -1,0 +1,134 @@
+"""Round 25 (NS-03 follow-up): invdec consumption, bullet/numbered and
+PDF-table round lines, and extracted-PDF piece separation.
+
+Synthetic fixtures only — no paid pattern content. Both engines must
+agree: correct forms pass with nothing uncounted; wrong counts fail both.
+"""
+
+from __future__ import annotations
+
+from crochet_checker.validation import validate_pattern
+from crochet_checker.verification.engine import verify_text
+
+
+def _messages(report):
+    return [str(getattr(f, "message", f)) for f in report.errors]
+
+
+def assert_both_pass(text):
+    report = validate_pattern(text)
+    assert report.overall_status == "PASS", (
+        f"validate_pattern not PASS: {text!r} -> {report.overall_status} {_messages(report)}"
+    )
+    assert report.warnings == [], f"unexpected warnings: {report.warnings}"
+    assert report.not_checked == [], f"validate_pattern not_checked: {report.not_checked}"
+    trace = verify_text(text)
+    assert trace.status == "VERIFIED_PASS", f"verify_text failed: {text!r} -> {trace.status}"
+
+
+def assert_both_fail(text):
+    report = validate_pattern(text)
+    assert not report.is_valid, f"validate_pattern passed: {text!r} -> {_messages(report)}"
+    trace = verify_text(text)
+    assert trace.status != "VERIFIED_PASS", f"verify_text passed: {text!r} -> {trace.status}"
+
+
+START36 = (
+    "Round 1: 6 sc into magic ring (6)\n"
+    "Round 2: inc in each st around (12)\n"
+    "Round 3: (sc, inc) x 6 (18)\n"
+    "Round 4: (2 sc, inc) x 6 (24)\n"
+    "Round 5: (3 sc, inc) x 6 (30)\n"
+    "Round 6: (4 sc, inc) x 6 (36)\n"
+)
+
+TABLE3 = [
+    "R1 | 6 sc in MR | (6) | start",
+    "R2 | inc in each st around | (12) | -",
+    "R3 | [sc, inc] x 6 | (18) | -",
+]
+
+
+# --- Item 12: invdec consumes 2 stitches ------------------------------------
+
+def test_invdec_bracket_repeat_passes_without_warning():
+    assert_both_pass(START36 + "Round 7: [4 sc, invdec] x 6 (30)\n")
+
+
+def test_invdec_bracket_wrong_count_fails_both():
+    assert_both_fail(START36 + "Round 7: [4 sc, invdec] x 6 (36)\n")
+
+
+# --- Item 13/15: bullet/numbered lines and extracted rnd tables -------------
+
+def test_bullet_pipe_table_passes_both():
+    assert_both_pass("\n".join("• " + line for line in TABLE3) + "\n")
+
+
+def test_numbered_pipe_table_passes_both():
+    lines = [f"{i}) {line}" for i, line in enumerate(TABLE3, 1)]
+    assert_both_pass("\n".join(lines) + "\n")
+
+
+def test_pipe_table_wrong_count_fails_both():
+    lines = list(TABLE3)
+    lines[2] = "R3 | [sc, inc] x 6 | (17) | -"
+    assert_both_fail("\n".join(lines) + "\n")
+
+
+def test_nopipe_table_passes_both():
+    text = (
+        "R1 6 sc in MR (6) start\n"
+        "R2 inc in each st around (12) -\n"
+        "R3 [sc, inc] x 6 (18) -\n"
+    )
+    assert_both_pass(text)
+
+
+def test_nopipe_table_wrong_count_fails_both():
+    text = (
+        "R1 6 sc in MR (6) start\n"
+        "R2 inc in each st around (12) -\n"
+        "R3 [sc, inc] x 6 (17) -\n"
+    )
+    assert_both_fail(text)
+
+
+def test_spaced_bullet_and_numbered_rounds_pass_both():
+    rounds = [
+        "Round 1: 6 sc into magic ring (6)",
+        "Round 2: inc x 6 (12)",
+        "Round 3: (sc, inc) x 6 (18)",
+    ]
+    assert_both_pass("\n".join("• " + line for line in rounds) + "\n")
+    assert_both_pass(
+        "\n".join(f"{i}) {line}" for i, line in enumerate(rounds, 1)) + "\n"
+    )
+
+
+# --- Item 14: extracted-PDF text — pieces separate, prose ignored -----------
+
+EXTRACTED_LIKE = """\
+NS-03 · SYNTHETIC AXOLOTL
+Safety first: lock the plastic-eye washers firmly and check each eye by hand.
+Gauge: 36 x 4.5 mm / pi = 51.6 mm across.
+Round 1: 6 sc into magic ring (6)
+Round 2: inc x 6 (12)
+Round 3: (sc, inc) x 6 (18)
+FO, cinch closed with a long tail; sew each seam twice and weave in ends.
+Novality Store | Design Code NS-03 | Page 2 of 9
+Round 1: 6 sc into magic ring (6)
+Round 2: inc x 6 (12)
+FO with a long tail.
+*Work 5 dc in the next marked anchor, then sl st in the next marked
+anchor. Repeat from * 4 more times.
+Join the Y seam: sew the arm seam and foot seam separately.
+"""
+
+
+def test_extracted_like_pieces_separate_and_prose_ignored():
+    assert_both_pass(EXTRACTED_LIKE)
+
+
+def test_extracted_like_wrong_count_still_fails_both():
+    assert_both_fail(EXTRACTED_LIKE.replace("(sc, inc) x 6 (18)", "(sc, inc) x 6 (17)"))
