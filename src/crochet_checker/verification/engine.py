@@ -753,6 +753,16 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 if inst_i in _skip_insts:
                     continue
                 src = str(getattr(inst, "source_text", "") or "")
+                if re.match(
+                    r"\s*(?:FO\b|fasten\s+off\b|cinch\b|sew\b|join\b|"
+                    r"weave\b|attach\b|stuff\b|insert\b)",
+                    src,
+                    re.IGNORECASE,
+                ):
+                    # A fasten-off/cinch closing line absorbed into the
+                    # previous round carries no stitches to emit ("cinch"
+                    # must not be read for the "inc" inside it).
+                    continue
                 ops = list(getattr(inst, "operations", []) or [])
                 repeat_unit = getattr(inst, "repeat_unit", None)
                 if (getattr(inst, "is_repeat_block", False) and repeat_unit

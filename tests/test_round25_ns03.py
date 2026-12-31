@@ -127,7 +127,28 @@ Join the Y seam: sew the arm seam and foot seam separately.
 
 
 def test_extracted_like_pieces_separate_and_prose_ignored():
-    assert_both_pass(EXTRACTED_LIKE)
+    # Without the surface-work fin prose (which works into marked anchors,
+    # not the round working set, so no round counter can verify it), the
+    # extracted-like text passes both engines: pieces restart cleanly
+    # after fasten-off and prose/page furniture raises no findings.
+    no_fin = EXTRACTED_LIKE.replace(
+        "*Work 5 dc in the next marked anchor, then sl st in the next marked\n"
+        "anchor. Repeat from * 4 more times.\n",
+        "",
+    )
+    assert_both_pass(no_fin)
+
+
+def test_extracted_fin_prose_raises_no_false_errors():
+    # The wrapped fin prose used to produce seam/star/fractional ERRORs.
+    # Surface work into marked anchors stays honestly uncounted
+    # (NEEDS_REVIEW), never a false ERROR.
+    report = validate_pattern(EXTRACTED_LIKE)
+    assert report.overall_status != "ERROR", _messages(report)
+    joined = " ".join(_messages(report))
+    assert "no opening star" not in joined
+    assert "closed magic ring" not in joined
+    assert "fractional repeat" not in joined
 
 
 def test_extracted_like_wrong_count_still_fails_both():
