@@ -1,0 +1,3915 @@
+{
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "stitch_count": 0,
+  "score": 100,
+  "score_text": "100/100",
+  "verified_lines": 0,
+  "total_lines": 0,
+  "overall_status": "PASS",
+  "stitch_counts": {},
+  "row_transitions": [],
+  "consistency": true,
+  "not_checked": [
+    "Not counted: gauge: about 3.5 mm per stitch and 3.2 mm per round in sc. pocket size means gauge show...",
+    "Not counted: sc - single crochet \u00b7 hdc - half double crochet",
+    "Not counted: inc - increase (2 sc in one st) \u00b7 dec - invisible decrease",
+    "Not counted: sl st - slip stitch \u00b7 blo - back loop only",
+    "Not counted: count check: rnd 4 was worked blo, so all 18 front loops of rnd 3 are visible after the..."
+  ],
+  "findings": [
+    {
+      "rule_id": "CPC.LEGACY.UNCLASSIFIED",
+      "severity": "review",
+      "message": "Not counted: gauge: about 3.5 mm per stitch and 3.2 mm per round in sc. pocket size means gauge show...",
+      "location": null,
+      "expected": null,
+      "actual": null,
+      "source_line": null,
+      "suggestion": ""
+    }
+  ],
+  "count_assessments": [],
+  "stitch_count_report": {
+    "pattern_title": "Parsed pattern text",
+    "is_consistent": true,
+    "total_rows_checked": 0,
+    "findings": [
+      {
+        "validator": "stitch_counts",
+        "severity": "WARNING",
+        "location": "Pattern",
+        "message": "Pattern has no rows or rounds to validate.",
+        "original_instruction": null,
+        "expected": null,
+        "actual": null,
+        "suggested_fix": null,
+        "confidence": 1.0,
+        "rule_id": "CPC.STITCH.NO_INSTRUCTIONS",
+        "finding_id": "CPC.STITCH.NO_INSTRUCTIONS:f58c2293e12dda84",
+        "root_error_id": null,
+        "impacted_locations": [],
+        "is_primary": false,
+        "counts_toward_score": false,
+        "evidence_type": "count_review"
+      }
+    ],
+    "row_by_row": [],
+    "parser_coverage_caveats": []
+  },
+  "ruleset_id": "CPC-RULESET-1",
+  "legacy_status": "PASS",
+  "combined_status": "NEEDS_REVIEW",
+  "not_a_purchase": [
+    "A photo was not opened.",
+    "The piece was not made.",
+    "A gauge swatch was not measured.",
+    "This result is not a purchase check."
+  ],
+  "not_run": "Not run: a chart image, a photo stitch count, a hosted model, a vision training set, and a process cluster.",
+  "canonical_engine": {
+    "pattern_id": "NS-07_Pocket_Positivity_Trio",
+    "status": "VERIFIED_FAIL",
+    "starting_count": 0,
+    "ending_count": 1,
+    "steps": [
+      {
+        "index": 0,
+        "source_location": "CENTRE_CHOCOLATE/R1:op0",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 1,
+        "source_location": "CENTRE_CHOCOLATE/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 2,
+        "source_location": "CENTRE_CHOCOLATE/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 3,
+        "source_location": "CENTRE_CHOCOLATE/R1:op3",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 4,
+        "source_location": "CENTRE_CHOCOLATE/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 5,
+        "source_location": "CENTRE_CHOCOLATE/R1:op5",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 6,
+        "source_location": "CENTRE_CHOCOLATE/R1:op6",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 7,
+        "source_location": "CENTRE_CHOCOLATE/R1:op7",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 8,
+        "source_location": "CENTRE_CHOCOLATE/R1:op8",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 9,
+        "source_location": "CENTRE_CHOCOLATE/R1:op9",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 10,
+        "source_location": "CENTRE_CHOCOLATE/R1:op10",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "index": 11,
+        "source_location": "PETALS_YELLOW/R1:op0",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 3,
+        "net": 3,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 12,
+        "source_location": "PETALS_YELLOW/R1:op0",
+        "operation": "tr",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 3,
+        "available_after": 2,
+        "status": "OK",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 13,
+        "source_location": "PETALS_YELLOW/R1:op1",
+        "operation": "sl",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 2,
+        "available_after": 1,
+        "status": "OK",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 14,
+        "source_location": "PETALS_YELLOW/R1:op2",
+        "operation": "sl",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 1,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 15,
+        "source_location": "PETALS_YELLOW/R1:op3",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 16,
+        "source_location": "PETALS_YELLOW/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 17,
+        "source_location": "PETALS_YELLOW/R1:op5",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 18,
+        "source_location": "PETALS_YELLOW/R1:op6",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 19,
+        "source_location": "PETALS_YELLOW/R1:op7",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 20,
+        "source_location": "PETALS_YELLOW/R1:op8",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 21,
+        "source_location": "PETALS_YELLOW/R1:op9",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 22,
+        "source_location": "PETALS_YELLOW/R1:op10",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 23,
+        "source_location": "PETALS_YELLOW/R1:op11",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 24,
+        "source_location": "PETALS_YELLOW/R1:op12",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 25,
+        "source_location": "PETALS_YELLOW/R1:op13",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 26,
+        "source_location": "PETALS_YELLOW/R1:op14",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 27,
+        "source_location": "PETALS_YELLOW/R1:op15",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 28,
+        "source_location": "PETALS_YELLOW/R1:op16",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 29,
+        "source_location": "PETALS_YELLOW/R1:op17",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 30,
+        "source_location": "PETALS_YELLOW/R1:op18",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 31,
+        "source_location": "PETALS_YELLOW/R1:op19",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 32,
+        "source_location": "PETALS_YELLOW/R1:op20",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 33,
+        "source_location": "PETALS_YELLOW/R1:op21",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 34,
+        "source_location": "PETALS_YELLOW/R1:op22",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 35,
+        "source_location": "PETALS_YELLOW/R1:op23",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 36,
+        "source_location": "PETALS_YELLOW/R1:op24",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 37,
+        "source_location": "PETALS_YELLOW/R1:op25",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 38,
+        "source_location": "PETALS_YELLOW/R1:op26",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 39,
+        "source_location": "PETALS_YELLOW/R1:op27",
+        "operation": "sl",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 40,
+        "source_location": "BODY_BLACK/R1:op0",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 41,
+        "source_location": "BODY_BLACK/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 42,
+        "source_location": "BODY_BLACK/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 43,
+        "source_location": "BODY_BLACK/R1:op3",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 44,
+        "source_location": "BODY_BLACK/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 45,
+        "source_location": "BODY_BLACK/R1:op5",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 46,
+        "source_location": "BODY_BLACK/R1:op6",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 47,
+        "source_location": "BODY_BLACK/R1:op7",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 48,
+        "source_location": "BODY_BLACK/R1:op8",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 49,
+        "source_location": "BODY_BLACK/R1:op9",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 50,
+        "source_location": "BODY_BLACK/R1:op10",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 51,
+        "source_location": "BODY_BLACK/R1:op11",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 52,
+        "source_location": "BODY_BLACK/R1:op12",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 53,
+        "source_location": "BODY_BLACK/R1:op13",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 54,
+        "source_location": "BODY_BLACK/R1:op14",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 55,
+        "source_location": "BODY_BLACK/R1:op15",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 56,
+        "source_location": "BODY_BLACK/R1:op16",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 57,
+        "source_location": "BODY_BLACK/R1:op17",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "index": 58,
+        "source_location": "WINGS_BLACK/R1:op0",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 59,
+        "source_location": "WINGS_BLACK/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 60,
+        "source_location": "WINGS_BLACK/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 61,
+        "source_location": "WINGS_BLACK/R1:op3",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 62,
+        "source_location": "WINGS_BLACK/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 63,
+        "source_location": "WINGS_BLACK/R1:op5",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "index": 64,
+        "source_location": "CHEST_PATCH_CREAM/R1:op0",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 1,
+        "net": 1,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 65,
+        "source_location": "CHEST_PATCH_CREAM/R1:op0",
+        "operation": "sc",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 1,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 66,
+        "source_location": "CHEST_PATCH_CREAM/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 67,
+        "source_location": "CHEST_PATCH_CREAM/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 68,
+        "source_location": "CHEST_PATCH_CREAM/R1:op3",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 69,
+        "source_location": "CHEST_PATCH_CREAM/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 70,
+        "source_location": "CHEST_PATCH_CREAM/R1:op5",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 71,
+        "source_location": "CHEST_PATCH_CREAM/R1:op6",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 72,
+        "source_location": "CHEST_PATCH_CREAM/R1:op7",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 73,
+        "source_location": "CHEST_PATCH_CREAM/R1:op8",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 74,
+        "source_location": "CHEST_PATCH_CREAM/R1:op9",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 75,
+        "source_location": "CHEST_PATCH_CREAM/R1:op10",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 76,
+        "source_location": "CHEST_PATCH_CREAM/R1:op11",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 77,
+        "source_location": "CHEST_PATCH_CREAM/R1:op12",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 78,
+        "source_location": "CHEST_PATCH_CREAM/R1:op13",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 79,
+        "source_location": "CHEST_PATCH_CREAM/R1:op14",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 80,
+        "source_location": "CHEST_PATCH_CREAM/R1:op15",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 81,
+        "source_location": "CHEST_PATCH_CREAM/R1:op16",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 82,
+        "source_location": "CHEST_PATCH_CREAM/R1:op17",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 83,
+        "source_location": "CHEST_PATCH_CREAM/R1:op18",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "index": 84,
+        "source_location": "BEAK_YELLOW/R1:op0",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 1,
+        "net": 1,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 85,
+        "source_location": "BEAK_YELLOW/R1:op0",
+        "operation": "sc",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 1,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 86,
+        "source_location": "BEAK_YELLOW/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 87,
+        "source_location": "BEAK_YELLOW/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 88,
+        "source_location": "BEAK_YELLOW/R1:op3",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "index": 89,
+        "source_location": "BODY_WARM_TAN/R1:op0",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 1,
+        "net": 1,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 90,
+        "source_location": "BODY_WARM_TAN/R1:op0",
+        "operation": "sc",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 1,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 91,
+        "source_location": "BODY_WARM_TAN/R1:op1",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 92,
+        "source_location": "BODY_WARM_TAN/R1:op2",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 93,
+        "source_location": "BODY_WARM_TAN/R1:op3",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 94,
+        "source_location": "BODY_WARM_TAN/R1:op4",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 95,
+        "source_location": "BODY_WARM_TAN/R1:op5",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 96,
+        "source_location": "BODY_WARM_TAN/R1:op6",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 97,
+        "source_location": "BODY_WARM_TAN/R1:op7",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 98,
+        "source_location": "BODY_WARM_TAN/R1:op8",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 99,
+        "source_location": "BODY_WARM_TAN/R1:op9",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 100,
+        "source_location": "BODY_WARM_TAN/R1:op10",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 101,
+        "source_location": "BODY_WARM_TAN/R1:op11",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 102,
+        "source_location": "BODY_WARM_TAN/R1:op12",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 103,
+        "source_location": "BODY_WARM_TAN/R1:op13",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 104,
+        "source_location": "BODY_WARM_TAN/R1:op14",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 105,
+        "source_location": "BODY_WARM_TAN/R1:op15",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 106,
+        "source_location": "BODY_WARM_TAN/R1:op16",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 107,
+        "source_location": "BODY_WARM_TAN/R1:op17",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 108,
+        "source_location": "BODY_WARM_TAN/R1:op18",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 109,
+        "source_location": "BODY_WARM_TAN/R1:op19",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 110,
+        "source_location": "BODY_WARM_TAN/R1:op20",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 111,
+        "source_location": "BODY_WARM_TAN/R1:op21",
+        "operation": "inc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 112,
+        "source_location": "BODY_WARM_TAN/R1:op22",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 113,
+        "source_location": "BODY_WARM_TAN/R1:op23",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 114,
+        "source_location": "BODY_WARM_TAN/R1:op24",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 115,
+        "source_location": "BODY_WARM_TAN/R1:op25",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 116,
+        "source_location": "BODY_WARM_TAN/R1:op26",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 117,
+        "source_location": "BODY_WARM_TAN/R1:op27",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 118,
+        "source_location": "BODY_WARM_TAN/R1:op28",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 119,
+        "source_location": "BODY_WARM_TAN/R1:op29",
+        "operation": "sc",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 120,
+        "source_location": "BODY_WARM_TAN/R1:op30",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 121,
+        "source_location": "BODY_WARM_TAN/R1:op31",
+        "operation": "dec",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "index": 122,
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op0",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 1,
+        "net": 1,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      },
+      {
+        "index": 123,
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op0",
+        "operation": "sc",
+        "consume": 1,
+        "produce": 1,
+        "net": 0,
+        "available_before": 1,
+        "available_after": 0,
+        "status": "OK",
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      },
+      {
+        "index": 124,
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op1",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      },
+      {
+        "index": 125,
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op2",
+        "operation": "ch",
+        "consume": 0,
+        "produce": 0,
+        "net": 0,
+        "available_before": 0,
+        "available_after": 0,
+        "status": "ERROR",
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      }
+    ],
+    "axioms": [
+      {
+        "axiom_id": "A1",
+        "axiom_version": "1.0.0",
+        "status": "FAIL",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "violations": [
+            [
+              "CENTRE_CHOCOLATE/R1:op0",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op6",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op7",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op8",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op9",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CENTRE_CHOCOLATE/R1:op10",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op6",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op7",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op8",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op9",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op10",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op11",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op12",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op13",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op14",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op15",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op16",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op17",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op18",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op19",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op20",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op21",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op22",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op23",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op24",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op25",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op26",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "PETALS_YELLOW/R1:op27",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op0",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op6",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op7",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op8",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op9",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op10",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op11",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op12",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op13",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op14",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op15",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op16",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_BLACK/R1:op17",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op0",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "WINGS_BLACK/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op6",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op7",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op8",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op9",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op10",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op11",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op12",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op13",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op14",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op15",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op16",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op17",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "CHEST_PATCH_CREAM/R1:op18",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BEAK_YELLOW/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BEAK_YELLOW/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BEAK_YELLOW/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op2",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op3",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op4",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op5",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op6",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op7",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op8",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op9",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op10",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op11",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op12",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op13",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op14",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op15",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op16",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op17",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op18",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op19",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op20",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op21",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op22",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op23",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op24",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op25",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op26",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op27",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op28",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op29",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op30",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "BODY_WARM_TAN/R1:op31",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "MAKING_A_BIGGER_TRIO/R1:op1",
+              "operation_not_applied_as_specified"
+            ],
+            [
+              "MAKING_A_BIGGER_TRIO/R1:op2",
+              "operation_not_applied_as_specified"
+            ]
+          ]
+        },
+        "expected_state": {},
+        "actual_state": {
+          "steps": 126
+        },
+        "evidence": "126 steps checked; 114 violate A1 conservation.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A2",
+        "axiom_version": "1.0.0",
+        "status": "FAIL",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "bad": [
+            "CENTRE_CHOCOLATE/R1:op7",
+            "BODY_BLACK/R1:op7",
+            "BODY_BLACK/R1:op10",
+            "WINGS_BLACK/R1:op5",
+            "CHEST_PATCH_CREAM/R1:op11",
+            "CHEST_PATCH_CREAM/R1:op12",
+            "CHEST_PATCH_CREAM/R1:op13",
+            "CHEST_PATCH_CREAM/R1:op17",
+            "CHEST_PATCH_CREAM/R1:op18",
+            "BEAK_YELLOW/R1:op3",
+            "BODY_WARM_TAN/R1:op13",
+            "BODY_WARM_TAN/R1:op14",
+            "BODY_WARM_TAN/R1:op15",
+            "BODY_WARM_TAN/R1:op20",
+            "BODY_WARM_TAN/R1:op21"
+          ]
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "15 increase steps; net must be +1.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A3",
+        "axiom_version": "1.0.0",
+        "status": "FAIL",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "bad": [
+            "CENTRE_CHOCOLATE/R1:op9",
+            "CENTRE_CHOCOLATE/R1:op10",
+            "BODY_BLACK/R1:op14",
+            "BODY_BLACK/R1:op16",
+            "BODY_BLACK/R1:op17",
+            "BODY_WARM_TAN/R1:op25",
+            "BODY_WARM_TAN/R1:op28",
+            "BODY_WARM_TAN/R1:op30",
+            "BODY_WARM_TAN/R1:op31"
+          ]
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "9 decrease steps; net must be -1.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A4",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {
+          "parsed": 126
+        },
+        "calculated_state": {
+          "dropped_rounds": [],
+          "repeated_headers": [],
+          "reversed_ranges": [],
+          "zero_chain_lines": [],
+          "empty_zero_rounds": []
+        },
+        "expected_state": {},
+        "actual_state": {
+          "executed": 126
+        },
+        "evidence": "Parser expands repeats/groups fully; every parsed step is executed.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A5",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "bad": []
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "Closed rounds must consume all available stitches.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A6",
+        "axiom_version": "1.0.0",
+        "status": "NOT_APPLICABLE",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "bad": []
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "Declared ending count must equal calculated ending count.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A7",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {
+          "starts": [
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        },
+        "calculated_state": {},
+        "expected_state": {
+          "from_actual": [
+            0,
+            3,
+            3,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "actual_state": {},
+        "evidence": "Each downstream round receives the actual ending count of its predecessor (within its piece).",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A8",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "missing_root_cause": []
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "Derived errors retain upstream root-cause identifiers.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A9",
+        "axiom_version": "1.0.0",
+        "status": "NOT_APPLICABLE",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {},
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "No unsupported operations encountered.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A10",
+        "axiom_version": "1.0.0",
+        "status": "NOT_VERIFIED",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {},
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "Determinism verified by crochet_checker.verification.determinism (run twice, compare).",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A11",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {},
+        "expected_state": {},
+        "actual_state": {
+          "status": "EXECUTION_ERROR",
+          "has_error": true
+        },
+        "evidence": "Execution failures are never represented as a successful clean pattern.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      },
+      {
+        "axiom_id": "A12",
+        "axiom_version": "1.0.0",
+        "status": "PASS",
+        "source_location": "",
+        "input_state": {},
+        "calculated_state": {
+          "incomplete": []
+        },
+        "expected_state": {},
+        "actual_state": {},
+        "evidence": "Every finding carries source location, rule id, evidence, and a reproducible calculation.",
+        "root_cause_ids": [],
+        "engine_version": "1.0.0-machine-verified"
+      }
+    ],
+    "findings": [
+      {
+        "finding_id": "F001",
+        "source_location": "CENTRE_CHOCOLATE/R1:op0",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op0: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F002",
+        "source_location": "CENTRE_CHOCOLATE/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F003",
+        "source_location": "CENTRE_CHOCOLATE/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F004",
+        "source_location": "CENTRE_CHOCOLATE/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op3: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F005",
+        "source_location": "CENTRE_CHOCOLATE/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F006",
+        "source_location": "CENTRE_CHOCOLATE/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op5: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F007",
+        "source_location": "CENTRE_CHOCOLATE/R1:op6",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op6: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F008",
+        "source_location": "CENTRE_CHOCOLATE/R1:op7",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op7: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F009",
+        "source_location": "CENTRE_CHOCOLATE/R1:op8",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op8: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F010",
+        "source_location": "CENTRE_CHOCOLATE/R1:op9",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op9: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F011",
+        "source_location": "CENTRE_CHOCOLATE/R1:op10",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CENTRE_CHOCOLATE/R1:op10: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "CENTRE_CHOCOLATE/R1"
+        ]
+      },
+      {
+        "finding_id": "F012",
+        "source_location": "PETALS_YELLOW/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op3: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F013",
+        "source_location": "PETALS_YELLOW/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F014",
+        "source_location": "PETALS_YELLOW/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op5: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F015",
+        "source_location": "PETALS_YELLOW/R1:op6",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op6: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F016",
+        "source_location": "PETALS_YELLOW/R1:op7",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op7: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F017",
+        "source_location": "PETALS_YELLOW/R1:op8",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op8: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F018",
+        "source_location": "PETALS_YELLOW/R1:op9",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op9: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F019",
+        "source_location": "PETALS_YELLOW/R1:op10",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op10: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F020",
+        "source_location": "PETALS_YELLOW/R1:op11",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op11: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F021",
+        "source_location": "PETALS_YELLOW/R1:op12",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op12: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F022",
+        "source_location": "PETALS_YELLOW/R1:op13",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op13: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F023",
+        "source_location": "PETALS_YELLOW/R1:op14",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op14: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F024",
+        "source_location": "PETALS_YELLOW/R1:op15",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op15: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F025",
+        "source_location": "PETALS_YELLOW/R1:op16",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op16: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F026",
+        "source_location": "PETALS_YELLOW/R1:op17",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op17: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F027",
+        "source_location": "PETALS_YELLOW/R1:op18",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op18: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F028",
+        "source_location": "PETALS_YELLOW/R1:op19",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op19: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F029",
+        "source_location": "PETALS_YELLOW/R1:op20",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op20: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F030",
+        "source_location": "PETALS_YELLOW/R1:op21",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op21: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F031",
+        "source_location": "PETALS_YELLOW/R1:op22",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op22: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F032",
+        "source_location": "PETALS_YELLOW/R1:op23",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op23: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F033",
+        "source_location": "PETALS_YELLOW/R1:op24",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op24: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F034",
+        "source_location": "PETALS_YELLOW/R1:op25",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op25: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F035",
+        "source_location": "PETALS_YELLOW/R1:op26",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op26: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F036",
+        "source_location": "PETALS_YELLOW/R1:op27",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at PETALS_YELLOW/R1:op27: operation 'sl' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "PETALS_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F037",
+        "source_location": "BODY_BLACK/R1:op0",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op0: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F038",
+        "source_location": "BODY_BLACK/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F039",
+        "source_location": "BODY_BLACK/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F040",
+        "source_location": "BODY_BLACK/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op3: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F041",
+        "source_location": "BODY_BLACK/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F042",
+        "source_location": "BODY_BLACK/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op5: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F043",
+        "source_location": "BODY_BLACK/R1:op6",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op6: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F044",
+        "source_location": "BODY_BLACK/R1:op7",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op7: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F045",
+        "source_location": "BODY_BLACK/R1:op8",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op8: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F046",
+        "source_location": "BODY_BLACK/R1:op9",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op9: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F047",
+        "source_location": "BODY_BLACK/R1:op10",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op10: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F048",
+        "source_location": "BODY_BLACK/R1:op11",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op11: operation 'ch' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F049",
+        "source_location": "BODY_BLACK/R1:op12",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op12: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F050",
+        "source_location": "BODY_BLACK/R1:op13",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op13: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F051",
+        "source_location": "BODY_BLACK/R1:op14",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op14: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F052",
+        "source_location": "BODY_BLACK/R1:op15",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op15: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F053",
+        "source_location": "BODY_BLACK/R1:op16",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op16: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F054",
+        "source_location": "BODY_BLACK/R1:op17",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_BLACK/R1:op17: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F055",
+        "source_location": "WINGS_BLACK/R1:op0",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op0: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F056",
+        "source_location": "WINGS_BLACK/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F057",
+        "source_location": "WINGS_BLACK/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F058",
+        "source_location": "WINGS_BLACK/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op3: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F059",
+        "source_location": "WINGS_BLACK/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F060",
+        "source_location": "WINGS_BLACK/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at WINGS_BLACK/R1:op5: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "WINGS_BLACK/R1"
+        ]
+      },
+      {
+        "finding_id": "F061",
+        "source_location": "CHEST_PATCH_CREAM/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F062",
+        "source_location": "CHEST_PATCH_CREAM/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F063",
+        "source_location": "CHEST_PATCH_CREAM/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op3: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F064",
+        "source_location": "CHEST_PATCH_CREAM/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F065",
+        "source_location": "CHEST_PATCH_CREAM/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op5: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F066",
+        "source_location": "CHEST_PATCH_CREAM/R1:op6",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op6: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F067",
+        "source_location": "CHEST_PATCH_CREAM/R1:op7",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op7: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F068",
+        "source_location": "CHEST_PATCH_CREAM/R1:op8",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op8: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F069",
+        "source_location": "CHEST_PATCH_CREAM/R1:op9",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op9: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F070",
+        "source_location": "CHEST_PATCH_CREAM/R1:op10",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op10: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F071",
+        "source_location": "CHEST_PATCH_CREAM/R1:op11",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op11: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F072",
+        "source_location": "CHEST_PATCH_CREAM/R1:op12",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op12: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F073",
+        "source_location": "CHEST_PATCH_CREAM/R1:op13",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op13: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F074",
+        "source_location": "CHEST_PATCH_CREAM/R1:op14",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op14: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F075",
+        "source_location": "CHEST_PATCH_CREAM/R1:op15",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op15: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F076",
+        "source_location": "CHEST_PATCH_CREAM/R1:op16",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op16: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F077",
+        "source_location": "CHEST_PATCH_CREAM/R1:op17",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op17: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F078",
+        "source_location": "CHEST_PATCH_CREAM/R1:op18",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at CHEST_PATCH_CREAM/R1:op18: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "CHEST_PATCH_CREAM/R1"
+        ]
+      },
+      {
+        "finding_id": "F079",
+        "source_location": "BEAK_YELLOW/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BEAK_YELLOW/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F080",
+        "source_location": "BEAK_YELLOW/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BEAK_YELLOW/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F081",
+        "source_location": "BEAK_YELLOW/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BEAK_YELLOW/R1:op3: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BEAK_YELLOW/R1"
+        ]
+      },
+      {
+        "finding_id": "F082",
+        "source_location": "BODY_WARM_TAN/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op1: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F083",
+        "source_location": "BODY_WARM_TAN/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op2: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F084",
+        "source_location": "BODY_WARM_TAN/R1:op3",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op3: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F085",
+        "source_location": "BODY_WARM_TAN/R1:op4",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op4: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F086",
+        "source_location": "BODY_WARM_TAN/R1:op5",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op5: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F087",
+        "source_location": "BODY_WARM_TAN/R1:op6",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op6: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F088",
+        "source_location": "BODY_WARM_TAN/R1:op7",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op7: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F089",
+        "source_location": "BODY_WARM_TAN/R1:op8",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op8: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F090",
+        "source_location": "BODY_WARM_TAN/R1:op9",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op9: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F091",
+        "source_location": "BODY_WARM_TAN/R1:op10",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op10: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F092",
+        "source_location": "BODY_WARM_TAN/R1:op11",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op11: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F093",
+        "source_location": "BODY_WARM_TAN/R1:op12",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op12: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F094",
+        "source_location": "BODY_WARM_TAN/R1:op13",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op13: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F095",
+        "source_location": "BODY_WARM_TAN/R1:op14",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op14: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F096",
+        "source_location": "BODY_WARM_TAN/R1:op15",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op15: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F097",
+        "source_location": "BODY_WARM_TAN/R1:op16",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op16: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F098",
+        "source_location": "BODY_WARM_TAN/R1:op17",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op17: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F099",
+        "source_location": "BODY_WARM_TAN/R1:op18",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op18: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F100",
+        "source_location": "BODY_WARM_TAN/R1:op19",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op19: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F101",
+        "source_location": "BODY_WARM_TAN/R1:op20",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op20: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F102",
+        "source_location": "BODY_WARM_TAN/R1:op21",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op21: operation 'inc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F103",
+        "source_location": "BODY_WARM_TAN/R1:op22",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op22: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F104",
+        "source_location": "BODY_WARM_TAN/R1:op23",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op23: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F105",
+        "source_location": "BODY_WARM_TAN/R1:op24",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op24: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F106",
+        "source_location": "BODY_WARM_TAN/R1:op25",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op25: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F107",
+        "source_location": "BODY_WARM_TAN/R1:op26",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op26: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F108",
+        "source_location": "BODY_WARM_TAN/R1:op27",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op27: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F109",
+        "source_location": "BODY_WARM_TAN/R1:op28",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op28: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F110",
+        "source_location": "BODY_WARM_TAN/R1:op29",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op29: operation 'sc' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F111",
+        "source_location": "BODY_WARM_TAN/R1:op30",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op30: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F112",
+        "source_location": "BODY_WARM_TAN/R1:op31",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at BODY_WARM_TAN/R1:op31: operation 'dec' requires 2 stitches but only 0 were available.",
+        "expected": 2,
+        "actual": 0,
+        "root_cause_ids": [
+          "BODY_WARM_TAN/R1"
+        ]
+      },
+      {
+        "finding_id": "F113",
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op1",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at MAKING_A_BIGGER_TRIO/R1:op1: operation 'ch' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      },
+      {
+        "finding_id": "F114",
+        "source_location": "MAKING_A_BIGGER_TRIO/R1:op2",
+        "rule_id": "A1-conservation",
+        "severity": "error",
+        "message": "Stitch underflow at MAKING_A_BIGGER_TRIO/R1:op2: operation 'ch' requires 1 stitch but only 0 were available.",
+        "expected": 1,
+        "actual": 0,
+        "root_cause_ids": [
+          "MAKING_A_BIGGER_TRIO/R1"
+        ]
+      }
+    ],
+    "engine_version": "1.0.0-machine-verified"
+  }
+}

@@ -1,0 +1,10 @@
+{
+ "rows_total": 728,
+ "rows_checked": 700,
+ "rows_no_claim": 28,
+ "rows_unhandled": 0,
+ "rows_checked_pct": 96.2,
+ "mismatches": [],
+ "verdict": "PASS",
+ "unhandled": []
+}

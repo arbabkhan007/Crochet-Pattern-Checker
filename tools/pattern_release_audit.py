@@ -348,6 +348,9 @@ MANUAL = _manual([
     ("Make 3 separately in green: ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in last ch; FO with a 15 cm tail", None, 7),
     ("Ch 15, sc in 2nd ch from hook and across (14 sc), sl st to bow base; repeat for second tail", 14, 14),
     ("Ch 6, sc in 2nd ch from hook and across (5); rows 2-4: ch 1, turn, sc across (5)", None, 5),
+    # Same bow band after the semicolon is written as a sentence break; the
+    # first half makes 5 stitches and rows 2-4 repeat them (4 rows of 5).
+    ("Ch 6, sc in 2nd ch from hook and across (5). Rows 2-4: ch 1, turn, sc across (5)", None, 5),
     ("Ch 8 ring; sc in each ch (8); spiral in 8 sc until the tube measures 20-24 cm; join the 8 end pairs ROUND as for the base; wrap a separate doubled yarn tie twice around the whole tube for hanging", 8, 8),
 
     # Strict-latest NS 02-15 forms added after the release audit was authored.

@@ -1,0 +1,252 @@
+{
+ "generated_by": "crochet-check check <part> --json  +  corrections/audit_arithmetic.py corrections/parts --json corrections/reports/arithmetic_audit.json",
+ "parts": {
+  "NS-01_Hamish_the_Highland_Cow": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[DanglingSectionReference] DANGLING SECTION REFERENCE: Pattern references 'Section 2', which does not exist.",
+    "[DanglingSectionReference] DANGLING SECTION REFERENCE: Pattern references 'Section 9', which does not exist."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 7,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-02_Kawaii_Halloween_Mini_Set": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn FOR' is listed in Materials but never used in the pattern."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 9,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-03_Axel_the_Axolotl": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 9,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-04_Coco_the_Capybara": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn SHOWS' is listed in Materials but never used in the pattern."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 7,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-05_Little_Duck_Plushie": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn FOR' is listed in Materials but never used in the pattern.",
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn MATCHES' is listed in Materials but never used in the pattern.",
+    "[DanglingSectionReference] DANGLING SECTION REFERENCE: Pattern references 'Section 2', which does not exist.",
+    "[DanglingSectionReference] DANGLING SECTION REFERENCE: Pattern references 'Section 3', which does not exist."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 6,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-06_Momo_the_Loaf_Cat": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 5,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-07_Pocket_Positivity_Trio": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 5,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-08_Ember_the_Baby_Dragon": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 5,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-09_Shelby_the_Sea_Turtle_Bag_Charm": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 6,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-10_Willow_the_Bunny_Lovey": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn APPROPRIATE' is listed in Materials but never used in the pattern."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 7,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-11_No_Sew_Christmas_Gnome": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 10,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-12_Bobble_Christmas_Tree": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 8,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-13_Christmas_Ornament_Bundle": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn FOR' is listed in Materials but never used in the pattern."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 8,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-14_Bobble_Snowflake_Tree_Skirt": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn AT' is listed in Materials but never used in the pattern.",
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn PER' is listed in Materials but never used in the pattern.",
+    "[OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn BUT' is listed in Materials but never used in the pattern.",
+    "Finished size is a target range, not a measurement from a completed sample.",
+    "Gauge asks the maker to match stitch and round gauge, but no tested sample result is written.",
+    "The opening is an approximate target. It was not checked against a finished stand."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 8,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-15_Interchangeable_Christmas_Wreath": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[ImplausibleStuffingMass] IMPLAUSIBLE STUFFING MASS: 175 g (0.17 kg) is unusually high for the broad sanity screen (~150 g) at a 22 cm figure; this is a heuristic warning, not a precise expected fill weight."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 3,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-16_Mini_Stocking_Advent_Garland": {
+   "valid": true,
+   "errors": [],
+   "warnings": [],
+   "legacy_status": "PASS",
+   "overall_status": "PASS",
+   "score": 100,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 9,
+   "ruleset_id": "CPC-RULESET-1"
+  },
+  "NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set": {
+   "valid": true,
+   "errors": [],
+   "warnings": [
+    "[SpatialBoundingBoxCollision] muzzle and eyes have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] muzzle and tails have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] eyes and tails have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] eyes and muzzle have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] tails and eyes have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] tails and muzzle have overlapping explicit placement boxes on head (rounds 11\u201315, stitch 11\u201315). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] eyes and muzzle have overlapping explicit placement boxes on head (rounds 11\u201312, stitch 12\u201316). Verify the intended layout.",
+    "[SpatialBoundingBoxCollision] muzzle and eyes have overlapping explicit placement boxes on head (rounds 11\u201312, stitch 12\u201316). Verify the intended layout."
+   ],
+   "legacy_status": "PASS_WITH_WARNINGS",
+   "overall_status": "PASS_WITH_WARNINGS",
+   "score": 90,
+   "verified_lines": 0,
+   "total_lines": 0,
+   "not_checked": 9,
+   "ruleset_id": "CPC-RULESET-1"
+  }
+ },
+ "arithmetic": {
+  "rows_total": 728,
+  "rows_checked": 700,
+  "rows_no_claim": 28,
+  "rows_unhandled": 0,
+  "rows_checked_pct": 96.2,
+  "mismatches": [],
+  "verdict": "PASS"
+ }
+}
