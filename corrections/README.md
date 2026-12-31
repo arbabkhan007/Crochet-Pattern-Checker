@@ -17,6 +17,9 @@ absent), so this folder carries the work product.
 | `reports/arithmetic_audit.json` | Machine-readable output of `audit_arithmetic.py`. |
 | `reports/legacy_summary.json` | Compact per-part legacy verdicts (valid, errors, warnings, score). |
 | `audit_patterns/` | The 17 parts copied to the filenames `tools/pattern_release_audit.py` expects, for running that gate with `PATTERN_DIR` patched. |
+| `build_pattern_pdf.py` | Renders one corrected pattern to a customer-facing PDF (strips the volume part header + audit strap-line, then calls `scripts/md_to_pdf.py`). |
+| `covers/NS-06_cover.jpg` | Cover illustration embedded on page 1 of the NS-06 PDF. |
+| `pdf/NS-06_Momo_the_Loaf_Cat.pdf` | The rendered corrected pattern PDF (6 pages, cover image on page 1). Git-ignored (`*.pdf`), lives in the working tree. |
 
 ## Rebuild and re-verify
 
@@ -74,6 +77,28 @@ for i, m in enumerate(starts):
   edition, but every finding is pre-existing (stale safeguards for older
   wording, the NS-14 checklist-column table shape, three continuation rows
   with no rule). See `AUDIT_DECISIONS.md` §6.
+
+## Rendered pattern PDF
+
+```bash
+.venv/bin/python corrections/build_pattern_pdf.py NS-06 \
+  --cover-image corrections/covers/NS-06_cover.jpg \
+  --out corrections/pdf/NS-06_Momo_the_Loaf_Cat.pdf
+```
+
+`build_pattern_pdf.py` takes the corrected Markdown from `corrections/parts/`
+or `corrections/audit_patterns/`, replaces `# Part 06 of 17 — NS-06 · Title`
+with `# Title` and drops the `*Corrected master · engine … · reports:
+docs/ns06/…*` strap-line so no internal audit metadata reaches the page, then
+lets `scripts/md_to_pdf.py` build the cover page (design code, title, summary,
+finished size, meta line, cover illustration, "AI-generated cover
+illustration; not a photograph of a physically made sample." caption) and the
+body. Swap `--cover-image` for any other illustration, or omit it to get the
+text-only cover page. Pass `--out` elsewhere for a different file name.
+
+`*.pdf` is in `.gitignore`, so the rendered PDF stays out of Git history (the
+repo's Round-20 privacy purge removed product PDFs on purpose); it lives in
+the working tree under `corrections/pdf/`.
 
 ## Notes
 
