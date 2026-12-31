@@ -153,3 +153,73 @@ def test_extracted_fin_prose_raises_no_false_errors():
 
 def test_extracted_like_wrong_count_still_fails_both():
     assert_both_fail(EXTRACTED_LIKE.replace("(sc, inc) x 6 (18)", "(sc, inc) x 6 (17)"))
+
+
+# --- Item 14 (PDF path): glued layout prose -> NEEDS_REVIEW, not false FAIL ---
+
+def _glued_prose_text() -> str:
+    rounds = "\n".join(
+        f"Round {n}: 6 sc in MR ({6 + 6 * (n - 1)})" for n in range(1, 13)
+    )
+    return (
+        "PRINT NOTES\n"
+        "Some cover prose about pages and tables sized for home printers.\n"
+        + rounds
+        + "\n"
+    )
+
+
+def _fake_findings(piece: str, count: int):
+    from types import SimpleNamespace
+
+    return [SimpleNamespace(source_location=f"{piece}/R1:op{i}") for i in range(count)]
+
+
+def test_glued_extraction_is_needs_review_not_false_fail(monkeypatch):
+    from crochet_checker.pdf import extraction as extraction_module
+    from crochet_checker.pdf.extraction import ExtractionResult, verify_pdf
+
+    class FakeTrace:
+        status = "VERIFIED_FAIL"
+        findings = _fake_findings("PRINT_NOTES", 200)
+
+        def to_dict(self):
+            return {"status": self.status, "findings": len(self.findings)}
+
+    monkeypatch.setattr(
+        extraction_module,
+        "extract_text",
+        lambda data: ExtractionResult(
+            status="success", text=_glued_prose_text(), page_count=1
+        ),
+    )
+    monkeypatch.setattr(extraction_module, "verify_text", lambda text, pid=None: FakeTrace())
+    result = verify_pdf(b"%PDF-fake")
+    assert result.engine_status == "NEEDS_REVIEW"
+    assert "layout prose" in result.note
+    assert result.engine == {"status": "VERIFIED_FAIL", "findings": 200}
+
+
+def test_legit_cascade_stays_verified_fail(monkeypatch):
+    from crochet_checker.pdf import extraction as extraction_module
+    from crochet_checker.pdf.extraction import ExtractionResult, verify_pdf
+
+    class FakeTrace:
+        status = "VERIFIED_FAIL"
+        # 120 findings over 12 round headers = 10 per header: a real
+        # cascading count failure, not glued prose (needs >= 15).
+        findings = _fake_findings("PRINT_NOTES", 120)
+
+        def to_dict(self):
+            return {"status": self.status, "findings": len(self.findings)}
+
+    monkeypatch.setattr(
+        extraction_module,
+        "extract_text",
+        lambda data: ExtractionResult(
+            status="success", text=_glued_prose_text(), page_count=1
+        ),
+    )
+    monkeypatch.setattr(extraction_module, "verify_text", lambda text, pid=None: FakeTrace())
+    result = verify_pdf(b"%PDF-fake")
+    assert result.engine_status == "VERIFIED_FAIL"
