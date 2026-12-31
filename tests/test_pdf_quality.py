@@ -159,3 +159,22 @@ def test_heading_not_orphaned_at_page_bottom(tmp_path: Path) -> None:
             body_page = page.number
     assert heading_page is not None and body_page is not None
     assert heading_page == body_page
+
+
+def test_font_resources_are_dictionaries(rendered_pdf: Path) -> None:
+    """Item 15: every /Font resource entry must be a font dictionary.
+
+    PyMuPDF's xref_set_key(..., "null") leaves the literal placeholder
+    string 'fitz: replace me!' in the font dict, which strict readers
+    (pdftoppm/poppler) reject with "font resource is not a dictionary".
+    """
+    from pypdf import PdfReader
+    from pypdf.generic import DictionaryObject
+
+    reader = PdfReader(str(rendered_pdf))
+    for page in reader.pages:
+        fonts = page["/Resources"]["/Font"].get_object()
+        for name, ref in fonts.items():
+            obj = ref.get_object()
+            assert isinstance(obj, DictionaryObject), (name, type(obj).__name__)
+            assert obj.get("/BaseFont") is not None, name
