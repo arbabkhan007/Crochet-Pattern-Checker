@@ -99,9 +99,42 @@ def register_fonts() -> tuple[str, str, str]:
 BODY, BOLD, MONO = register_fonts()
 
 
+def _hold_repeat_stars(value: str) -> tuple[str, list[str]]:
+    """Stash repeat-marker stars so emphasis conversion cannot eat them.
+
+    "*Work 5 dc ... Repeat from * 4 more times" uses bare stars as repeat
+    markers, not emphasis. The closing star (after "repeat from") is
+    stashed first; an opening star whose segment reaches that stashed
+    closer is stashed too. Placeholders are restored by the caller.
+    """
+    held: list[str] = []
+
+    def placehold(prefix: str) -> str:
+        held.append("*")
+        return f"{prefix}\uE000{len(held) - 1}\uE001"
+
+    value = re.sub(
+        r"(?i)(repeat\s+from\s*)\*",
+        lambda m: placehold(m.group(1)),
+        value,
+    )
+    value = re.sub(
+        r"(?<!\*)\*(?=[^*\uE000]{0,240}?\uE000)",
+        lambda _m: placehold(""),
+        value,
+    )
+    return value, held
+
+
+def _restore_stars(value: str, held: list[str]) -> str:
+    for index, star in enumerate(held):
+        value = value.replace(f"\uE000{index}\uE001", star)
+    return value
+
+
 def inline(text: str) -> str:
     """Convert inline Markdown while keeping nested code/emphasis tags balanced."""
-    out = escape(text)
+    out, held_stars = _hold_repeat_stars(escape(text))
     code_spans: list[str] = []
 
     def hold_code(match: re.Match[str]) -> str:
@@ -116,7 +149,7 @@ def inline(text: str) -> str:
         token = f"CPCINLINECODE{index}TOKEN"
         out = out.replace(token, f'<font face="{MONO}" size="8.5">{code}</font>')
     out = out.replace("\u2610", f'<font face="{BODY}" size="10.5">&#9744;</font>')
-    return out
+    return _restore_stars(out, held_stars)
 
 
 def styles(print_saver: bool = False) -> dict[str, ParagraphStyle]:
