@@ -115,7 +115,13 @@ class GlossaryLinter:
     """Flag glossary terms that are unused, and stitch tokens that are undefined."""
 
     def lint(self, text: str) -> list[str]:
+        # Flattened PDF table rows become plain round lines first, so
+        # their note columns ("start", "stuff head") cannot leak in as
+        # undefined abbreviations. Other lines keep their raw form.
         # Trailing "// comment" text carries no abbreviation use.
+        from ..parser.normalizer import _normalize_round_table_lines
+
+        text = _normalize_round_table_lines(text)
         text = re.sub(r"(?<!\S)//.*$", "", text, flags=re.MULTILINE)
         defined = _glossary_terms(text)
         body = _without_glossary(text)
