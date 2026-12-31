@@ -533,6 +533,16 @@ def _finalise_pdf(pdf_path: Path) -> None:
         writer.write(fh)
     tmp_path.replace(pdf_path)
 
+def _generate_cover_image(prompt, *, provider, model, preset, output):
+    """Generate cover artwork via crochet_checker.imaging (lazy import)."""
+    from crochet_checker.imaging import generate_and_save
+
+    result = generate_and_save(
+        prompt, output, provider=provider, model=model, preset=preset, overwrite=True
+    )
+    return result.saved_paths[0]
+
+
 def render(
     md_path: Path,
     pdf_path: Path,
@@ -543,6 +553,11 @@ def render(
     print_saver: bool = False,
     cover_page: bool = True,
     design_code: str = "",
+    cover_prompt: str = "",
+    cover_provider: str = "google",
+    cover_model: str | None = None,
+    cover_preset: str = "cover",
+    cover_image_output: Path | None = None,
 ) -> None:
     global S, PRINT_SAVER
     PRINT_SAVER = print_saver
@@ -551,6 +566,24 @@ def render(
     if not design_code:
         code_match = re.search(r"NS[- ]?(\d{2})", f"{header} {md_path.stem}", re.I)
         design_code = f"NS-{code_match.group(1)}" if code_match else ""
+    if cover_prompt:
+        if cover_image is not None:
+            raise ValueError("Pass only one of cover_image and cover_prompt")
+        if print_saver:
+            raise ValueError(
+                "cover_prompt cannot be used with print_saver "
+                "(the monochrome edition has no cover artwork)"
+            )
+        generated_cover = cover_image_output or pdf_path.with_name(
+            f"{pdf_path.stem}_cover.png"
+        )
+        cover_image = _generate_cover_image(
+            cover_prompt,
+            provider=cover_provider,
+            model=cover_model,
+            preset=cover_preset,
+            output=generated_cover,
+        )
     page = A4
     lm = rm = 16 * mm
     tm = 21 * mm if header else 15 * mm
@@ -811,6 +844,11 @@ if __name__ == "__main__":
     ap.add_argument("--footer", default=DEFAULT_FOOTER, help="running footer text")
     ap.add_argument("--no-header", action="store_true", help="omit the running header")
     ap.add_argument("--cover-image", type=Path, help="optional cover image file")
+    ap.add_argument("--cover-prompt", default="", help="generate cover artwork from this prompt via crochet_checker.imaging (needs the provider API key in the environment)")
+    ap.add_argument("--cover-provider", default="google", choices=["google", "openai", "gemini", "gpt", "auto"], help="image provider for --cover-prompt (default: google)")
+    ap.add_argument("--cover-model", default=None, help="image model id or alias for --cover-prompt (provider best-quality default if omitted)")
+    ap.add_argument("--cover-preset", default="cover", help="image preset for --cover-prompt (default: cover)")
+    ap.add_argument("--cover-image-output", type=Path, default=None, help="where generated cover art is saved (default: <dest>_cover.png)")
     ap.add_argument("--verification-text", default="", help="evidence-based verification badge")
     ap.add_argument("--print-saver", action="store_true", help="render monochrome, low-ink edition without cover artwork")
     ap.add_argument("--no-cover", action="store_true", help="omit the dedicated cover page")
@@ -822,6 +860,9 @@ if __name__ == "__main__":
         Path(a.source), dst, "" if a.no_header else a.header, a.footer,
         cover_image=a.cover_image, verification_text=a.verification_text,
         print_saver=a.print_saver, cover_page=not a.no_cover,
+        cover_prompt=a.cover_prompt, cover_provider=a.cover_provider,
+        cover_model=a.cover_model, cover_preset=a.cover_preset,
+        cover_image_output=a.cover_image_output,
     )
     print(f"wrote {dst}  ({dst.stat().st_size:,} bytes)")
 
