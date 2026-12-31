@@ -467,54 +467,71 @@ def _finalise_pdf(pdf_path: Path) -> None:
     ReportLab always emits its default base-14 Helvetica (F1) resource plus
     empty ``BT /F1 .. Tf .. TL ET`` blocks, even when every glyph is set in
     an embedded face. Those empty blocks draw nothing, so they are stripped
-    and the resource entry removed when the font is referenced nowhere
-    else; a font that does draw glyphs (the no-DejaVu fallback) is kept.
-    Bookmarks come from ReportLab itself; /Lang has no ReportLab API, so it
-    is set on the catalog here. Skipped silently without PyMuPDF.
+    and the resource entry *deleted* from each page's font dictionary when
+    the font is referenced nowhere else; a font that does draw glyphs (the
+    no-DejaVu fallback) is kept. Deletion must be real: writing a null
+    placeholder (PyMuPDF ``xref_set_key(..., "null")`` leaves the literal
+    text 'fitz: replace me!') makes strict readers such as pdftoppm reject
+    the file with "font resource is not a dictionary". Bookmarks come from
+    ReportLab itself and survive the pypdf clone; /Lang has no ReportLab
+    API, so it is set on the catalog here. Skipped silently without pypdf.
     """
     try:
-        import pymupdf
-    except ImportError:  # pragma: no cover - PyMuPDF is a build extra
+        from pypdf import PdfWriter
+        from pypdf.generic import ContentStream, DecodedStreamObject, NameObject, TextStringObject
+    except ImportError:  # pragma: no cover - pypdf is a core dependency
         return
-    doc = pymupdf.open(str(pdf_path))
-    try:
-        fonts: dict[str, tuple] = {}
-        for page in doc:
-            for font in page.get_fonts(full=True):
-                fonts[font[4]] = font
-        unembedded = {
-            name for name, font in fonts.items() if font[1] in ("", "n/a")
-        }
-        if unembedded:
-            for page in doc:
-                for xref in page.get_contents():
-                    data = doc.xref_stream(xref) or b""
-                    new = data
-                    for name in unembedded:
-                        pattern = (
-                            rb"BT\s*/" + re.escape(name.encode())
-                            + rb"\s+[\d.]+\s+Tf\s+[\d.]+\s+TL\s+ET"
-                        )
-                        new = re.sub(pattern, b"", new)
-                    if new != data:
-                        doc.update_stream(xref, new)
-            remaining = b""
-            for page in doc:
-                for xref in page.get_contents():
-                    remaining += doc.xref_stream(xref) or b""
-            for page in doc:
-                for name in unembedded:
-                    if not re.search(
-                        rb"/" + re.escape(name.encode()) + rb"(?![\w+])", remaining
-                    ):
-                        doc.xref_set_key(page.xref, f"Resources/Font/{name}", "null")
-        doc.xref_set_key(doc.pdf_catalog(), "Lang", "(en-US)")
-        tmp_path = pdf_path.with_suffix(".finalised.pdf")
-        doc.save(str(tmp_path), garbage=3, deflate=True)
-    finally:
-        doc.close()
-    tmp_path.replace(pdf_path)
+    writer = PdfWriter(clone_from=str(pdf_path))
 
+    def font_dict(page):
+        try:
+            return page["/Resources"]["/Font"].get_object()
+        except Exception:  # noqa: BLE001 - page without font resources
+            return None
+
+    def unembedded_names(fonts) -> set[str]:
+        names = set()
+        for name, ref in fonts.items():
+            if ref.get_object().get("/FontDescriptor") is None:
+                names.add(str(name).lstrip("/"))
+        return names
+
+    referenced: set[str] = set()
+    page_fonts = []
+    for page in writer.pages:
+        fonts = font_dict(page)
+        page_fonts.append(fonts)
+        contents = page.get_contents()
+        if contents is None or fonts is None:
+            continue
+        data = contents.get_data() or b""
+        new = data
+        for name in unembedded_names(fonts):
+            pattern = (
+                rb"BT\s*/" + re.escape(name.encode())
+                + rb"\s+[\d.]+\s+Tf\s+[\d.]+\s+TL\s+ET"
+            )
+            new = re.sub(pattern, b"", new)
+        if new != data:
+            stream = DecodedStreamObject()
+            stream.set_data(new)
+            page.replace_contents(ContentStream(stream, writer))
+            data = new
+        referenced.update(
+            m.group(1).decode("latin-1")
+            for m in re.finditer(rb"/([A-Za-z0-9+._-]+)", data)
+        )
+    for fonts in page_fonts:
+        if fonts is None:
+            continue
+        for name in unembedded_names(fonts):
+            if name not in referenced and f"/{name}" in fonts:
+                del fonts[NameObject(f"/{name}")]
+    writer.root_object[NameObject("/Lang")] = TextStringObject("en-US")
+    tmp_path = pdf_path.with_suffix(".finalised.pdf")
+    with open(tmp_path, "wb") as fh:
+        writer.write(fh)
+    tmp_path.replace(pdf_path)
 
 def render(
     md_path: Path,
