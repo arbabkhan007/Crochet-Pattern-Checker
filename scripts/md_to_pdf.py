@@ -215,6 +215,79 @@ def build_colorway_swatches(width: float) -> Table:
     return table
 
 
+class _NoOrphanRowTable(Table):
+    """A Table that never splits off a single data row on its own.
+
+    ReportLab's row split leaves whatever fits on the page and pushes the
+    remainder on; with a 36-row instruction table that stranded just R36 on
+    the next page.  When a split would leave exactly one data row behind, the
+    split point moves one row earlier so the last rows travel together.
+    """
+
+    @staticmethod
+    def _data_rows(part) -> int:
+        return len(getattr(part, "_cellvalues", [])) - getattr(part, "repeatRows", 0)
+
+    def split(self, availWidth, availHeight):
+        parts = super().split(availWidth, availHeight)
+        if len(parts) != 2:
+            return parts
+        first, second = parts
+        head_rows = self._data_rows(first)
+        tail_rows = self._data_rows(second)
+        stranding = tail_rows == 1
+        starving = head_rows < 3 and self._data_rows(self) > head_rows
+        if not (stranding or starving):
+            return parts
+        heights = getattr(first, "_rowHeights", None) or []
+        one_row = (heights[-1] if heights else 0) + 0.5
+        # Try to move the split point until a narrow head (>=3 rows) has at
+        # least one more row and the tail is never a single strand row.
+        for step in (one_row, one_row + 6, one_row + 12, one_row + 20,
+                     one_row + 30, heights[-2] + heights[-1] + 6 if len(heights) > 1 else one_row + 40):
+            retry = super().split(availWidth, availHeight - step)
+            if len(retry) == 2:
+                retry_head = self._data_rows(retry[0])
+                retry_tail = self._data_rows(retry[1])
+                if retry_head >= 3 and retry_tail >= 2:
+                    return retry
+        return []
+
+
+def _take_table_lead(flow: list) -> list:
+    """Pop a piece heading (plus a one-paragraph intro) that introduces a table.
+
+    Returns the popped flowables in order, or ``[]`` leaving ``flow`` alone.
+    A heading stranded at a page foot while the table's first row starts the
+    next page reads as if the table belonged to the previous section.
+    """
+    i = len(flow)
+    while i > 0 and type(flow[i - 1]).__name__ == "Spacer":
+        i -= 1
+    lead: list = []
+    if i > 0:
+        item = flow[i - 1]
+        body = getattr(item, "_content", None)
+        if (
+            body
+            and len(body) == 1
+            and isinstance(body[0], Paragraph)
+            and getattr(body[0].style, "name", "") == "p"
+        ):
+            lead.insert(0, item)
+            i -= 1
+    if i > 0 and isinstance(flow[i - 1], Paragraph) and getattr(
+        flow[i - 1].style, "name", ""
+    ) in ("h2", "h3"):
+        lead.insert(0, flow[i - 1])
+        i -= 1
+        while i > 0 and type(flow[i - 1]).__name__ == "Spacer":
+            i -= 1
+        del flow[i:]
+        return lead
+    return []
+
+
 def build_table(rows: list[list[str]], width: float) -> Table:
     head, body = rows[0], rows[1:]
     ncols = len(head)
@@ -234,7 +307,7 @@ def build_table(rows: list[list[str]], width: float) -> Table:
         k = width / sum(widths)
         widths = [w * k for w in widths]
 
-    t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    t = _NoOrphanRowTable(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
     header_fill = colors.HexColor("#EEEEEE") if PRINT_SAVER else BAND
     header_rule = colors.HexColor("#555555") if PRINT_SAVER else GOLD
     grid = colors.HexColor("#888888") if PRINT_SAVER else colors.HexColor("#D8CBAE")
@@ -350,7 +423,16 @@ def parse(
                     if rows[0] and rows[0][0].strip().casefold() == "version":
                         flow.append(KeepTogether([Spacer(1, 3), table, Spacer(1, 8)]))
                     else:
-                        flow += [Spacer(1, 3), table, Spacer(1, 8)]
+                        # A piece heading (or its one-line intro) must travel
+                        # with the table it introduces, not sit at the page
+                        # foot while R1 starts alone below it.
+                        lead = _take_table_lead(flow)
+                        if lead:
+                            flow.pop()
+                            flow.append(KeepTogether([*lead, Spacer(1, 3), table]))
+                            flow.append(Spacer(1, 8))
+                        else:
+                            flow += [Spacer(1, 3), table, Spacer(1, 8)]
                 continue
 
         # blockquote (callout)
@@ -512,7 +594,7 @@ class _BookmarkDoc(BaseDocTemplate):
         self.canv.addOutlineEntry(text, key, level=level, closed=False)
 
 
-def _finalise_pdf(pdf_path: Path) -> None:
+def _finalise_pdf(pdf_path: Path, image_alts: list[str] | None = None) -> None:
     """Embed-check the ReportLab output: drop dead font resources, set /Lang.
 
     ReportLab always emits its default base-14 Helvetica (F1) resource plus
@@ -579,6 +661,19 @@ def _finalise_pdf(pdf_path: Path) -> None:
             if name not in referenced and f"/{name}" in fonts:
                 del fonts[NameObject(f"/{name}")]
     writer.root_object[NameObject("/Lang")] = TextStringObject("en-US")
+    # Accessibility tagging (item 12): ReportLab cannot write a structure
+    # tree, so the same writer that sets /Lang also wraps each page's
+    # content in marked content, keys it to a /StructTreeRoot, and gives
+    # the cover art and the making-step illustration alt text.
+    try:
+        from scripts import pdf_accessibility as _pdf_a11y
+    except ImportError:  # pragma: no cover - module is part of this repo
+        _pdf_a11y = None
+    if _pdf_a11y is not None:
+        try:
+            _pdf_a11y.apply_tags(writer, image_alts)
+        except Exception:  # noqa: BLE001 - never lose the PDF to tagging
+            pass
     tmp_path = pdf_path.with_suffix(".finalised.pdf")
     with open(tmp_path, "wb") as fh:
         writer.write(fh)
@@ -610,6 +705,7 @@ def render(
     cover_model: str | None = None,
     cover_preset: str = "cover",
     cover_image_output: Path | None = None,
+    image_alts: list[str] | None = None,
 ) -> None:
     global S, PRINT_SAVER
     PRINT_SAVER = print_saver
@@ -761,7 +857,11 @@ def render(
                 textColor=accent_ink, spaceBefore=2 * mm))
             left_stack = [label, title, HRFlowable(width="72%", thickness=1.1,
                           color=GOLD, spaceBefore=1, spaceAfter=5 * mm), summary, size_info, meta, edition]
-            cover_grid = Table([[left_stack, image_card]], colWidths=[77 * mm, 98 * mm], hAlign="CENTER")
+            # A middle spacer column keeps clear space between the title
+            # block and the picture frame: the title used to end within ~2 pt
+            # of the frame's rule.
+            cover_grid = Table([[left_stack, "", image_card]],
+                               colWidths=[77 * mm, 6 * mm, 98 * mm], hAlign="CENTER")
             cover_grid.setStyle(TableStyle([
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 2),
@@ -882,7 +982,7 @@ def render(
         md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
     story.extend(parse(md, fw, figure_hook=figure_hook))
     doc.build(story)
-    _finalise_pdf(pdf_path)
+    _finalise_pdf(pdf_path, image_alts)
 
 
 DEFAULT_HEADER = "Novality Store  |  US Terms Edition"

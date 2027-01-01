@@ -27,7 +27,6 @@ On top of the library output it draws print-grade vector panels of its own
 
   * ``round_map``        -- one wedge per round, every round's count, as a
                             circular growth map readable at 36 rounds
-  * ``symbol_key``       -- the crochet symbols the pattern actually uses
   * ``body_schematic``   -- side profile of the worked shape, round by round
   * ``round_notes``      -- the milestone rounds with their written notes
   * ``piece_grid``       -- which pieces are made and how many of each
@@ -442,51 +441,6 @@ def round_map(tables: PatternTables, width: float) -> Drawing:
     return d
 
 
-def symbol_key(tables: PatternTables, width: float) -> Drawing:
-    """The stitch symbols this pattern actually uses, in a small key."""
-    text = tables.text
-    uses_inc = bool(re.search(r"\binc\b", text))
-    uses_dec = bool(re.search(r"\b(?:invdec|dec)\b", text))
-    uses_ch = bool(re.search(r"\bch\b|\bch \d", text))
-    uses_mr = bool(re.search(r"\bMR\b", text))
-    uses_blo = bool(re.search(r"\bBLO\b", text))
-    uses_dc = bool(re.search(r"\bdc\b", text))
-
-    items: list[tuple[str, str, str, str]] = [
-        ("sc", "single crochet", "\u2715", "#2E86C1"),
-    ]
-    if uses_inc:
-        items.append(("inc", "2 sc in one stitch", "V", "#27AE60"))
-    if uses_dec:
-        items.append(("dec", "invisible decrease", "\u039b", "#C0392B"))
-    if uses_dc:
-        items.append(("dc", "double crochet", "T", "#7B68EE"))
-    if uses_ch:
-        items.append(("ch", "chain", "\u25cb", "#7F8C8D"))
-    if uses_mr:
-        items.append(("MR", "magic ring start", "\u25c9", "#F39C12"))
-    if uses_blo:
-        items.append(("BLO", "back loop only", "\u25d1", "#8E44AD"))
-
-    cols = min(4, len(items))
-    nrows = (len(items) + cols - 1) // cols
-    h = 30 + nrows * 30 + 16
-    d = Drawing(width, h)
-    _panel(d, width, h, colors.white)
-    _text(d, 10, h - 14, "Stitch symbols used in this pattern", 8.2, ACCENT, BOLD)
-    cell_w = (width - 20) / cols
-    for i, (abbr, label, sym, colour) in enumerate(items):
-        cx = 10 + (i % cols) * cell_w
-        cy = h - 42 - (i // cols) * 30
-        col = colors.HexColor(colour)
-        d.add(Rect(cx, cy - 8, 22, 22, fillColor=colors.white, strokeColor=RULE,
-                   strokeWidth=0.6, rx=3, ry=3))
-        _text(d, cx + 11, cy - 1, sym, 12.0, col, BOLD, anchor="middle")
-        _text(d, cx + 28, cy + 2, abbr, 7.4, INK, BOLD)
-        _text(d, cx + 28, cy - 8, label, 6.0, MUTED)
-    return d
-
-
 def body_schematic(tables: PatternTables, width: float) -> Drawing:
     """Side silhouette of a worked-in-the-round piece.
 
@@ -615,13 +569,29 @@ def _anchors(tables: PatternTables) -> list[tuple[str, str, str]]:
     return sorted(found.values(), key=lambda item: round_no(item[1]))
 
 
+def _short_anchor_line(label: str, line: str) -> str:
+    """A short label line for the anchor map, clipped at a word boundary.
+
+    No ellipsis: the map is read at a glance, so a phrase is cut back to its
+    last complete word inside a fixed budget instead of trailing off.
+    """
+    budget = 46
+    text = re.sub(r"^R\d+(?:-R?\d+)?:\s*", "", line).strip()
+    if len(text) <= budget:
+        return text
+    cut = text[:budget].rsplit(" ", 1)[0].rstrip(",.;- ")
+    return cut
+
+
 def anchor_map(tables: PatternTables, width: float) -> Drawing:
     """Where every piece is attached: the body column with its written anchors.
 
     The body is one rounded band per round, width by written count so the
     silhouette is the worked shape.  Each written attachment is marked on the
-    round it names; labels sit beside their own round, pushed apart just enough
-    that no two overlap, each with a leader back to its round.  Rounds, not mm.
+    round it names; labels sit beside their own round, pushed apart so no two
+    overlap, each with a leader back to its round.  Rounds, not mm.  Text is
+    sized for a printed page: one bold label, its round span, and a short
+    written phrase underneath.
     """
     main = main_piece(tables)
     rows = [r for r in main.rows if r.kind == "round"] or list(main.rows)
@@ -630,17 +600,18 @@ def anchor_map(tables: PatternTables, width: float) -> Drawing:
     if not anchors:
         return Drawing(1, 1)
 
-    row_h = 19.0
-    h = max(240.0, min(width, 44 + n * 7.0))
+    label_size, span_size, line_size = 8.4, 7.4, 6.6
+    row_h = 26.0
+    h = max(250.0, min(width, 39 + n * 5.9))
     d = Drawing(width, h)
     _panel(d, width, h, colors.white)
-    _text(d, 10, h - 15, f"{main.name}: where each piece is attached", 8.2, ACCENT, BOLD)
+    _text(d, 10, h - 15, f"{main.name}: where each piece is attached", 9.4, ACCENT, BOLD)
 
-    top, bottom = h - 32.0, 30.0
+    top, bottom = h - 34.0, 34.0
     band = (top - bottom) / max(n, 1)
-    cx_body = width * 0.24
+    cx_body = width * 0.22
     max_count = max(r.count for r in rows) or 1
-    max_w = width * 0.14
+    max_w = width * 0.13
 
     def y_of(number: int) -> float:
         return top - (number - 0.5) * band
@@ -653,31 +624,47 @@ def anchor_map(tables: PatternTables, width: float) -> Drawing:
                    strokeColor=colors.HexColor("#E3CDB8"), strokeWidth=0.35,
                    rx=2.2, ry=2.2))
         if i % max(1, n // 10) == 0 or i == n - 1:
-            _text(d, cx_body - max_w / 2 - 5, y + band * 0.30, row.label, 5.4, MUTED,
+            _text(d, cx_body - max_w / 2 - 5, y + band * 0.30, row.label, 6.4, MUTED,
                   anchor="end")
 
-    lx = cx_body + max_w / 2 + 26
-    placed: list[float] = []
+    lx = cx_body + max_w / 2 + 30
+    # Anchors are laid out top-down by the round they point at (a range is
+    # marked at its midpoint so its dot does not stack on a single-round
+    # anchor naming the same start round).  Labels are then stacked in that
+    # same order, so a leader never crosses another label and no label can
+    # run into the next one's description: each block is three lines, and
+    # the gap between blocks is tightened only as far as the panel demands.
+    ceiling = h - 30.0
+    floor = bottom + 6.0
+    marked: list[tuple[float, str, str, str, int]] = []
     for label, span, line in anchors:
-        num = int(re.search(r"(\d+)", span).group(1))
+        nums = [int(v) for v in re.findall(r"(\d+)", span)]
+        num = (min(nums) + max(nums)) // 2 if len(nums) > 1 else (nums[0] if nums else 1)
         ay = y_of(min(max(num, 1), n))
-        ly = ay - 4
-        while any(abs(ly - q) < row_h for q in placed):
-            ly -= 2
-        ly = max(ly, bottom - 2)
-        placed.append(ly)
-        d.add(Line(cx_body + max_w / 2 + 3, ay, lx - 4, ly, strokeColor=BERRY,
-                   strokeWidth=0.5))
-        d.add(Circle(cx_body + max_w / 2 + 1.5, ay, 1.7, fillColor=BERRY,
+        marked.append((ay, label, span, line, num))
+    marked.sort(key=lambda item: -item[0])
+    gap = row_h
+    if len(marked) > 1:
+        first = min(marked[0][0] - 4.0, ceiling)
+        gap = min(row_h, (first - floor) / (len(marked) - 1))
+    ly = None
+    for ay, label, span, line, _num in marked:
+        top_limit = min(ay - 4.0, ceiling)
+        ly = top_limit if ly is None else min(top_limit, ly - gap)
+        ly = max(ly, floor)
+        d.add(Line(cx_body + max_w / 2 + 3, ay, lx - 4, ly - 1, strokeColor=BERRY,
+                   strokeWidth=0.6))
+        d.add(Circle(cx_body + max_w / 2 + 1.5, ay, 1.9, fillColor=BERRY,
                      strokeColor=colors.white, strokeWidth=0.4))
-        _text(d, lx, ly - 1.4, label, 6.8, BERRY, BOLD)
-        _text(d, lx + 40, ly - 1.4, span, 5.9, INK)
-        short = line if len(line) <= 96 else line[:93].rsplit(" ", 1)[0] + "…"
-        _text(d, lx, ly - 11.0, short, 5.2, MUTED)
+        _text(d, lx, ly, label, label_size, BERRY, BOLD)
+        _text(d, lx + 2.2 * label_size * len(label) + 4, ly + 0.4, span,
+              span_size, INK, BOLD)
+        _text(d, lx, ly - line_size - 3.0, _short_anchor_line(label, line),
+              line_size, MUTED)
 
     _text(d, 10, 9,
-          "Bands are rounds at their written count, not millimetres. Every anchor is a round the written pattern names.",
-          5.4, MUTED)
+          "Bands are rounds at their written count, not millimeters. Every anchor is a round the written pattern names.",
+          6.0, MUTED)
     return d
 
 
@@ -718,8 +705,7 @@ def _prose_pieces(tables: PatternTables) -> list[tuple[str, int, str]]:
         if any(p.name.lower() == name.lower() for p in tables.pieces):
             continue
         if "fin" in name.lower():
-            detail = ("prose rows only; worked onto the tail at R27-R36, "
-                      "dorsal row and underside row")
+            detail = "worked onto the tail at R27-R36, dorsal row and underside row"
             found.append((name, 1, detail))
     return found
 
@@ -747,7 +733,10 @@ def piece_grid(tables: PatternTables, width: float) -> Drawing:
         if spans:
             parts.append(f"{len(spans)} row{'s' if len(spans) != 1 else ''}")
         if counts:
-            parts.append(f"{min(counts)}-{max(counts)} sts per row")
+            lo, hi = min(counts), max(counts)
+            # Item 6: a single-count piece reads "6 sts per round", not a
+            # degenerate "6-6 sts"; a range reads "6-36 sts per round".
+            parts.append(f"{lo} sts per round" if lo == hi else f"{lo}-{hi} sts per round")
         _text(d, 150, y + 1, "  ·  ".join(parts), 6.6, MUTED)
         y -= 22
     for name, make, detail in prose:
@@ -922,8 +911,8 @@ def _stepped_image(path: Path, width: float, heading: str, caption_html: str):
     if not path.is_file():
         return Spacer(1, 1)
     img = RLImage(str(path))
-    max_w = width * 0.56
-    max_h = 62 * mm
+    max_w = width * 0.54
+    max_h = 56 * mm
     scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
     img.drawWidth = img.imageWidth * scale
     img.drawHeight = img.imageHeight * scale
@@ -1012,15 +1001,11 @@ def figure_flowables(
     # The unlabelled finished-size bars were removed (item 10); the written
     # size line above the heading already states every dimension.
 
-    # --- After 'Instructions' (the ## heading): symbol key only ----------
-    blocks = []
-    blocks.append(_group(
-        _scaled(symbol_key(tables, width), width),
-        _caption("Symbols: the ones the instruction tables actually use, with their US terms."),
-    ))
-    out["Instructions"] = blocks
+    # The stitch-symbol box was removed: the instruction tables are written
+    # in words, not chart symbols, so a symbol key would teach a notation
+    # this pattern never uses.
 
-    # The upside-down worked-silhouette panel was removed (item 10): round 1
+    # The upside-down worked-silhouette panel was removed earlier: round 1
     # sits at the bottom of the drawing, which reads inverted on a page.
 
     # --- After the main-piece heading: one stitch-count chart -------------
@@ -1035,8 +1020,10 @@ def figure_flowables(
         blocks.append(_group(
             _section("Stitch count per round"),
             d,
-            _caption("Each bar is the stitch count written at the end of that round; "
-                     "green adds stitches, red removes them."),
+            _caption("Each bar is the stitch count written at the end of that round. "
+                     "Orange: the first round (the magic ring). Green: the round adds "
+                     "stitches. Red: the round removes stitches. Blue: the count is "
+                     "unchanged."),
         ))
     except Exception:
         pass
@@ -1046,19 +1033,19 @@ def figure_flowables(
     # --- After 'Finishing & assembly': anchors, notes and pieces ----------
     blocks = []
     if _anchors(tables):
+        # The map carries its own footer note, so no caption paragraph is
+        # printed under it: that keeps the block short enough to sit with the
+        # Finishing & assembly text on a 9-page build.
         blocks.append(_group(
             _section("Where each piece is attached"),
             _scaled(anchor_map(tables, width), width),
-            _caption("Attachment rounds named in the written pattern; the body is drawn "
-                     "round by round at its written count."),
         ))
     # The milestone-notes panel is not drawn: every note it listed is already
     # printed in the instruction table's Note column, and the page budget is
     # 7-9 US Letter pages.
     blocks.append(_group(
         _scaled(piece_grid(tables, width), width),
-        _caption("Every piece the pattern makes, with its make count; the written "
-                 "check line totals 12 pieces."),
+        _caption("Every piece the pattern makes, with its make count."),
     ))
     out["Finishing & assembly"] = blocks
 

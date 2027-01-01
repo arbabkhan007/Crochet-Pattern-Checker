@@ -93,11 +93,14 @@ def test_verify_claims_reports_the_verified_round_counts():
     claims, checks = verify_claims(VALID_MD)
     assert claims.startswith("Stitch counts mathematically verified: 3 of 3 rounds")
     assert claims.endswith("Finished item not physically tested.")
-    assert "| Check | Result | Evidence |" in checks
-    assert "| A1 " in checks
-    # Only the checks that actually ran: no NOT_APPLICABLE / NOT_VERIFIED rows.
-    assert "NOT_APPLICABLE" not in checks
-    assert "NOT_VERIFIED" not in checks
+    # Polish item 7: the per-axiom A1-A12 table was removed from the printed
+    # pattern and replaced by the one computed claims line.  No table, no
+    # NOT_APPLICABLE / NOT_VERIFIED rows may come back.
+    assert checks == ""
+    assert "| Check | Result | Evidence |" not in checks
+    assert "| A1 " not in checks
+    assert "NOT_APPLICABLE" not in claims
+    assert "NOT_VERIFIED" not in claims
 
 
 def test_verify_claims_refuses_a_pattern_that_fails_verification():

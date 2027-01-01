@@ -102,22 +102,9 @@ def verify_claims(markdown: str) -> tuple[str, str]:
         f"{legacy.total_lines} rounds (crochet-check). "
         "Finished item not physically tested."
     )
-
-    # Only the checks that actually ran: a PASS axiom result.  NOT_APPLICABLE
-    # and NOT_VERIFIED rows did not run against this pattern and are omitted.
-    rows = [
-        "| Check | Result | Evidence |",
-        "|---|---|---|",
-    ]
-    for axiom in canon.axioms:
-        if axiom.status != "PASS":
-            continue
-        title = AXIOM_TITLES.get(axiom.axiom_id, "executable axiom")
-        rows.append(
-            f"| {axiom.axiom_id} - {title} | PASS | {axiom.evidence} |"
-        )
-    checks = "\n".join(rows)
-    return claims, checks
+    # The printed check section is the single claims line: the per-axiom
+    # table was replaced with it (no A1-A12 table in the customer PDF).
+    return claims, ""
 
 
 def find_part(code: str) -> Path:
@@ -194,17 +181,14 @@ def main() -> int:
             )
         print(f"cover: {ppi:.0f} ppi at {COVER_MAX_W_MM} mm wide")
 
-    # Item 7: the claims line is computed here, and the build refuses to
-    # produce a PDF when either checker fails.
+    # Item 7: the claims line is computed here (52 of 52 is not typed in), and
+    # the build refuses to produce a PDF when either checker fails. The
+    # customer PDF prints just this one line: the per-axiom table was removed.
     claims, checks_section = verify_claims(clean)
-    clean = clean.replace(
-        "## Colorways",
-        "## How this pattern was checked\n\n"
-        f"{claims}\n\n"
-        f"{checks_section}\n\n"
-        "## Colorways",
-        1,
-    )
+    section = "## How this pattern was checked\n\n" + claims + "\n\n"
+    if checks_section:
+        section += checks_section + "\n\n"
+    clean = clean.replace("## Colorways", section + "## Colorways", 1)
 
     # In-body figures: the repository visualisers plus the making illustrations.
     figure_hook = None
@@ -223,6 +207,16 @@ def main() -> int:
         print(f"figures: {sum(len(v) for v in plan.values())} blocks at "
               f"{len(plan)} anchors")
 
+    # Alt text for the two raster illustrations, in document order.  Both
+    # say what the picture shows and that it is AI-generated, so a screen
+    # reader hears the same disclosure the printed caption makes.
+    image_alts = [
+        "AI-generated cover illustration of a pastel pink crocheted axolotl with six "
+        "fluffy gills, seated, on a cream background; not a photograph of a made sample.",
+        "AI-generated illustration of the magic ring: yarn looped around the fingers "
+        "with a crochet hook; not a photograph of a made sample.",
+    ]
+
     # md_to_pdf.render needs a markdown file on disk
     tmp = out.with_suffix(".customer.md")
     tmp.write_text(clean)
@@ -234,6 +228,7 @@ def main() -> int:
             cover_page=True,
             design_code=code,
             figure_hook=figure_hook,
+            image_alts=image_alts,
         )
     finally:
         tmp.unlink(missing_ok=True)

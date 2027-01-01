@@ -1,6 +1,6 @@
 # Part 03 of 17 — NS-03 · Axel the Axolotl
 
-*Corrected master · engine 0 errors / 0 warnings · independent audit 0 problems / 0 unparsed · colour edition 9 pp · print edition 9 pp · reports: `docs/ns03/NS03_validation_report.md`*
+*Corrected master · engine 0 errors / 0 warnings · independent audit 0 problems / 0 unparsed · color edition 9 pp · print edition 9 pp · reports: `docs/ns03/NS03_validation_report.md`*
 
 ## Axel the Axolotl
 
@@ -14,9 +14,9 @@ A soft pink axolotl with six fluffy gills, a round head and a shell-edged paddle
 
 ## Safety — read this first
 
-Axel uses two 6 mm plastic safety eyes. If an eye, washer or surrounding stitch fails, it can release a small part: lock the washers firmly from the inside before stuffing, then check each eye and the surrounding fabric by hand. If a post, washer or stitch shifts, do not supply or use the item. The gills, arms, feet and tail fin are all sewn or worked on: sew each seam twice and weave every end in for at least 5 cm, then trim close.
+Axel uses two 6 mm plastic safety eyes. If an eye, washer or surrounding stitch fails, it can release a small part: lock the washers firmly from the inside before stuffing, then check each eye and the surrounding fabric by hand. If a post, washer or stitch shifts, please set the item aside and don't gift, sell or use it until the eye is repaired or replaced. The gills, arms, feet and tail fin are all sewn or worked on: sew each seam twice and weave every end in for at least 5 cm, then trim close.
 
-No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 71 or another toy-safety regime; do not describe one as “baby-safe” or compliant. Embroidered eyes remove the plastic-eye detachment hazard but do not by themselves establish suitability for any age. Before supply, the finished-item maker or seller must determine all applicable classification, assessment, testing, documentation, labelling and traceability duties for intended and reasonably foreseeable use in every destination market.
+No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 71 or another toy-safety regime; do not describe one as “baby-safe” or compliant. Embroidered eyes remove the plastic-eye detachment hazard but do not by themselves establish suitability for any age. Before supply, the finished-item maker or seller must determine all applicable classification, assessment, testing, documentation, labeling and traceability duties for intended and reasonably foreseeable use in every destination market.
 
 ## Materials
 
@@ -30,7 +30,7 @@ No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 7
 
 - Eyes: two 6 mm safety eyes (9 mm reads as buggy on this head).
 
-- Also: polyester filling about 8 g; tapestry needle; black and pink embroidery floss; stitch marker.
+- Also: polyester filling about 8 g; tapestry needle; dark pink and pink embroidery floss; stitch marker.
 
 ## Gauge & size
 
@@ -107,7 +107,7 @@ Worked in a single spiral from the top of the head straight through to the tail 
 | R35 | sc in each st around | (6) | - |
 | R36 | sc in each st around | (6) | taper to tip; tenth fin anchor |
 
-**Mark the fin path while you crochet:** on each of Rnds 27-36, place a scrap-yarn marker through the surface stitch nearest the dorsal (top) centre of the tail. Keep the ten markers in one straight line rather than following the spiral's round start. These marked stitches are existing stitches, not extras; they give the fin ten unambiguous surface anchors.
+**Mark the fin path while you crochet:** on each of Rnds 27-36, place a scrap-yarn marker through the surface stitch nearest the dorsal (top) center of the tail. Keep the ten markers in one straight line rather than following the spiral's round start. These marked stitches are existing stitches, not extras; they give the fin ten unambiguous surface anchors.
 
 Finish: fold the last 6 stitches flat so 3 pairs line up (3 front + 3 back), then work 1 sc through each pair - 3 sc in total - to close the tip cleanly. FO and weave the end away from the marked dorsal line so it cannot be mistaken for a fin anchor.
 
@@ -178,17 +178,17 @@ Work the dc groups loosely so each scallop cups outward. Five shells over ten ro
 
 ## Finishing & assembly
 
-Eyes and embroidery: complete them immediately after Rnd 9, before Rnd 10 narrows the head. The 6 mm eyes go between Rnds 7 and 8, 6 stitches apart and centred on the front; lock both washers from inside. While the 36-stitch opening is clear, embroider the smile and optional pink blush described below, knotting and burying all floss ends inside. Do this before stuffing at Rnd 11. Six stitches spans about 27 mm on the 52 mm head - about half the width. Once locked, check each eye and its surrounding stitches firmly by hand; this workshop check does not replace any prescribed product-safety test.
+Eyes and embroidery: complete them immediately after Rnd 9, before Rnd 10 narrows the head. The 6 mm eyes go between Rnds 7 and 8, 6 stitches apart and centered on the front; lock both washers from inside. While the 36-stitch opening is clear, embroider the smile and optional pink blush described below, knotting and burying all floss ends inside. Do this before stuffing at Rnd 11. Six stitches spans about 27 mm on the 52 mm head - about half the width. Once locked, check each eye and its surrounding stitches firmly by hand; this workshop check does not replace any prescribed product-safety test.
 
-Smile: immediately after Rnd 9, use black floss to embroider a wide shallow U across Rnds 8-9, centred between the eyes and about 5 stitches wide. Keep it shallow; a deep curve reads as a frown. Knot and bury the floss ends inside.
+Smile: immediately after Rnd 9, use dark pink floss to embroider a wide shallow U across Rnds 8-9, centered between the eyes and about 5 stitches wide. Keep it shallow; a deep curve reads as a frown. Knot and bury the floss ends inside.
 
 Blush (optional): also immediately after Rnd 9, embroider two or three short pink stitches directly under each eye, just outside the eye line; knot and bury the floss ends inside. Do not use loose chalk or pastel on an item that may be handled or washed.
 
-Gills: sew 3 lobes to each side of the head, behind the eyes, anchored at about R6 (upper), R7-R8 (middle) and R9 (lower). Angle the top lobe upward, the middle one straight out and the bottom one downward so they fan, then tease the fibres apart with a slicker brush or your fingers.
+Gills: sew 3 lobes to each side of the head, behind the eyes, anchored at about R6 (upper), R7-R8 (middle) and R9 (lower). Angle the top lobe upward, the middle one straight out and the bottom one downward so they fan, then tease the fibers apart with a slicker brush or your fingers.
 
-Arms: sew one arm to each side at R17-R18, about 6 stitches out from the centre front, angled slightly forward.
+Arms: sew one arm to each side at R17-R18, about 6 stitches out from the center front, angled slightly forward.
 
-Feet: sew one foot to each side of the centre front at R24-R25, about 4 stitches out from centre, so Axel sits flat and upright.
+Feet: sew one foot to each side of the center front at R24-R25, about 4 stitches out from center, so Axel sits flat and upright.
 
 Fin: the tail fin is worked directly onto the tail at R27-R36 - dorsal row first, then the underside row - so it is not sewn on. Check both scallop rows lie along their marked lines before you weave in.
 
@@ -212,7 +212,7 @@ Classic pink  ·  White leucistic  ·  Melanoid black  ·  Mint  ·  Lavender
 
 ## Care
 
-Follow the labels for every yarn and component used, especially the fuzzy gill yarn. Before publishing a care claim or supplying finished Axels, clean and dry a complete sample by the proposed method, then remeasure it and inspect for dye transfer, fibre shedding or matting, stuffing migration, shifted eyes and opened seams. Until that sample test passes, recommend gentle surface cleaning with a damp cloth and drying flat away from heat. Check every eye, gill and limb again after cleaning.
+Follow the labels for every yarn and component used, especially the fuzzy gill yarn. Before publishing a care claim or supplying finished Axels, clean and dry a complete sample by the proposed method, then remeasure it and inspect for dye transfer, fiber shedding or matting, stuffing migration, shifted eyes and opened seams. Until that sample test passes, recommend gentle surface cleaning with a damp cloth and drying flat away from heat. Check every eye, gill and limb again after cleaning.
 
 ## Terms of Use
 
@@ -222,7 +222,7 @@ This crochet pattern - including all instructions, stitch counts, illustrations 
 
 © 2026 Novality Store. All rights reserved.
 
-This pattern is licensed to the purchaser for personal use and for the small-batch sale of finished physical items under the terms below. You may not copy, redistribute, resell, share, translate, reproduce, or claim the pattern itself as your own. The pattern itself may not be uploaded, reproduced, or distributed in digital or printed form without permission from Novality Store.
+This pattern is licensed to the purchaser for personal use and for the small-batch sale of finished physical items under the terms below. You may not copy, redistribute, resell, share, translate, reproduce, or claim the pattern itself as your own. The pattern itself may not be uploaded, reproduced, or distributed in digital or printed form without permission from Novality Store, except as allowed below.
 
 ### You may
 
@@ -234,7 +234,7 @@ Do not resell, share, redistribute, translate, rewrite, publish or upload this d
 
 ### Safety reminder
 
-No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 71 or another toy-safety regime, so do not claim “baby-safe”, “suitable from birth” or compliance. Embroidery removes the plastic-eye component but is not proof of overall compliance. The finished-item maker or seller is responsible for applicable assessment, evidence, labelling and traceability before supply.
+No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 71 or another toy-safety regime, so do not claim “baby-safe”, “suitable from birth” or compliance. Embroidery removes the plastic-eye component but is not proof of overall compliance. The finished-item maker or seller is responsible for applicable assessment, evidence, labeling and traceability before supply.
 
 ## Happy crocheting!
 
