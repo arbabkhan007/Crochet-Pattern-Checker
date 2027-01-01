@@ -39,6 +39,8 @@ _CLOSURE_KEYWORDS = (
     "sl st tog",
     "sc tog",
     "whipstitch",
+    "whip-stitch",
+    "whip stitch",
 )
 
 
@@ -236,7 +238,9 @@ AX_TOPOLOGY = Axiom(
     description=(
         "For a genus-0 closed solid, once decreases begin the stitch count must not "
         "grow again: the surface has started closing and cannot reopen without a "
-        "seam the pattern does not name."
+        "seam the pattern does not name. Multi-lobe pieces (e.g. head and body in "
+        "one piece with a narrow neck) legitimately fall, rise and fall again and "
+        "are exempt."
     ),
     severity=AxiomSeverity.WARNING,
     kind="property",
@@ -254,6 +258,30 @@ def _is_closed_solid(piece: PieceTrace) -> bool:
     return piece.total_decreases > 0
 
 
+
+def _closing_near_count(source: str, count: int) -> bool:
+    """True when the document names a closing instruction tied to this
+    opening size (e.g. "whip-stitch the 8-st opening flat" in finishing
+    prose after the piece's last round)."""
+    if not source or count is None:
+        return False
+    kw = "|".join(re.escape(k) for k in _CLOSURE_KEYWORDS)
+    for match in re.finditer(rf"\b{count}(?:\s+\w+){{0,2}}?\s*-?\s*st\w*", source, re.IGNORECASE):
+        window = source[max(0, match.start() - 220): match.end() + 220]
+        if re.search(kw, window, re.IGNORECASE) or re.search(r"\bFO\b", window):
+            return True
+    return False
+
+
+def _closing_named(piece: PieceTrace, trace: PatternTrace) -> bool:
+    kw = "|".join(re.escape(k) for k in _CLOSURE_KEYWORDS)
+    for step in piece.steps:
+        text = step.source_text or ""
+        if re.search(kw, text, re.IGNORECASE) or re.search(r"\bFO\b", text):
+            return True
+    return bool(piece.steps) and _closing_near_count(trace.source_text or "", piece.steps[-1].count)
+
+
 def _closure(trace: PatternTrace) -> list[AxiomResult]:
     fails: list[str] = []
     proofs: list[str] = []
@@ -262,10 +290,7 @@ def _closure(trace: PatternTrace) -> list[AxiomResult]:
         if not _is_closed_solid(piece):
             continue
         last = piece.steps[-1]
-        closing_named = any(
-            re.search(r"|".join(re.escape(k) for k in _CLOSURE_KEYWORDS), (s.source_text or ""), re.IGNORECASE)
-            for s in piece.steps
-        )
+        closing_named = _closing_named(piece, trace)
         if last.count <= 6 or closing_named:
             proofs.append(f"{piece.name}: closes to {last.count} stitch(es)" + ("" if closing_named else " (small opening)"))
         else:
@@ -289,13 +314,20 @@ def _unimodal(trace: PatternTrace) -> list[AxiomResult]:
             continue
         saw_decrease = False
         violation = None
-        for step in piece.steps:
+        violation_idx = None
+        for idx, step in enumerate(piece.steps):
             if step.decreases > 0:
                 saw_decrease = True
             if saw_decrease and step.net > 0:
                 violation = f"{step.label} regrows to {step.count} after decreases began"
+                violation_idx = idx
                 break
-        if violation:
+        if violation and any(s.decreases > 0 for s in piece.steps[violation_idx + 1:]):
+            # Falls, rises and falls again: a multi-lobe piece (e.g. head
+            # and body worked in one piece with a narrow neck between).
+            # Unimodality governs single-lobe closures only.
+            proofs.append(f"{piece.name}: multi-lobe piece - count falls, rises and falls again by design")
+        elif violation:
             fails.append(f"{piece.name}: {violation}")
             if loc is None:
                 loc = piece.name
