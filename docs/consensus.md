@@ -1677,12 +1677,12 @@ These rows are what the checker returned. They are not a vote.
 | `wrong_benchmarks.md` | 3: Clockwork Dragon | ERROR | 12 | 0 | 15 | Seam mismatch: 3 stitches cannot close 4 stitches.; Short-row gap: 28 of 34 leaves 6 row-ends unstated.; Round 11 repeats or goes backwards. Number the rounds in order. |
 | `wrong_benchmarks.md` | 4: Abyssal Leviathan | ERROR | 36 | 2 | 17 | Line 50: this round consumes 54 stitches, but only 48 are available from the previous round; 6 extra stitches are requested.; Line 68: this round consumes 8 stitches, but only 1 is available from the previous round; 7 extra stitches are requested.; Round/row 15: stated 54 stitches but operations produce 48 |
 | `wrong_benchmarks.md` | 5: Void-Warped Chimera | ERROR | 22 | 4 | 15 | Line 38: this round consumes 38 stitches, but only 36 are available from the previous round; 2 extra stitches are requested.; Round/row 15: stated 38 stitches but operations produce 36; Round/row 17: stated 32 stitches but operations produce 30 |
-| `tests/fixtures/benchmark/gemini_corrected.md` | whole file | NEEDS_REVIEW | 0 | 1 | 39 | Short-row turns create vertical row-end sites, but no row-end stitch count is stated. |
+| `tests/fixtures/benchmark/gemini_corrected.md` | whole file | NEEDS_REVIEW | 0 | 1 | 40 | Short-row turns create vertical row-end sites, but no row-end stitch count is stated. |
 | `tests/fixtures/benchmark/gemini_corrected.md` | 1: Classic Amigurumi Bear (Corrected) | NEEDS_REVIEW | 0 | 0 | 4 | none |
 | `tests/fixtures/benchmark/gemini_corrected.md` | 2: Celestial Wyvern (Corrected) | ERROR | 1 | 1 | 10 | Ghost material: '.25 mm hook, polyfill, 12 mm safety eyes (x2), tapestry needle' is listed under Materials but never mentioned in the instructions.; [OrphanedYarn] ORPHANED YARN IN BOM: 'Yarn TAIL' is listed in Materials but never used in the pattern. |
-| `tests/fixtures/benchmark/gemini_corrected.md` | 3: Clockwork Dragon (Corrected) | NEEDS_REVIEW | 0 | 1 | 13 | Short-row turns create vertical row-end sites, but no row-end stitch count is stated. |
+| `tests/fixtures/benchmark/gemini_corrected.md` | 3: Clockwork Dragon (Corrected) | NEEDS_REVIEW | 0 | 1 | 14 | Short-row turns create vertical row-end sites, but no row-end stitch count is stated. |
 | `tests/fixtures/benchmark/gemini_corrected.md` | 4: Abyssal Leviathan (Corrected) | NEEDS_REVIEW | 0 | 1 | 19 | Short-row turns create vertical row-end sites, but no row-end stitch count is stated. |
-| `tests/fixtures/benchmark/gemini_corrected.md` | 5: Void-Warped Chimera (Corrected) | NEEDS_REVIEW | 0 | 0 | 16 | none |
+| `tests/fixtures/benchmark/gemini_corrected.md` | 5: Void-Warped Chimera (Corrected) | NEEDS_REVIEW | 0 | 0 | 17 | none |
 | `tests/fixtures/benchmark/chatgpt_corrected.md` | whole file | ERROR | 1 | 0 | 29 | Seam mismatch: 3 stitches cannot close 4 stitches. |
 | `tests/fixtures/benchmark/chatgpt_corrected.md` | 1: Classic Amigurumi Bear — Corrected | PASS | 0 | 0 | 2 | none |
 | `tests/fixtures/benchmark/chatgpt_corrected.md` | 2: Celestial Wyvern — Corrected | NEEDS_REVIEW | 0 | 0 | 10 | none |

@@ -11,11 +11,11 @@
     },
     {
       "path": "src/crochet_checker/validation/count_assessment.py",
-      "sha256": "25c921bb495773598e2839a4ecfa7722e391951c0c370cc09e30b87896bf1fb0"
+      "sha256": "25ee0e7f86b8a5303a29cb1238e0b13724d14fbd1ed426814c25da9774dd8f43"
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "e92e0532b73e42b40951e2cefec57360dde169705b303ba5dc8e2f84932a4f70"
+      "sha256": "f1aff03790b1016c7145bb1e7b14cd03c308a62fd1dd9ad3c6f2ed462c064e1b"
     },
     {
       "path": "src/crochet_checker/validation/commercial_linters.py",
@@ -27,11 +27,11 @@
     },
     {
       "path": "src/crochet_checker/verification/stages.py",
-      "sha256": "a0fc196a68babe04bb4014937542e13ad62d2bd0e6898250b96783f7a8664d35"
+      "sha256": "3c69dd4bab0cabc53f442ac8f87297263f0a345807e9a14b3b5b7a314858dbc0"
     },
     {
       "path": "src/crochet_checker/verification/limits.py",
-      "sha256": "6fbb9e285822db4173749ec9d2a3db5b11cebebe8ba206c1299598ffe2d84540"
+      "sha256": "c7664963c63c74b8e9403a5d6147f2165ac143a84ed5bdc7019842e879587714"
     },
     {
       "path": "src/crochet_checker/verification/verdict.py",
@@ -43,7 +43,7 @@
     },
     {
       "path": "src/crochet_checker/verification/span.py",
-      "sha256": "5bc1232a8c91fd4aff660a6a53c23e6e30c1ed89fe5b54769720047b58284d5f"
+      "sha256": "cadf1e415713555dfb84667a74c15481192949864ff4aa5608e1291b34282f8d"
     },
     {
       "path": "src/crochet_checker/parser/parser.py",
@@ -55,7 +55,7 @@
     },
     {
       "path": "src/crochet_checker/parser/normalizer.py",
-      "sha256": "4c6ca97d236378196ba0ff9dd6d8deef9f1b7a33f554477dc63b5178c82d7a3f"
+      "sha256": "586976444b363442bb5f781b0d0f4c7ddf729c2057c680e0310eb2e4bdd3ddf6"
     },
     {
       "path": "src/crochet_checker/model/instruction.py",

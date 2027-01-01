@@ -15,7 +15,7 @@ import re
 from functools import lru_cache
 
 from ..parser.grammar import is_row_header
-from ..parser.normalizer import sanitize_pattern_text
+from ..parser.normalizer import _normalize_round_table_lines, sanitize_pattern_text
 from ..parser.parser import CrochetParser
 
 
@@ -266,7 +266,7 @@ def unread_instruction_lines(text: str) -> list[str]:
         return []
     notes: list[str] = []
     hidden = 0
-    for raw in text.splitlines():
+    for raw in _normalize_round_table_lines(text).splitlines():
         line = raw.strip()
         if not line or line.startswith((">", "|", "#")) or _PROHIBITION.search(line):
             continue

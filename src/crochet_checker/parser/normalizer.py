@@ -210,6 +210,125 @@ _CODE_SPAN = re.compile(r"`([^`]+)`")
 _SINGLE_HASH = re.compile(r"(?m)^[ \t]*#(?!#)[ \t]*")
 
 
+_TABLE_HEAD_RE = re.compile(
+    r"^(rnd|round|rounds|row|rows|r)\.?\s*(\d+)[a-z]?$", re.IGNORECASE
+)
+_TABLE_HEAD_LOOSE_RE = re.compile(
+    r"^(rnd|round|rounds|row|rows|r)\.?\s*(\d+)\b\s+(.*)$", re.IGNORECASE
+)
+_TABLE_HEADER_WORDS = {"instruction", "instructions", "instr", "sts", "stitch",
+                       "stitches", "note", "notes"}
+_TABLE_STITCH_RE = re.compile(
+    r"\b(?:sc|hdc|dc|tr|dtr|inc|dec|invdec|ch|sl\s*st|mr|sc2tog|dc2tog|hdc2tog)\b",
+    re.IGNORECASE,
+)
+_PAREN_COUNT_RE = re.compile(r"\((\d+)\)")
+_BARE_COUNT_NOTE_RE = re.compile(r"^(.+?)\s+(\d+)\s+-\s+.*$")
+
+
+def _normalize_round_table_lines(text: str) -> str:
+    """Rewrite extracted rnd-table rows as plain round/row lines.
+
+    PDF extraction flattens per-piece tables (R1 | instruction | stitch
+    count | note) into pipe rows or space-joined rows. Neither shape is a
+    header the parser counts, so the rows vanished (or leaked their note
+    column into the glossary scan). A row whose first cell is an
+    R/Rnd/Round/Row number becomes ``Round N: instruction (count)`` and
+    the note column is dropped; the table header and separator rows are
+    dropped. Ordinary colon headers (``Round 1: ...``) and non-round
+    tables (abbreviations, colourways) are left untouched.
+    """
+    out_lines = []
+    for line in text.split("\n"):
+        stripped = line.strip()
+        # Bullet/enumeration packaging on the row ("• R1 | ...",
+        # "3) R3 ...") is stripped for matching; untouched lines below
+        # stillwritten verbatim.
+        stripped = re.sub(
+            r"^(?:[•\-*]\s*|\d{1,3}[.)]\s*)"
+            r"(?=(?:rnd|round|rounds|row|rows|r)\.?\s*\d+\b)",
+            "",
+            stripped,
+            flags=re.IGNORECASE,
+        )
+        if "|" in stripped:
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            cells = [c for c in cells if c != ""]
+            if cells and all(re.fullmatch(r":?-{1,}:?", c) for c in cells):
+                continue  # markdown separator row
+            if cells and cells[0].lower().strip(".") in (
+                "rnd", "round", "rounds", "row", "rows", "r",
+            ) and any(
+                c.lower().strip(".") in _TABLE_HEADER_WORDS for c in cells[1:]
+            ):
+                continue  # table header row
+            head = _TABLE_HEAD_RE.match(cells[0]) if cells else None
+            if head and len(cells) >= 2:
+                kind = "Row" if head.group(1).lower().startswith("row") else "Round"
+                instr = cells[1]
+                stated = None
+                if len(cells) >= 3:
+                    count_match = re.search(r"(\d+)", cells[2])
+                    if count_match:
+                        stated = int(count_match.group(1))
+                # A trailing "(count)" inside the instruction cell is the
+                # stated count, not part of the instruction.
+                instr = re.sub(r"\s*\(\d+\)\s*$", "", instr).strip()
+                suffix = f" ({stated})" if stated is not None else ""
+                out_lines.append(f"{kind} {head.group(2)}: {instr}{suffix}")
+                continue
+            out_lines.append(line)
+            continue
+        # No-pipe extracted rows: "R3 [sc, inc] x 6 (18) -". Colon headers
+        # keep their existing handling; ranges ("Rounds 27-36") are prose.
+        if re.match(r"^(?:rounds?|rnds?|rows?|r)\.?\s*\d+\s*[-–—]\s*\d+",
+                    stripped, re.IGNORECASE):
+            out_lines.append(line)
+            continue
+        if re.match(r"^(?:rounds?|rnds?|rows?|r)\.?\s*\d+\s*:", stripped,
+                    re.IGNORECASE):
+            out_lines.append(line)
+            continue
+        loose = _TABLE_HEAD_LOOSE_RE.match(stripped)
+        if not loose:
+            out_lines.append(line)
+            continue
+        remainder = loose.group(3).strip()
+        first_word = re.split(r"\s+", remainder, maxsplit=1)[0].lower().strip(".")
+        if first_word in _TABLE_HEADER_WORDS:
+            continue  # flattened table header row
+        if not _TABLE_STITCH_RE.search(remainder):
+            out_lines.append(line)
+            continue
+        # A flattened table instruction starts with stitch work (a count,
+        # a bracketed repeat, or a stitch abbreviation). Numbered prose
+        # that merely mentions a round ("2. Round 16 works fptr into
+        # round 14...") starts with an English verb and stays prose.
+        if not re.match(
+            r"^(?:\d|[\[(]|\*|(?:sc|hdc|dc|tr|dtr|inc|dec|invdec|ch|sl|mr)\b)",
+            remainder,
+            re.IGNORECASE,
+        ):
+            out_lines.append(line)
+            continue
+        kind = "Row" if loose.group(1).lower().startswith("row") else "Round"
+        instr = remainder
+        stated = None
+        paren_matches = list(_PAREN_COUNT_RE.finditer(remainder))
+        if paren_matches:
+            last = paren_matches[-1]
+            stated = int(last.group(1))
+            instr = remainder[: last.start()].rstrip()
+        else:
+            bare = _BARE_COUNT_NOTE_RE.match(remainder)
+            if bare:
+                instr = bare.group(1).strip()
+                stated = int(bare.group(2))
+        suffix = f" ({stated})" if stated is not None else ""
+        out_lines.append(f"{kind} {loose.group(2)}: {instr}{suffix}")
+    return "\n".join(out_lines)
+
+
 @lru_cache(maxsize=64)
 def sanitize_pattern_text(raw_text: str) -> str:
     """Clean unicode and markdown before tokenization.
@@ -244,4 +363,6 @@ def sanitize_pattern_text(raw_text: str) -> str:
         text,
         flags=re.MULTILINE | re.IGNORECASE,
     )
+    # Flattened PDF rnd tables -> plain round lines (see helper).
+    text = _normalize_round_table_lines(text)
     return text

@@ -99,9 +99,42 @@ def register_fonts() -> tuple[str, str, str]:
 BODY, BOLD, MONO = register_fonts()
 
 
+def _hold_repeat_stars(value: str) -> tuple[str, list[str]]:
+    """Stash repeat-marker stars so emphasis conversion cannot eat them.
+
+    "*Work 5 dc ... Repeat from * 4 more times" uses bare stars as repeat
+    markers, not emphasis. The closing star (after "repeat from") is
+    stashed first; an opening star whose segment reaches that stashed
+    closer is stashed too. Placeholders are restored by the caller.
+    """
+    held: list[str] = []
+
+    def placehold(prefix: str) -> str:
+        held.append("*")
+        return f"{prefix}\uE000{len(held) - 1}\uE001"
+
+    value = re.sub(
+        r"(?i)(repeat\s+from\s*)\*",
+        lambda m: placehold(m.group(1)),
+        value,
+    )
+    value = re.sub(
+        r"(?<!\*)\*(?=[^*\uE000]{0,240}?\uE000)",
+        lambda _m: placehold(""),
+        value,
+    )
+    return value, held
+
+
+def _restore_stars(value: str, held: list[str]) -> str:
+    for index, star in enumerate(held):
+        value = value.replace(f"\uE000{index}\uE001", star)
+    return value
+
+
 def inline(text: str) -> str:
     """Convert inline Markdown while keeping nested code/emphasis tags balanced."""
-    out = escape(text)
+    out, held_stars = _hold_repeat_stars(escape(text))
     code_spans: list[str] = []
 
     def hold_code(match: re.Match[str]) -> str:
@@ -116,7 +149,7 @@ def inline(text: str) -> str:
         token = f"CPCINLINECODE{index}TOKEN"
         out = out.replace(token, f'<font face="{MONO}" size="8.5">{code}</font>')
     out = out.replace("\u2610", f'<font face="{BODY}" size="10.5">&#9744;</font>')
-    return out
+    return _restore_stars(out, held_stars)
 
 
 def styles(print_saver: bool = False) -> dict[str, ParagraphStyle]:
@@ -134,11 +167,11 @@ def styles(print_saver: bool = False) -> dict[str, ParagraphStyle]:
                     spaceAfter=2, textColor=accent),
         "sub": mk(name="s", fontSize=9.5, leading=13, textColor=muted, spaceAfter=10),
         "h1": mk(name="h1", fontName=BOLD, fontSize=15.5, leading=19, spaceBefore=16,
-                 spaceAfter=6, textColor=accent),
+                 spaceAfter=6, textColor=accent, keepWithNext=1),
         "h2": mk(name="h2", fontName=BOLD, fontSize=12, leading=15, spaceBefore=11, spaceAfter=5,
-                 textColor=secondary),
+                 textColor=secondary, keepWithNext=1),
         "h3": mk(name="h3", fontName=BOLD, fontSize=10.3, leading=13, spaceBefore=9, spaceAfter=4,
-                 textColor=accent),
+                 textColor=accent, keepWithNext=1),
         "p": mk(name="p", fontSize=9.2, leading=13.2, spaceAfter=5, alignment=TA_LEFT),
         "li": mk(name="li", fontSize=9.2, leading=13.2, spaceAfter=2.5, leftIndent=11,
                  bulletIndent=2),
@@ -395,6 +428,121 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
     return flow
 
 
+class _BookmarkDoc(BaseDocTemplate):
+    """BaseDocTemplate that outlines every heading as a PDF bookmark."""
+
+    _LEVELS = {"t": 0, "h1": 0, "h2": 1, "h3": 2}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._bookmark_counter = 0
+        self._last_level = -1
+        self._seen_top = False
+
+    def afterFlowable(self, flowable):
+        style = getattr(flowable, "style", None)
+        name = getattr(style, "name", "")
+        if name not in self._LEVELS:
+            return
+        text = re.sub(r"\s+", " ", flowable.getPlainText()).strip()
+        if not text:
+            return
+        key = f"bm{self._bookmark_counter}"
+        self._bookmark_counter += 1
+        # ReportLab outline levels must not skip. Headings are mapped
+        # under a title/H1 anchor when one exists; in cover mode the H1
+        # is stripped from the content story, so H2s anchor level 0.
+        if name in ("t", "h1"):
+            self._seen_top = True
+        requested = self._LEVELS[name] if self._seen_top else max(self._LEVELS[name] - 1, 0)
+        level = min(requested, self._last_level + 1)
+        self._last_level = level
+        self.canv.bookmarkPage(key)
+        self.canv.addOutlineEntry(text, key, level=level, closed=False)
+
+
+def _finalise_pdf(pdf_path: Path) -> None:
+    """Embed-check the ReportLab output: drop dead font resources, set /Lang.
+
+    ReportLab always emits its default base-14 Helvetica (F1) resource plus
+    empty ``BT /F1 .. Tf .. TL ET`` blocks, even when every glyph is set in
+    an embedded face. Those empty blocks draw nothing, so they are stripped
+    and the resource entry *deleted* from each page's font dictionary when
+    the font is referenced nowhere else; a font that does draw glyphs (the
+    no-DejaVu fallback) is kept. Deletion must be real: writing a null
+    placeholder (PyMuPDF ``xref_set_key(..., "null")`` leaves the literal
+    text 'fitz: replace me!') makes strict readers such as pdftoppm reject
+    the file with "font resource is not a dictionary". Bookmarks come from
+    ReportLab itself and survive the pypdf clone; /Lang has no ReportLab
+    API, so it is set on the catalog here. Skipped silently without pypdf.
+    """
+    try:
+        from pypdf import PdfWriter
+        from pypdf.generic import ContentStream, DecodedStreamObject, NameObject, TextStringObject
+    except ImportError:  # pragma: no cover - pypdf is a core dependency
+        return
+    writer = PdfWriter(clone_from=str(pdf_path))
+
+    def font_dict(page):
+        try:
+            return page["/Resources"]["/Font"].get_object()
+        except Exception:  # noqa: BLE001 - page without font resources
+            return None
+
+    def unembedded_names(fonts) -> set[str]:
+        names = set()
+        for name, ref in fonts.items():
+            if ref.get_object().get("/FontDescriptor") is None:
+                names.add(str(name).lstrip("/"))
+        return names
+
+    referenced: set[str] = set()
+    page_fonts = []
+    for page in writer.pages:
+        fonts = font_dict(page)
+        page_fonts.append(fonts)
+        contents = page.get_contents()
+        if contents is None or fonts is None:
+            continue
+        data = contents.get_data() or b""
+        new = data
+        for name in unembedded_names(fonts):
+            pattern = (
+                rb"BT\s*/" + re.escape(name.encode())
+                + rb"\s+[\d.]+\s+Tf\s+[\d.]+\s+TL\s+ET"
+            )
+            new = re.sub(pattern, b"", new)
+        if new != data:
+            stream = DecodedStreamObject()
+            stream.set_data(new)
+            page.replace_contents(ContentStream(stream, writer))
+            data = new
+        referenced.update(
+            m.group(1).decode("latin-1")
+            for m in re.finditer(rb"/([A-Za-z0-9+._-]+)", data)
+        )
+    for fonts in page_fonts:
+        if fonts is None:
+            continue
+        for name in unembedded_names(fonts):
+            if name not in referenced and f"/{name}" in fonts:
+                del fonts[NameObject(f"/{name}")]
+    writer.root_object[NameObject("/Lang")] = TextStringObject("en-US")
+    tmp_path = pdf_path.with_suffix(".finalised.pdf")
+    with open(tmp_path, "wb") as fh:
+        writer.write(fh)
+    tmp_path.replace(pdf_path)
+
+def _generate_cover_image(prompt, *, provider, model, preset, output):
+    """Generate cover artwork via crochet_checker.imaging (lazy import)."""
+    from crochet_checker.imaging import generate_and_save
+
+    result = generate_and_save(
+        prompt, output, provider=provider, model=model, preset=preset, overwrite=True
+    )
+    return result.saved_paths[0]
+
+
 def render(
     md_path: Path,
     pdf_path: Path,
@@ -405,6 +553,11 @@ def render(
     print_saver: bool = False,
     cover_page: bool = True,
     design_code: str = "",
+    cover_prompt: str = "",
+    cover_provider: str = "google",
+    cover_model: str | None = None,
+    cover_preset: str = "cover",
+    cover_image_output: Path | None = None,
 ) -> None:
     global S, PRINT_SAVER
     PRINT_SAVER = print_saver
@@ -413,6 +566,24 @@ def render(
     if not design_code:
         code_match = re.search(r"NS[- ]?(\d{2})", f"{header} {md_path.stem}", re.I)
         design_code = f"NS-{code_match.group(1)}" if code_match else ""
+    if cover_prompt:
+        if cover_image is not None:
+            raise ValueError("Pass only one of cover_image and cover_prompt")
+        if print_saver:
+            raise ValueError(
+                "cover_prompt cannot be used with print_saver "
+                "(the monochrome edition has no cover artwork)"
+            )
+        generated_cover = cover_image_output or pdf_path.with_name(
+            f"{pdf_path.stem}_cover.png"
+        )
+        cover_image = _generate_cover_image(
+            cover_prompt,
+            provider=cover_provider,
+            model=cover_model,
+            preset=cover_preset,
+            output=generated_cover,
+        )
     page = A4
     lm = rm = 16 * mm
     tm = 21 * mm if header else 15 * mm
@@ -421,7 +592,7 @@ def render(
 
     title_match = re.search(r"(?m)^#\s+(.+)$", md)
     document_title = title_match.group(1).strip() if title_match else md_path.stem
-    doc = BaseDocTemplate(
+    doc = _BookmarkDoc(
         str(pdf_path),
         pagesize=page,
         leftMargin=lm,
@@ -656,6 +827,7 @@ def render(
         md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
     story.extend(parse(md, fw))
     doc.build(story)
+    _finalise_pdf(pdf_path)
 
 
 DEFAULT_HEADER = "Novality Store  |  US Terms Edition"
@@ -672,6 +844,11 @@ if __name__ == "__main__":
     ap.add_argument("--footer", default=DEFAULT_FOOTER, help="running footer text")
     ap.add_argument("--no-header", action="store_true", help="omit the running header")
     ap.add_argument("--cover-image", type=Path, help="optional cover image file")
+    ap.add_argument("--cover-prompt", default="", help="generate cover artwork from this prompt via crochet_checker.imaging (needs the provider API key in the environment)")
+    ap.add_argument("--cover-provider", default="google", choices=["google", "openai", "gemini", "gpt", "auto"], help="image provider for --cover-prompt (default: google)")
+    ap.add_argument("--cover-model", default=None, help="image model id or alias for --cover-prompt (provider best-quality default if omitted)")
+    ap.add_argument("--cover-preset", default="cover", help="image preset for --cover-prompt (default: cover)")
+    ap.add_argument("--cover-image-output", type=Path, default=None, help="where generated cover art is saved (default: <dest>_cover.png)")
     ap.add_argument("--verification-text", default="", help="evidence-based verification badge")
     ap.add_argument("--print-saver", action="store_true", help="render monochrome, low-ink edition without cover artwork")
     ap.add_argument("--no-cover", action="store_true", help="omit the dedicated cover page")
@@ -683,6 +860,9 @@ if __name__ == "__main__":
         Path(a.source), dst, "" if a.no_header else a.header, a.footer,
         cover_image=a.cover_image, verification_text=a.verification_text,
         print_saver=a.print_saver, cover_page=not a.no_cover,
+        cover_prompt=a.cover_prompt, cover_provider=a.cover_provider,
+        cover_model=a.cover_model, cover_preset=a.cover_preset,
+        cover_image_output=a.cover_image_output,
     )
     print(f"wrote {dst}  ({dst.stat().st_size:,} bytes)")
 

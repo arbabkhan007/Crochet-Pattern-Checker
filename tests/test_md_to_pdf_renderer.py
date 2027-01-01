@@ -114,3 +114,11 @@ def test_long_table_repeats_header_on_continuation_pages() -> None:
         and len(item._cellvalues) == 17
     )
     assert head.repeatRows == 1
+
+
+def test_repeat_marker_stars_survive_inline_markup() -> None:
+    text = inline("*Work 5 dc in the next marked anchor. Repeat from * 4 more times.")
+    assert text.count("*") == 2
+    assert "<i>" not in text
+    plain = inline("Work *loosely* here.")
+    assert "<i>loosely</i>" in plain

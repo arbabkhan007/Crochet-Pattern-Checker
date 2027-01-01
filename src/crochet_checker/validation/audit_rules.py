@@ -115,7 +115,13 @@ class GlossaryLinter:
     """Flag glossary terms that are unused, and stitch tokens that are undefined."""
 
     def lint(self, text: str) -> list[str]:
+        # Flattened PDF table rows become plain round lines first, so
+        # their note columns ("start", "stuff head") cannot leak in as
+        # undefined abbreviations. Other lines keep their raw form.
         # Trailing "// comment" text carries no abbreviation use.
+        from ..parser.normalizer import _normalize_round_table_lines
+
+        text = _normalize_round_table_lines(text)
         text = re.sub(r"(?<!\S)//.*$", "", text, flags=re.MULTILINE)
         defined = _glossary_terms(text)
         body = _without_glossary(text)
@@ -631,7 +637,7 @@ def _unit_consumption(unit: str) -> int | None:
             flags=re.IGNORECASE,
         )
     stitch = (
-        r"sc2tog|hdc2tog|dc2tog|fpdc|bpdc|fphdc|bphdc|fptr|bptr|fpsc|bpsc|"
+        r"sc2tog|hdc2tog|dc2tog|invdec|fpdc|bpdc|fphdc|bphdc|fptr|bptr|fpsc|bpsc|"
         r"hdc|dtr|inc|dec|sc|dc|tr|ch|sl\s*st"
     )
     total = 0
@@ -657,7 +663,7 @@ def _unit_consumption(unit: str) -> int | None:
             continue
         found = True
         key = re.sub(r"\s+", "", name.lower())
-        if key in {"dec", "sc2tog", "hdc2tog", "dc2tog"}:
+        if key in {"dec", "invdec", "sc2tog", "hdc2tog", "dc2tog"}:
             total += 2 * count
         elif key == "ch":
             total += 0

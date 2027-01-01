@@ -918,7 +918,12 @@ def _line_errors(line: str) -> list[str]:
             f"Skip {match.group(1)} does not fit on a {match.group(2)}-stitch row."
         )
     match = _search(_FRACTION, line)
-    if match:
+    if match and _search(
+        r"\b(?:repeat|rep)\b.{0,48}$", line[: match.start()], re.IGNORECASE
+    ):
+        # "x 4.5" in a gauge/geometry formula ("36 x 4.5 mm / pi") is
+        # multiplication, not a fractional repeat; only a repeat context
+        # ("repeat ... x 2.5") is a repeat count.
         found.append(f"x {match.group(1)} is not a whole repeat.")
     match = _INCH_CM.match(line)
     if match:
@@ -2159,7 +2164,9 @@ def _uses_none(line: str) -> list[str]:
     mark = _search(r"\b(\d+)\s*(?:\"|″)\s*=\s*\1\s*cm\b", line, re.IGNORECASE)
     if mark:
         found.append(f"{mark.group(1)} inches is not {mark.group(1)} cm. The line copies the same number.")
-    if _search(r"\bx\s*\d+\.\d+\b|\b\d+\.\d+\s+single crochets\b|\b(?:repeat|rep)\s+\d+,\d+\s+times\b|\b(?:rep|repeat)\s+\d+\.\d+x\b", line, re.IGNORECASE):
+    # The bare "x <decimal>" form needs a repeat context before it;
+    # geometry prose ("36 x 4.5 mm / pi = 51.6") is multiplication.
+    if _search(r"(?:\b(?:repeat|rep)\b.{0,48}?\bx\s*\d+\.\d+\b|\b\d+\.\d+\s+single crochets\b|\b(?:repeat|rep)\s+\d+,\d+\s+times\b|\b(?:rep|repeat)\s+\d+\.\d+x\b)", line, re.IGNORECASE):
         found.append("A fractional repeat is not a whole repeat.")
     if _search(r"\bboth ways\b", line, re.IGNORECASE) and not _search(r"\bor\b", line, re.IGNORECASE):
         found.append("The line gives both directions and does not say or.")

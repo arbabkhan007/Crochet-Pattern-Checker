@@ -59,7 +59,7 @@ class CountAssessment:
 
 _NON_COUNT_PHRASE = re.compile(
     r"^(?:repeat|rep)\s+until\b|^join to (?:round|rnd)\b|"
-    r"^(?:cinch|fasten off|sew|attach|stuff|insert|"
+    r"^(?:fo|cinch|fasten off|sew|attach|stuff|insert|"
     r"weave in|cut yarn|place|mount|finish|finishing|assembly|turn)\b|"
     r"^use (?:the )?(?:unused|front|back) loops?\b",
 
@@ -78,6 +78,10 @@ def _is_non_count_instruction(source_text: str) -> bool:
     text = source_text.strip().strip("*# :.").strip()
     if not text:
         return False
+    # Page furniture absorbed from extracted PDFs ("... | Page 2 of 9")
+    # is not an instruction that failed to parse.
+    if re.search(r"\bPage\s+\d+\s+of\s+\d+\b", text, re.IGNORECASE):
+        return True
     return bool(_NON_COUNT_PHRASE.search(text) or text.casefold() in _SECTION_NAMES)
 
 
