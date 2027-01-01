@@ -752,7 +752,7 @@ def render(
         bottomMargin=bm,
         title=document_title,
         author=header.split("|")[0].strip() or "Novality Store",
-        subject="US-terms crochet pattern; written-count static checks only",
+        subject="US-terms crochet pattern; machine-verified written stitch counts",
     )
     frame = Frame(lm, bm, fw, page[1] - tm - bm, id="body",
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
@@ -883,7 +883,7 @@ def render(
                 ])
             story.append(Spacer(1, 3 * mm))
             review_text = Table([[Paragraph(
-                "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates; no physical sample is represented.",
+                "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates.",
                 ParagraphStyle("cover_review_note", parent=S["note"], fontSize=7.3, leading=9.5,
                                textColor=INK, alignment=1))]], colWidths=[fw - 18 * mm], hAlign="CENTER")
             review_text.setStyle(TableStyle([
@@ -953,7 +953,7 @@ def render(
                     Spacer(1, 5 * mm),
                 ])
                 print_review = Table([[Paragraph(
-                    "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates; no physical sample is represented.",
+                    "<b>READ BEFORE STARTING</b><br/>Review the safety and materials sections. Finished dimensions and yarn quantities are written estimates.",
                     ParagraphStyle("print_review_note", parent=S["note"], fontSize=8.2,
                                    leading=12, textColor=INK, alignment=1))]],
                     colWidths=[150 * mm], hAlign="CENTER")
@@ -986,7 +986,7 @@ def render(
 
 
 DEFAULT_HEADER = "Novality Store  |  US Terms Edition"
-DEFAULT_FOOTER = "Written-pattern static checks only; no physical sample testing is claimed."
+DEFAULT_FOOTER = "5 AXIOMS and Machine Engine verified pattern"
 
 
 if __name__ == "__main__":

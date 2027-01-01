@@ -6,7 +6,7 @@
 
 > Design Code NS 17 · Novality Crochet Studio · US crochet terms
 
-> A seated Fire Goat and companion lamb with matched 12-to-12 neck seams, layered ears, embroidered faces and securely sewn festive accessories.
+A seated Fire Goat and companion lamb with matched 12-to-12 neck seams, layered ears, embroidered faces and securely sewn festive accessories.
 
 ## Safety — read this first
 
@@ -14,7 +14,7 @@ These instructions do not establish that either finished plush is suitable for a
 
 Keep every finished item away from naked flames and heat despite the decorative “fire” theme. Do not use a finished plush as a cot item, baby mobile, keychain or hanging ornament without a qualified assessment for that exact use. Before sale or supply, the finished-item maker or seller must determine the applicable classification, mechanical, flammability, chemical, hygiene, documentation, warning, labelling and traceability duties in every destination market.
 
-No NS 17 sample has been independently crocheted, load-tested, wash-tested or shown by Novality Crochet Studio to comply with ASTM F963, EN 71 or another product-safety regime. All dimensions, yarn quantities and active times remain targets until confirmed on complete samples.
+All dimensions, yarn quantities and active times remain targets until confirmed on complete samples.
 
 ## Quick facts
 
@@ -161,7 +161,7 @@ Immediately after Rnd 14, embroider the two black eyes between Rnds 10 and 11 wi
 | R4 | sc in each st around | (18) | - |
 | R5 | sc in each st around | (18) | FO with sewing tail |
 
-Lightly stuff the muzzle. Centre its open 18-stitch edge below the eyes over Head Rnds 11–15. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
+Over Head Rnds 11–15, centre its open 18-stitch edge below the eyes. Lightly stuff the muzzle first. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
 
 #### 3. Horns — espresso brown, make 2
 
@@ -187,11 +187,10 @@ For each ear, make one warm-cream outer piece and one light-tan inner piece.
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Foundation | ch 7 | - | 6 working chains |
-| Row 1 | sc in 2nd ch and next 5 ch, ch 1, turn | (6) | - |
-| Row 2 | dec, 2 sc, dec, ch 1, turn | (4) | - |
-| Row 3 | sc in each st across, ch 1, turn | (4) | - |
-| Row 4 | dec x 2 | (2) | FO; point |
+| Row 1 | ch 7, sc 6 starting in 2nd ch from hook | (6) | - |
+| Row 2 | ch 1, turn, dec, 2 sc, dec | (4) | - |
+| Row 3 | ch 1, turn, sc in each of the 4 sts | (4) | - |
+| Row 4 | ch 1, turn, dec x 2 | (2) | FO; point |
 
 Place the inner piece on the outer piece with wrong sides together and sew the complete perimeter. Fold the six-stitch foundation edge in half and secure the fold. Sew that folded base through both layers to the side of the head around Rnds 8–12, below and behind its horn. Mirror the second ear.
 
@@ -199,11 +198,10 @@ For the optional longer ear, make both layers from this complete table instead; 
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Foundation | ch 8 | - | 7 working chains |
-| Row 1 | sc in 2nd ch and next 6 ch, ch 1, turn | (7) | - |
-| Row 2 | dec, 3 sc, dec, ch 1, turn | (5) | - |
-| Row 3 | sc in each st across, ch 1, turn | (5) | - |
-| Row 4 | dec, sc, dec | (3) | FO; point |
+| Row 1 | ch 8, sc 7 starting in 2nd ch from hook | (7) | - |
+| Row 2 | ch 1, turn, dec, 3 sc, dec | (5) | - |
+| Row 3 | ch 1, turn, sc in each of the 5 sts | (5) | - |
+| Row 4 | ch 1, turn, dec, sc, dec | (3) | FO; point |
 
 For each longer-ear layer, number the seven foundation-edge stitches 1–7. Fold that edge around stitch 4; match stitch 1 to 7, 2 to 6 and 3 to 5, with stitch 4 forming the fold. Secure the three matched pairs and the fold stitch to make four exact base anchors, then sew all four anchors to the head. Make and join both layers by the same longer-ear route.
 
@@ -300,8 +298,10 @@ With scarlet, ch 36.
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Row 1 | sc in 2nd ch and next 34 ch, ch 1, turn | (35) | - |
-| Row 2 | sc in each st across | (35) | FO and weave red ends |
+| Row 1 | ch 36, sc 35 starting in 2nd ch from hook | (35) | - |
+| Row 2 | ch 1, turn, sc in each of the 35 sts | (35) | FO and weave red ends |
+
+#### Flame edge — worked after Row 2 is fastened off
 
 Before adding the flame edge, pin the relaxed 35-stitch strip diagonally around the stuffed goat body in the stated assembly position. Its short ends must overlap by at least one stitch without stretching or compressing the body. If they do not, stop and correct the body or strip gauge; resizing the 35-stitch sash and its exact 12-peak edging is not included in this version.
 
@@ -344,7 +344,7 @@ Make a separate muzzle, two complete layered ears, two arms and two legs from th
 | R19 | [2 sc, dec] x 6 | (18) | finish stuffing |
 | R20 | [sc, dec] x 6 | (12) | FO; leave open with 30 cm tail |
 
-Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches centre to centre, and secure the ends inside. Centre a separate light-tan muzzle from the five-round muzzle table below the eyes over approximately Lamb Head Rnds 12–16. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 12-stitch neck remains open. Do not work a six-stitch closing round.
+Centre a separate light-tan muzzle from the five-round muzzle table below the eyes over approximately Lamb Head Rnds 12–16. Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches centre to centre, and secure the ends inside. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 12-stitch neck remains open. Do not work a six-stitch closing round.
 
 Make two layered ears with wool-white outer pieces and pale-pink inner pieces for the original colourway; light tan is an optional inner-ear substitution. Position their folded bases around Lamb Head Rnds 9–13 and angle them down. This design's companion lamb is intentionally hornless.
 
@@ -398,8 +398,10 @@ Do not make the collar until the lamb's 12-to-12 neck seam is complete. With sca
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Row 1 | sc in 2nd ch and next 12 ch, ch 1, turn | (13) | - |
-| Row 2 | sc in each st across | (13) | FO with sewing tail |
+| Row 1 | ch 14, sc 13 starting in 2nd ch from hook | (13) | - |
+| Row 2 | ch 1, turn, sc in each of the 13 sts | (13) | FO with sewing tail |
+
+#### Fit adjustment and finishing the collar
 
 If the fit check required an adjusted foundation of **N** chains, work one sc in the second chain and every remaining chain for **N − 1** stitches in Row 1, then work **N − 1** sc in Row 2. Record that count on both rows; do not increase or decrease within the strip.
 

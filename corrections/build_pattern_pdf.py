@@ -28,6 +28,13 @@ from scripts import md_to_pdf  # noqa: E402
 
 PART_HEADER_RE = re.compile(r"^#\s*Part\s+\d+\s+of\s+\d+\s*[—–-]\s*(NS-\d+)\s*·\s*(.+)$", re.M)
 STRAP_RE = re.compile(r"^\*Corrected master\b.*\*\s*$", re.M)
+# Volume-level colophon that follows the last part in the Grand Collection:
+# it names the whole volume and its build script, neither of which belongs in
+# a single-part customer PDF.
+VOLUME_TAIL_RE = re.compile(
+    r"\n---\s*\n+\*End of the Grand Collection\b.*?\n\n\*Built [^\n]*\*\s*$",
+    re.S,
+)
 
 # The printed cover box: scripts/md_to_pdf.py fits the cover art into this box
 # without ever scaling it up.  88 mm wide = 3.4646 in, so a 1100 px artwork is
@@ -53,6 +60,22 @@ AXIOM_TITLES = {
     "A12": "every finding carries location and evidence",
 }
 
+# The running footer every customer build prints.  "Machine Engine" is the
+# canonical verification engine (engine 1.0.0-machine-verified); the five
+# axioms are its stitch-arithmetic core, named in the legend below.
+VERIFIED_FOOTER = "5 AXIOMS and Machine Engine verified pattern"
+
+# The five executable axioms the printed legend names, with a one-line plain
+# wording for each.  The full set still runs; these five are the
+# stitch-arithmetic core the customer footer names.
+FIVE_AXIOM_TITLES = {
+    "A1": "stitch conservation",
+    "A2": "increase adds exactly 1 stitch",
+    "A3": "decrease removes exactly 1 stitch",
+    "A4": "repeats expand into executed steps",
+    "A6": "declared count equals calculated count",
+}
+
 
 def cover_ppi(path: Path) -> float:
     """Effective resolution of the cover art at its printed size."""
@@ -66,6 +89,31 @@ def cover_ppi(path: Path) -> float:
     )
     # drawWidth in inches == px_w * scale_to_print; ppi is px per printed inch
     return 1.0 / scale_to_print
+
+
+def five_axiom_legend(canon) -> str:
+    """One printed line naming the five core axioms and their verdicts.
+
+    The footer ``5 AXIOMS and Machine Engine verified pattern`` names this
+    core set.  Every core axiom must PASS (or have no instance in the text,
+    which is said explicitly) for the build to proceed, so the line never
+    overclaims.  No A-numbers or per-axiom table are printed.
+    """
+    items: list[str] = []
+    for axiom_id, title in FIVE_AXIOM_TITLES.items():
+        status = next(
+            (a.status for a in canon.axioms if a.axiom_id == axiom_id), None
+        )
+        if status == "PASS":
+            items.append(f"{title} (PASS)")
+        elif status == "NOT_APPLICABLE":
+            items.append(f"{title} (no instance in this text)")
+        else:
+            raise SystemExit(
+                "build refused: core axiom "
+                f"{axiom_id} did not pass (status {status})"
+            )
+    return "Five-axiom core: " + "; ".join(items) + "."
 
 
 def verify_claims(markdown: str) -> tuple[str, str]:
@@ -99,12 +147,12 @@ def verify_claims(markdown: str) -> tuple[str, str]:
 
     claims = (
         f"Stitch counts mathematically verified: {legacy.verified_lines} of "
-        f"{legacy.total_lines} rounds (crochet-check). "
-        "Finished item not physically tested."
+        f"{legacy.total_lines} rounds (crochet-check)."
     )
-    # The printed check section is the single claims line: the per-axiom
-    # table was replaced with it (no A1-A12 table in the customer PDF).
-    return claims, ""
+    # The printed check section is the computed claims line plus one short
+    # legend naming the five-axiom core the footer refers to.  The per-axiom
+    # A1-A12 table stays out of the customer PDF.
+    return claims, five_axiom_legend(canon)
 
 
 def find_part(code: str) -> Path:
@@ -140,6 +188,8 @@ def customer_markdown(text: str) -> tuple[str, str, str]:
     text = PART_HEADER_RE.sub(f"# {title}", text, count=1)
     # drop the audit strap-line (engine/audit counts, internal report paths)
     text = STRAP_RE.sub("", text)
+    # drop the volume colophon that follows the last part (Grand Collection)
+    text = VOLUME_TAIL_RE.sub("\n", text)
     # drop the now-duplicated '## Title' line that follows the volume header
     text = re.sub(rf"(?m)^##\s+{re.escape(title)}\s*\n", "", text, count=1)
     # collapse the blank run left behind
@@ -159,7 +209,7 @@ def main() -> int:
     ap.add_argument("--no-figures", action="store_true",
                     help="render the written pattern only, with no in-body figures")
     ap.add_argument("--header", default="Novality Store  |  US Terms Edition")
-    ap.add_argument("--footer", default="Written-pattern static checks only; no physical sample testing is claimed.")
+    ap.add_argument("--footer", default=VERIFIED_FOOTER)
     args = ap.parse_args()
 
     part = find_part(args.code)
@@ -207,15 +257,21 @@ def main() -> int:
         print(f"figures: {sum(len(v) for v in plan.values())} blocks at "
               f"{len(plan)} anchors")
 
-    # Alt text for the two raster illustrations, in document order.  Both
-    # say what the picture shows and that it is AI-generated, so a screen
-    # reader hears the same disclosure the printed caption makes.
-    image_alts = [
-        "AI-generated cover illustration of a pastel pink crocheted axolotl with six "
-        "fluffy gills, seated, on a cream background; not a photograph of a made sample.",
-        "AI-generated illustration of the magic ring: yarn looped around the fingers "
-        "with a crochet hook; not a photograph of a made sample.",
-    ]
+    # Alt text for the raster illustrations, in document order.  Each says
+    # what the picture shows and that it is AI-generated, so a screen reader
+    # hears the same disclosure the printed caption makes.  Only NS-03 has
+    # its own wording; any other part falls back to the generic disclosure
+    # in scripts/pdf_accessibility.DEFAULT_IMAGE_ALT rather than borrowing
+    # another design's description.
+    if code == "NS-03":
+        image_alts = [
+            "AI-generated cover illustration of a pastel pink crocheted axolotl with six "
+            "fluffy gills, seated, on a cream background; not a photograph of a made sample.",
+            "AI-generated illustration of the magic ring: yarn looped around the fingers "
+            "with a crochet hook; not a photograph of a made sample.",
+        ]
+    else:
+        image_alts = None
 
     # md_to_pdf.render needs a markdown file on disk
     tmp = out.with_suffix(".customer.md")

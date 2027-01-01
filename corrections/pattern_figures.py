@@ -720,13 +720,29 @@ def piece_grid(tables: PatternTables, width: float) -> Drawing:
     _panel(d, width, h, colors.white)
     _text(d, 10, h - 14, "Pieces in this pattern", 8.2, ACCENT, BOLD)
     y = h - 32
+    # The details column sits after the widest piece name, never on top of
+    # it: NS-17 has long headings ("Layered ears — make 2 complete ears")
+    # that used to run into the fixed 150 pt column.
+    name_x = 23
+    detail_x = 150.0
+    try:
+        from reportlab.pdfbase import pdfmetrics
+
+        widest = max(
+            [pdfmetrics.stringWidth(p.name, BOLD, 7.4) for p in pieces]
+            + [pdfmetrics.stringWidth(name, BOLD, 7.4) for name, _m, _d in prose]
+            + [0.0]
+        )
+        detail_x = max(detail_x, name_x + widest + 12)
+    except Exception:  # pragma: no cover - metrics unavailable
+        pass
     for piece in pieces:
         rounds = [r for r in piece.rows if r.kind == "round"]
         spans = [r for r in piece.rows if r.kind == "row"]
         counts = [r.count for r in piece.rows]
         colour = SKIN_DK if pieces.index(piece) == 0 else BERRY
         d.add(Rect(10, y - 4, 8, 8, fillColor=colour, strokeColor=None, rx=1.5, ry=1.5))
-        _text(d, 23, y + 1, piece.name, 7.4, INK, BOLD)
+        _text(d, name_x, y + 1, piece.name, 7.4, INK, BOLD)
         parts = [f"make {piece.make}"]
         if rounds:
             parts.append(f"{len(rounds)} round{'s' if len(rounds) != 1 else ''}")
@@ -737,12 +753,12 @@ def piece_grid(tables: PatternTables, width: float) -> Drawing:
             # Item 6: a single-count piece reads "6 sts per round", not a
             # degenerate "6-6 sts"; a range reads "6-36 sts per round".
             parts.append(f"{lo} sts per round" if lo == hi else f"{lo}-{hi} sts per round")
-        _text(d, 150, y + 1, "  ·  ".join(parts), 6.6, MUTED)
+        _text(d, detail_x, y + 1, "  ·  ".join(parts), 6.6, MUTED)
         y -= 22
     for name, make, detail in prose:
         d.add(Rect(10, y - 4, 8, 8, fillColor=BERRY, strokeColor=None, rx=1.5, ry=1.5))
-        _text(d, 23, y + 1, name, 7.4, INK, BOLD)
-        _text(d, 150, y + 1, f"make {make}  ·  {detail}", 6.6, MUTED)
+        _text(d, name_x, y + 1, name, 7.4, INK, BOLD)
+        _text(d, detail_x, y + 1, f"make {make}  ·  {detail}", 6.6, MUTED)
         y -= 22
     total = sum(p.make for p in pieces) + sum(make for _n, make, _d in prose)
     _text(d, 10, 10, f"Total pieces to make: {total}", 6.6, MUTED)

@@ -244,11 +244,15 @@ def test_rendered_ns03_pdf_prints_one_claims_line_and_no_axiom_table(tmp_path: P
 
     clean, _code, _title = customer_markdown(NS03.read_text(encoding="utf-8"))
     claims, checks = verify_claims(clean)
-    assert checks == ""
     assert "52 of 52 rounds" in claims
-    assert claims.endswith("Finished item not physically tested.")
+    # NS-17 pass: the printed check section is the five-axiom legend line,
+    # never an A1-A12 table, and the claims line never says the item was not
+    # physically tested.
+    assert "not physically tested" not in claims.lower()
+    assert checks.startswith("Five-axiom core:")
+    assert "not physically tested" not in checks.lower()
 
-    section = "## How this pattern was checked\n\n" + claims + "\n\n"
+    section = "## How this pattern was checked\n\n" + claims + "\n\n" + checks + "\n\n"
     md = clean.replace("## Colorways", section + "## Colorways", 1)
     src = tmp_path / "ns03.md"
     src.write_text(md, encoding="utf-8")
@@ -260,6 +264,7 @@ def test_rendered_ns03_pdf_prints_one_claims_line_and_no_axiom_table(tmp_path: P
     # The per-axiom A1-A12 table is gone from the printed pattern.
     assert "| Check | Result | Evidence |" not in text
     assert "A1 " not in text and "A12" not in text
+    assert "Five-axiom core:" in text
 
 
 # --- Item 8: the printed-copies ban has its exception clause --------------

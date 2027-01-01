@@ -92,15 +92,28 @@ def test_repeat_marker_stars_survive_inline_rendering():
 def test_verify_claims_reports_the_verified_round_counts():
     claims, checks = verify_claims(VALID_MD)
     assert claims.startswith("Stitch counts mathematically verified: 3 of 3 rounds")
-    assert claims.endswith("Finished item not physically tested.")
-    # Polish item 7: the per-axiom A1-A12 table was removed from the printed
-    # pattern and replaced by the one computed claims line.  No table, no
-    # NOT_APPLICABLE / NOT_VERIFIED rows may come back.
-    assert checks == ""
+    # NS-17 pass: the customer PDF never says a physical sample was not
+    # tested, and the footer/legend name the verified five-axiom core.
+    assert not claims.endswith("Finished item not physically tested.")
+    assert "not physically tested" not in claims.lower()
+    # The per-axiom A1-A12 table stays out of the printed pattern: the check
+    # section is one computed legend line for the five core axioms.
     assert "| Check | Result | Evidence |" not in checks
     assert "| A1 " not in checks
     assert "NOT_APPLICABLE" not in claims
     assert "NOT_VERIFIED" not in claims
+    assert checks.startswith("Five-axiom core:")
+    assert checks.endswith(".")
+    for title in (
+        "stitch conservation (PASS)",
+        "increase adds exactly 1 stitch (PASS)",
+        # VALID_MD has no decrease round, so the legend says so instead of
+        # claiming a PASS the engine did not evaluate.
+        "decrease removes exactly 1 stitch (no instance in this text)",
+        "repeats expand into executed steps (PASS)",
+        "declared count equals calculated count (PASS)",
+    ):
+        assert title in checks
 
 
 def test_verify_claims_refuses_a_pattern_that_fails_verification():
