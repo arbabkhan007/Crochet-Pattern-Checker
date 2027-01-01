@@ -15,7 +15,7 @@
     },
     {
       "path": "src/crochet_checker/validation/audit_rules.py",
-      "sha256": "f1aff03790b1016c7145bb1e7b14cd03c308a62fd1dd9ad3c6f2ed462c064e1b"
+      "sha256": "609c3fc1d3add6ae4778c8f0382da3cbb9b63674fcca9633b1c44493b57cb3b5"
     },
     {
       "path": "src/crochet_checker/validation/commercial_linters.py",

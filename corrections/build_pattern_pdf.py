@@ -22,11 +22,102 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
 from scripts import md_to_pdf  # noqa: E402
 
 PART_HEADER_RE = re.compile(r"^#\s*Part\s+\d+\s+of\s+\d+\s*[—–-]\s*(NS-\d+)\s*·\s*(.+)$", re.M)
 STRAP_RE = re.compile(r"^\*Corrected master\b.*\*\s*$", re.M)
+
+# The printed cover box: scripts/md_to_pdf.py fits the cover art into this box
+# without ever scaling it up.  88 mm wide = 3.4646 in, so a 1100 px artwork is
+# 317.5 ppi there; the 300 ppi floor is checked against the placed size.
+COVER_MAX_W_MM = 88
+COVER_MAX_H_MM = 137
+COVER_MIN_PPI = 300
+
+# One-line titles for the canonical engine's executable axioms.  Only the
+# axioms whose status is PASS actually ran against this pattern; the others
+# are left out of the printed table.
+AXIOM_TITLES = {
+    "A1": "stitch conservation across every step",
+    "A2": "each increase nets exactly +1 stitch",
+    "A3": "each decrease nets exactly -1 stitch",
+    "A4": "repeats and groups expand into executed steps",
+    "A5": "closed rounds work every available stitch",
+    "A6": "declared ending count equals the calculated one",
+    "A7": "each round starts from its predecessor's ending count",
+    "A8": "root causes survive to the findings",
+    "A9": "no operation needed an unsupported rule",
+    "A11": "a failed execution is never shown as clean",
+    "A12": "every finding carries location and evidence",
+}
+
+
+def cover_ppi(path: Path) -> float:
+    """Effective resolution of the cover art at its printed size."""
+    from PIL import Image
+
+    with Image.open(path) as im:
+        px_w, px_h = im.size
+    scale_to_print = min(
+        (COVER_MAX_W_MM / 25.4) / px_w,
+        (COVER_MAX_H_MM / 25.4) / px_h,
+    )
+    # drawWidth in inches == px_w * scale_to_print; ppi is px per printed inch
+    return 1.0 / scale_to_print
+
+
+def verify_claims(markdown: str) -> tuple[str, str]:
+    """Check the cleaned markdown and return (claims_line, checks_section).
+
+    Fails the build when the legacy checker is not PASS with every counted
+    round verified, or the canonical engine is not VERIFIED_PASS.  Raises
+    ``SystemExit`` so a failed check can never reach a printed PDF.
+    """
+    from crochet_checker.validation import validate_pattern
+    from crochet_checker.verification.engine import verify_text
+
+    legacy = validate_pattern(markdown)
+    canon = verify_text(markdown)
+
+    if legacy.overall_status != "PASS" or legacy.verified_lines != legacy.total_lines:
+        raise SystemExit(
+            "build refused: crochet-check did not verify every counted round "
+            f"({legacy.overall_status}, {legacy.verified_lines} of "
+            f"{legacy.total_lines})"
+        )
+    if canon.status != "VERIFIED_PASS":
+        raise SystemExit(
+            f"build refused: canonical engine status is {canon.status} "
+            f"with {len(canon.findings)} finding(s)"
+        )
+    if canon.findings:
+        raise SystemExit(
+            f"build refused: canonical engine reported {len(canon.findings)} finding(s)"
+        )
+
+    claims = (
+        f"Stitch counts mathematically verified: {legacy.verified_lines} of "
+        f"{legacy.total_lines} rounds (crochet-check). "
+        "Finished item not physically tested."
+    )
+
+    # Only the checks that actually ran: a PASS axiom result.  NOT_APPLICABLE
+    # and NOT_VERIFIED rows did not run against this pattern and are omitted.
+    rows = [
+        "| Check | Result | Evidence |",
+        "|---|---|---|",
+    ]
+    for axiom in canon.axioms:
+        if axiom.status != "PASS":
+            continue
+        title = AXIOM_TITLES.get(axiom.axiom_id, "executable axiom")
+        rows.append(
+            f"| {axiom.axiom_id} - {title} | PASS | {axiom.evidence} |"
+        )
+    checks = "\n".join(rows)
+    return claims, checks
 
 
 def find_part(code: str) -> Path:
@@ -91,6 +182,30 @@ def main() -> int:
     out = args.out or (ROOT / "corrections" / "pdf" / f"{slug}.pdf")
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    if args.cover_image is not None:
+        if not args.cover_image.is_file():
+            raise SystemExit(f"cover image not found: {args.cover_image}")
+        ppi = cover_ppi(args.cover_image)
+        if ppi < COVER_MIN_PPI:
+            raise SystemExit(
+                f"build refused: cover art is {ppi:.0f} ppi at its printed size "
+                f"({COVER_MAX_W_MM} mm wide); {COVER_MIN_PPI} ppi is required and "
+                "the cover is never upscaled"
+            )
+        print(f"cover: {ppi:.0f} ppi at {COVER_MAX_W_MM} mm wide")
+
+    # Item 7: the claims line is computed here, and the build refuses to
+    # produce a PDF when either checker fails.
+    claims, checks_section = verify_claims(clean)
+    clean = clean.replace(
+        "## Colorways",
+        "## How this pattern was checked\n\n"
+        f"{claims}\n\n"
+        f"{checks_section}\n\n"
+        "## Colorways",
+        1,
+    )
+
     # In-body figures: the repository visualisers plus the making illustrations.
     figure_hook = None
     if not args.no_figures:
@@ -101,7 +216,7 @@ def main() -> int:
         pattern = pfig.build_pattern(tables)
         making_dir = args.making_dir or (ROOT / "corrections" / "making")
         plan = pfig.figure_flowables(
-            tables, pattern, md_to_pdf.A4[0] - 32 * md_to_pdf.mm,
+            tables, pattern, md_to_pdf.LETTER[0] - 32 * md_to_pdf.mm,
             making_dir=making_dir, code=code,
         )
         figure_hook = pfig.make_hook(plan)

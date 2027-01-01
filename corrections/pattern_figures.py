@@ -630,8 +630,8 @@ def anchor_map(tables: PatternTables, width: float) -> Drawing:
     if not anchors:
         return Drawing(1, 1)
 
-    row_h = 24.0
-    h = max(280.0, min(width, 52 + n * 10.4))
+    row_h = 19.0
+    h = max(240.0, min(width, 44 + n * 7.0))
     d = Drawing(width, h)
     _panel(d, width, h, colors.white)
     _text(d, 10, h - 15, f"{main.name}: where each piece is attached", 8.2, ACCENT, BOLD)
@@ -704,10 +704,32 @@ def round_notes(tables: PatternTables, width: float) -> Drawing:
     return d
 
 
+def _prose_pieces(tables: PatternTables) -> list[tuple[str, int, str]]:
+    """Pieces worked from prose rather than a count table (e.g. the tail fin).
+
+    The tail-fin section in the corrected text is a written procedure with no
+    ``| Rnd | ... | Sts |`` table, so it never becomes a ``PieceTable``.  The
+    panel still has to account for it: the written check line says the pattern
+    makes 12 pieces (1 body, 2 arms, 2 feet, 6 gills, 1 fin).
+    """
+    found: list[tuple[str, int, str]] = []
+    for m in re.finditer(r"(?m)^###\s+\d+\.\s+([A-Za-z][A-Za-z ]+?)\s*-\s*(.+)$", tables.text):
+        name = m.group(1).strip()
+        if any(p.name.lower() == name.lower() for p in tables.pieces):
+            continue
+        if "fin" in name.lower():
+            detail = ("prose rows only; worked onto the tail at R27-R36, "
+                      "dorsal row and underside row")
+            found.append((name, 1, detail))
+    return found
+
+
 def piece_grid(tables: PatternTables, width: float) -> Drawing:
-    """Every piece the tables describe, with make count and round span."""
+    """Every piece the pattern makes, with make count and round span."""
     pieces = tables.pieces
-    h = 34 + 22 * len(pieces) + 12
+    prose = _prose_pieces(tables)
+    n_rows = len(pieces) + len(prose)
+    h = 34 + 22 * n_rows + 12
     d = Drawing(width, h)
     _panel(d, width, h, colors.white)
     _text(d, 10, h - 14, "Pieces in this pattern", 8.2, ACCENT, BOLD)
@@ -728,6 +750,13 @@ def piece_grid(tables: PatternTables, width: float) -> Drawing:
             parts.append(f"{min(counts)}-{max(counts)} sts per row")
         _text(d, 150, y + 1, "  ·  ".join(parts), 6.6, MUTED)
         y -= 22
+    for name, make, detail in prose:
+        d.add(Rect(10, y - 4, 8, 8, fillColor=BERRY, strokeColor=None, rx=1.5, ry=1.5))
+        _text(d, 23, y + 1, name, 7.4, INK, BOLD)
+        _text(d, 150, y + 1, f"make {make}  ·  {detail}", 6.6, MUTED)
+        y -= 22
+    total = sum(p.make for p in pieces) + sum(make for _n, make, _d in prose)
+    _text(d, 10, 10, f"Total pieces to make: {total}", 6.6, MUTED)
     return d
 
 
@@ -893,8 +922,8 @@ def _stepped_image(path: Path, width: float, heading: str, caption_html: str):
     if not path.is_file():
         return Spacer(1, 1)
     img = RLImage(str(path))
-    max_w = width * 0.74
-    max_h = 86 * mm
+    max_w = width * 0.56
+    max_h = 62 * mm
     scale = min(max_w / img.imageWidth, max_h / img.imageHeight)
     img.drawWidth = img.imageWidth * scale
     img.drawHeight = img.imageHeight * scale
@@ -979,80 +1008,40 @@ def figure_flowables(
     cap_note = ("Drawn from the written instruction tables only: no count is "
                 "invented and no millimetre is measured.")
 
-    # --- After 'Gauge & size': the written size, to scale ----------------
-    blocks: list = []
-    blocks.append(_group(
-        _section("How the written size compares"),
-        _scaled(shape_ratio(tables, width), width),
-        _caption("Finished-size bars at the dimensions the pattern states. "
-                 "Any dimension the pattern does not state is omitted, not guessed."),
-    ))
-    out["Gauge & size"] = blocks
+    # --- After 'Gauge & size': no size bars ------------------------------
+    # The unlabelled finished-size bars were removed (item 10); the written
+    # size line above the heading already states every dimension.
 
-    # --- After 'Instructions' (the ## heading): shape and symbol key ------
+    # --- After 'Instructions' (the ## heading): symbol key only ----------
     blocks = []
-    blocks.append(_group(
-        _section(f"{main.name}: the worked silhouette, round by round"),
-        _scaled(body_schematic(tables, width), width),
-        _caption("A side view drawn from the written counts: the width at each round is "
-                 "that round's stitch count. Not a photograph and not a measured size."),
-    ))
     blocks.append(_group(
         _scaled(symbol_key(tables, width), width),
         _caption("Symbols: the ones the instruction tables actually use, with their US terms."),
     ))
     out["Instructions"] = blocks
 
-    # --- After the main-piece heading: stitch map + count chart -----------
+    # The upside-down worked-silhouette panel was removed (item 10): round 1
+    # sits at the bottom of the drawing, which reads inverted on a page.
+
+    # --- After the main-piece heading: one stitch-count chart -------------
+    # Exactly one stitch-count chart and one attachment diagram are kept in
+    # the PDF (this chart, and the anchor map below). The stitch dot map,
+    # the round circle diagrams and the size bars are not drawn: unreadable
+    # at 36 rounds and they carried internal captions.
     blocks = []
     try:
         svg = generate_stitch_count_chart(pattern, *COUNT_CANVAS)
-        d = _svg_drawing(svg, width * 0.80)
+        d = _svg_drawing(svg, width * 0.86)
         blocks.append(_group(
-            _section("Stitch count per round (from the repository chart generator)"),
+            _section("Stitch count per round"),
             d,
-            _caption("Generated by the repository's own stitch-count visualiser, with the "
-                     "corrected counts."),
+            _caption("Each bar is the stitch count written at the end of that round; "
+                     "green adds stitches, red removes them."),
         ))
-    except Exception:
-        pass
-    try:
-        svg = stitch_map_for(tables, pattern)
-        if svg:
-            d = _svg_drawing(svg, width * 0.74)
-            blocks.append(_group(
-                _section("Stitch map: every written stitch, placed"),
-                d,
-                _caption("Top view and side view from the repository's stitch simulator. "
-                         "Each point is one written stitch; the position is a geometric "
-                         "model, not a measured size."),
-            ))
     except Exception:
         pass
     if blocks:
         out[main.heading] = blocks
-
-    # --- After secondary piece headings: repo circle diagrams for small pieces
-    for piece in tables.pieces:
-        if piece is main:
-            continue
-        blocks = []
-        try:
-            sub = _sub_pattern(pattern, piece.name)
-            if piece.rows and piece.rows[0].kind == "round" and len(piece.rows) <= 12:
-                # extra height keeps the library's bottom legend clear of the circle
-                svg = generate_circle_diagram(sub, 760, 880)
-                d = _svg_drawing(svg, width * 0.56)
-                blocks.append(_group(
-                    _section(f"{piece.name}: the round diagram (repository generator)"),
-                    d,
-                    _caption("Generated by the repository's circle-diagram visualiser "
-                             "for this piece's corrected counts."),
-                ))
-        except Exception:
-            blocks = []
-        if blocks:
-            out[piece.heading] = blocks
 
     # --- After 'Finishing & assembly': anchors, notes and pieces ----------
     blocks = []
@@ -1063,34 +1052,28 @@ def figure_flowables(
             _caption("Attachment rounds named in the written pattern; the body is drawn "
                      "round by round at its written count."),
         ))
-    blocks.append(_group(
-        _scaled(round_notes(tables, width), width),
-        _caption("The milestone rounds whose table Note column carries a reminder."),
-    ))
+    # The milestone-notes panel is not drawn: every note it listed is already
+    # printed in the instruction table's Note column, and the page budget is
+    # 7-9 US Letter pages.
     blocks.append(_group(
         _scaled(piece_grid(tables, width), width),
-        _caption("Every piece the instruction tables describe, with its make count."),
+        _caption("Every piece the pattern makes, with its make count; the written "
+                 "check line totals 12 pieces."),
     ))
     out["Finishing & assembly"] = blocks
 
     # --- Making illustrations (watercolour step images) -------------------
+    # Only the step-1 illustration is used: it shows the magic-ring start the
+    # written first round describes. The step-2 and step-3 images did not
+    # match the written steps and were removed (item 9); no approved
+    # replacement exists, so none is placed.
     if making_dir and making_dir.is_dir():
-        steps = sorted(making_dir.glob(f"{code}_step*.jpg"))
+        steps = sorted(making_dir.glob(f"{code}_step1.jpg"))
         if steps:
-            captions = {
-                1: "AI-generated illustration of an early step, not a photograph of a made sample.",
-                2: "AI-generated illustration of a middle step, not a photograph of a made sample.",
-                3: "AI-generated illustration of the finished piece, not a photograph of a made sample.",
-            }
-            if len(steps) >= 1:
-                out.setdefault("Instructions", []).append(
-                    _stepped_image(steps[0], width, "Making it: step 1", captions[1]))
-            if len(steps) >= 2:
-                out.setdefault(main.heading, []).append(
-                    _stepped_image(steps[1], width, "Making it: step 2", captions[2]))
-            if len(steps) >= 3:
-                out.setdefault("Finishing & assembly", []).append(
-                    _stepped_image(steps[2], width, "Making it: step 3", captions[3]))
+            out.setdefault("Instructions", []).append(
+                _stepped_image(steps[0], width, "Making it: step 1",
+                               "AI-generated illustration of the magic-ring start, "
+                               "not a photograph of a made sample."))
     return out
 
 

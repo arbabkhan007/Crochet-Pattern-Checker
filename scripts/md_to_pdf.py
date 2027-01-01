@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, LETTER  # noqa: F401 - A4 kept as a compat re-export
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
@@ -257,6 +257,20 @@ def build_table(rows: list[list[str]], width: float) -> Table:
     return t
 
 
+def _heading_with_block(heading, block):
+    """Keep a heading with its first figure block, without nesting KeepTogether.
+
+    ReportLab's KeepTogether reports a 0xffffff wrap height; nesting one inside
+    another makes the outer block look ~16M pt tall, so it always jumps to a
+    fresh page and leaves the previous page mostly blank.  Unwrap a first-level
+    KeepTogether block instead.
+    """
+    inner = getattr(block, "_content", None)
+    if inner is not None and type(block).__name__ == "KeepTogether":
+        return KeepTogether([heading, *inner])
+    return KeepTogether([heading, block])
+
+
 def parse(
     md: str,
     width: float,
@@ -377,10 +391,13 @@ def parse(
                 figs = figure_hook(pending_heading[0], pending_heading[1])
                 if figs:
                     # if the heading is still the last thing emitted, keep it
-                    # with its figures rather than stranding it at a page foot
+                    # with its FIRST figure block only: gluing every block to
+                    # the heading makes one oversized KeepTogether that jumps
+                    # to the next page and leaves the previous one mostly blank
                     if flow and flow[-1] is pending_heading[2]:
                         flow.pop()
-                        flow.append(KeepTogether([pending_heading[2], *figs]))
+                        flow.append(_heading_with_block(pending_heading[2], figs[0]))
+                        flow.extend(figs[1:])
                     else:
                         flow.extend(figs)
             pending_heading = None
@@ -394,8 +411,9 @@ def parse(
                 if figure_hook is not None:
                     pending_heading = (txt, lvl, flow[-1])
             elif lvl == 2:
-                if txt.strip().casefold() == "finishing & assembly":
-                    flow.append(PageBreak())
+                # Finishing & assembly used to force a new page, which left the
+                # page before it two-thirds blank; a conditional break keeps
+                # the heading at the top only when it would otherwise orphan.
                 min_keep = 55 * mm if txt.strip().casefold() == "three sizes, one pattern" else 34 * mm
                 flow += [CondPageBreak(min_keep), Paragraph(inline(txt), S["h2"])]
                 if figure_hook is not None:
@@ -454,7 +472,8 @@ def parse(
         figs = figure_hook(pending_heading[0], pending_heading[1])
         if figs and flow and flow[-1] is pending_heading[2]:
             flow.pop()
-            flow.append(KeepTogether([pending_heading[2], *figs]))
+            flow.append(_heading_with_block(pending_heading[2], figs[0]))
+            flow.extend(figs[1:])
         else:
             flow.extend(figs)
     return flow
@@ -617,7 +636,10 @@ def render(
             preset=cover_preset,
             output=generated_cover,
         )
-    page = A4
+    # Customer patterns are printed on US Letter (8.5 x 11 in), the size the
+    # Novality Store edition is laid out for. A4 stays importable for older
+    # callers that still measure against it.
+    page = LETTER
     lm = rm = 16 * mm
     tm = 21 * mm if header else 15 * mm
     bm = 16 * mm

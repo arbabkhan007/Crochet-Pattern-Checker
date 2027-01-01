@@ -575,16 +575,54 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         if getattr(exc, "is_resource_limit", False):
             raise ParseError(str(exc)) from exc
         return None
+    def _explicit_item(item) -> bool:
+        """True when a parser item opens with a written round/row header.
+
+        The legacy parser manufactures an implicit first item from any line
+        that merely mentions a stitch abbreviation (a numbered techniques
+        list, a surface-work bullet, a troubleshooting bullet, a "Finish:"
+        paragraph). Those lines are prose, not counted work: the legacy
+        count trace already ignores them (``_explicit_item_header``), and
+        executing them here as rounds of the first piece produced false
+        stitch underflow errors. A foundation line is context rather than a
+        round, but it is kept so the preamble handling can claim it.
+        """
+        from ..parser.grammar import is_row_header
+        from ..parser.normalizer import sanitize_pattern_text
+
+        source = str(getattr(item, "source_text", "") or "")
+        cleaned = sanitize_pattern_text(source).strip()
+        if is_row_header(cleaned)[0]:
+            return True
+        if _FOUNDATION_LINE_RE.match(cleaned.strip("#").strip(" *`").strip()):
+            return True
+        # A standalone chain line ("Ch 5.") before Row 1 seeds the working
+        # set of the first explicit row; the legacy count trace treats it
+        # as context, so the canonical translation keeps it as a round.
+        return bool(re.fullmatch(r"ch\s+\d+\s*\.?", cleaned, re.IGNORECASE))
+
+    def _explicit(rounds, rows):
+        return ([r for r in rounds if _explicit_item(r)],
+                [r for r in rows if _explicit_item(r)])
+
     usable = [p for p in (getattr(parsed, "pieces", None) or [])
               if getattr(p, "rounds", None) or getattr(p, "rows", None)]
     if usable:
-        segments = [(getattr(p, "name", "") or "",
-                     list(getattr(p, "rounds", []) or []),
-                     list(getattr(p, "rows", []) or [])) for p in usable]
+        segments = []
+        for p in usable:
+            kept_rounds, kept_rows = _explicit(
+                list(getattr(p, "rounds", []) or []),
+                list(getattr(p, "rows", []) or []),
+            )
+            if kept_rounds or kept_rows:
+                segments.append((getattr(p, "name", "") or "", kept_rounds, kept_rows))
         single_top = False
     else:
-        segments = [("", list(getattr(parsed, "rounds", []) or []),
-                     list(getattr(parsed, "rows", []) or []))]
+        kept_rounds, kept_rows = _explicit(
+            list(getattr(parsed, "rounds", []) or []),
+            list(getattr(parsed, "rows", []) or []),
+        )
+        segments = [("", kept_rounds, kept_rows)]
         single_top = True
     # A standalone foundation line the legacy parser dropped (no piece
     # heading before it) still establishes the first piece's working set.
@@ -755,13 +793,16 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 src = str(getattr(inst, "source_text", "") or "")
                 if re.match(
                     r"\s*(?:FO\b|fasten\s+off\b|cinch\b|sew\b|join\b|"
-                    r"weave\b|attach\b|stuff\b|insert\b)",
+                    r"weave\b|attach\b|stuff\b|insert\b|finish(?:ing)?\b|"
+                    r"assembly\b)",
                     src,
                     re.IGNORECASE,
                 ):
-                    # A fasten-off/cinch closing line absorbed into the
+                    # A fasten-off/cinch/closing line absorbed into the
                     # previous round carries no stitches to emit ("cinch"
-                    # must not be read for the "inc" inside it).
+                    # must not be read for the "inc" inside it). The legacy
+                    # count trace classifies the same lines as non-count
+                    # prose (count_assessment._is_non_count_instruction).
                     continue
                 ops = list(getattr(inst, "operations", []) or [])
                 repeat_unit = getattr(inst, "repeat_unit", None)

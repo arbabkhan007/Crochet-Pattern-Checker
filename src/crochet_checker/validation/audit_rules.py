@@ -14,6 +14,9 @@ _STANDARD = {
     "mr", "blo", "flo", "fpdc", "bpdc", "fphdc", "bphdc", "fptr", "bptr",
     "fpsc", "bpsc", "yo", "sk", "sp", "sts", "tog", "rep", "cl",
     "picot", "bobble", "popcorn", "shell", "puff", "turn", "beg",
+    # Standard finish abbreviation: every pattern writes "FO" (fasten off)
+    # in its instruction rows, with or without a glossary that names it.
+    "fo",
 }
 _STOP = {
     "in", "each", "every", "around", "across", "next", "the", "and", "to", "of",
