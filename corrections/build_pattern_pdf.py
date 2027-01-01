@@ -259,16 +259,23 @@ def main() -> int:
 
     # Alt text for the raster illustrations, in document order.  Each says
     # what the picture shows and that it is AI-generated, so a screen reader
-    # hears the same disclosure the printed caption makes.  Only NS-03 has
-    # its own wording; any other part falls back to the generic disclosure
-    # in scripts/pdf_accessibility.DEFAULT_IMAGE_ALT rather than borrowing
-    # another design's description.
+    # hears the same disclosure the printed caption makes.  NS-03 and NS-17
+    # have their own wording; any other part falls back to the generic
+    # disclosure in scripts/pdf_accessibility.DEFAULT_IMAGE_ALT rather than
+    # borrowing another design's description.
     if code == "NS-03":
         image_alts = [
             "AI-generated cover illustration of a pastel pink crocheted axolotl with six "
             "fluffy gills, seated, on a cream background; not a photograph of a made sample.",
             "AI-generated illustration of the magic ring: yarn looped around the fingers "
             "with a crochet hook; not a photograph of a made sample.",
+        ]
+    elif code == "NS-17":
+        image_alts = [
+            "AI-generated cover illustration of two crocheted plush toys seated side by "
+            "side: a warm-cream Fire Goat with espresso-brown horns, light-tan muzzle and "
+            "hooves and a scarlet flame sash, and a wool-white companion lamb with a red "
+            "collar; watercolour style on cream paper; not a photograph of a made sample.",
         ]
     else:
         image_alts = None

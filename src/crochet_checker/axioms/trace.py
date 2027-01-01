@@ -201,6 +201,38 @@ def _piece_steps(items: list, is_round: bool, construction: str) -> list[TraceSt
     return steps
 
 
+def _split_on_restart(items: list, is_round: bool) -> list[list]:
+    """Split one piece's items wherever the numbering restarts at 1.
+
+    A written pattern legitimately restarts round/row numbering whenever it
+    presents a new table (NS-17's complete ears have a shorter and a longer
+    alternative, both numbered Row 1-4).  A restart is a new independent
+    piece: its first item is a fresh foundation, not a continuation of the
+    previous table's ending count.  The canonical engine splits on the same
+    convention.
+    """
+    attr = "round_number" if is_round else "row_number"
+    groups: list[list] = []
+    current: list = []
+    prev: int | None = None
+    for item in items:
+        number = getattr(item, attr, None)
+        restarted = (
+            isinstance(number, int)
+            and number == 1
+            and isinstance(prev, int)
+            and prev > 1
+        )
+        if restarted and current:
+            groups.append(current)
+            current = []
+        current.append(item)
+        prev = number
+    if current:
+        groups.append(current)
+    return groups
+
+
 def build_trace(pattern, craft: str = "crochet") -> PatternTrace:
     """Construct a :class:`PatternTrace` from a parsed ``Pattern`` object."""
     pieces: list[PieceTrace] = []
@@ -210,13 +242,22 @@ def build_trace(pattern, craft: str = "crochet") -> PatternTrace:
             items = piece.rounds or piece.rows
             if not items:
                 continue
-            steps = _piece_steps(items, bool(piece.rounds), piece.construction_type.value if hasattr(piece, "construction_type") else "")
-            pieces.append(PieceTrace(name=getattr(piece, "name", "piece"), construction="", steps=steps))
+            is_round = bool(piece.rounds)
+            groups = _split_on_restart(items, is_round)
+            name = getattr(piece, "name", "piece")
+            for gi, group in enumerate(groups):
+                steps = _piece_steps(group, is_round, "")
+                label = name if gi == 0 else f"{name} (alternative {gi + 1})"
+                pieces.append(PieceTrace(name=label, construction="", steps=steps))
     else:
         items = pattern.rounds or pattern.rows
         if items:
-            steps = _piece_steps(items, bool(pattern.rounds), getattr(pattern, "construction", ""))
-            pieces.append(PieceTrace(name="main", construction=getattr(pattern, "construction", ""), steps=steps))
+            is_round = bool(pattern.rounds)
+            construction = getattr(pattern, "construction", "")
+            for gi, group in enumerate(_split_on_restart(items, is_round)):
+                steps = _piece_steps(group, is_round, construction)
+                label = "main" if gi == 0 else f"main (alternative {gi + 1})"
+                pieces.append(PieceTrace(name=label, construction=construction, steps=steps))
 
     if not pieces:
         # Fall back to any instruction-level structure we can find.

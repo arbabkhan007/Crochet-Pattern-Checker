@@ -87,3 +87,46 @@ def test_unparseable_text_yields_no_proof_not_a_crash():
     assert proof.status == "NO_AXIOMS"
     assert proof.proved == 0
     assert proof.failed == 0
+
+
+def test_restarted_row_numbering_is_traced_as_a_new_piece():
+    """Two alternative tables numbered Row 1-4 in one section are two pieces.
+
+    NS-17's layered ears offer a complete (4-row) and a longer alternative
+    table, both numbered from Row 1.  The second table is a fresh foundation,
+    not a continuation of the first table's ending count, so no error-level
+    axiom may fail.  The canonical engine splits on the same convention.
+    """
+    text = (
+        "#### 1. Ears - make 2\n\n"
+        "| Row | Instruction | Sts |\n|---|---|---|\n"
+        "| Row 1 | ch 7, sc 6 starting in 2nd ch from hook | (6) |\n"
+        "| Row 2 | ch 1, turn, dec, 2 sc, dec | (4) |\n"
+        "| Row 3 | ch 1, turn, sc in each of the 4 sts | (4) |\n"
+        "| Row 4 | ch 1, turn, dec x 2 | (2) |\n\n"
+        "For the longer ear, use this table instead.\n\n"
+        "| Row | Instruction | Sts |\n|---|---|---|\n"
+        "| Row 1 | ch 8, sc 7 starting in 2nd ch from hook | (7) |\n"
+        "| Row 2 | ch 1, turn, dec, 3 sc, dec | (5) |\n"
+        "| Row 3 | ch 1, turn, sc in each of the 5 sts | (5) |\n"
+        "| Row 4 | ch 1, turn, dec, sc, dec | (3) |\n"
+    )
+    proof = verify_pattern_axioms(text)
+    assert proof.status != "FAILED"
+    assert not any(
+        r.status == AxiomStatus.FAILED.value and r.severity == "error"
+        for r in proof.results
+    ), [(r.axiom_id, r.derivation[:1]) for r in proof.results if r.status == "failed"]
+
+
+def test_restart_split_keeps_a_continuous_table_whole():
+    """A table whose numbering simply continues is not split."""
+    from crochet_checker.axioms.trace import _split_on_restart
+    from types import SimpleNamespace
+
+    items = [SimpleNamespace(row_number=n) for n in (1, 2, 3, 4)]
+    assert len(_split_on_restart(items, is_round=False)) == 1
+    restarted = items + [SimpleNamespace(row_number=n) for n in (1, 2)]
+    groups = _split_on_restart(restarted, is_round=False)
+    assert len(groups) == 2
+    assert [i.row_number for i in groups[1]] == [1, 2]

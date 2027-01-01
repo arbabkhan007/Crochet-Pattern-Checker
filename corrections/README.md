@@ -18,9 +18,10 @@ absent), so this folder carries the work product.
 | `reports/legacy_summary.json` | Compact per-part legacy verdicts (valid, errors, warnings, score). |
 | `audit_patterns/` | The 17 parts copied to the filenames `tools/pattern_release_audit.py` expects, for running that gate with `PATTERN_DIR` patched. |
 | `build_pattern_pdf.py` | Renders one corrected pattern to a customer-facing PDF (strips the volume part header + audit strap-line, then calls `scripts/md_to_pdf.py`). |
-| `covers/NS-06_cover.jpg`, `covers/NS-03_cover.jpg` | Cover illustrations embedded on page 1 of the NS-06 / NS-03 PDFs. |
+| `covers/NS-06_cover.jpg`, `covers/NS-03_cover.jpg`, `covers/NS-17_cover.jpg` | Cover illustrations embedded on page 1 of the NS-06 / NS-03 / NS-17 PDFs. |
 | `pdf/NS-06_Momo_the_Loaf_Cat.pdf` | Rendered corrected NS-06 (6 pages, cover image on page 1). Git-ignored (`*.pdf`), lives in the working tree. |
 | `pdf/NS-03_Axel_the_Axolotl.pdf` | Rendered corrected NS-03 (7 pages, cover image on page 1). Git-ignored. |
+| `pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set.pdf` | Rendered corrected NS-17 (18 pages, cover image on page 1, footer `5 AXIOMS and Machine Engine verified pattern`). Tracked (`!corrections/pdf/*.pdf`). |
 
 ## Rebuild and re-verify
 
@@ -85,6 +86,11 @@ for i, m in enumerate(starts):
 .venv/bin/python corrections/build_pattern_pdf.py NS-06 \
   --cover-image corrections/covers/NS-06_cover.jpg \
   --out corrections/pdf/NS-06_Momo_the_Loaf_Cat.pdf
+
+# NS-17 (18 pages; the build refuses unless both checkers pass)
+.venv/bin/python corrections/build_pattern_pdf.py NS-17 \
+  --cover-image corrections/covers/NS-17_cover.jpg \
+  --out corrections/pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set.pdf
 ```
 
 `build_pattern_pdf.py` takes the corrected Markdown from `corrections/parts/`

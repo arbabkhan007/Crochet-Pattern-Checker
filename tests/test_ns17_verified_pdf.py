@@ -300,3 +300,64 @@ def test_built_ns17_pdf_never_prints_the_removed_disclaimers():
     assert "5 AXIOMS and Machine Engine verified pattern" in text
     assert "Five-axiom core:" in text
     assert "Stitch counts mathematically verified: 152 of 152 rounds" in text
+
+
+# --- The NS-17 cover art ---------------------------------------------------
+
+NS17_COVER = ROOT / "corrections" / "covers" / "NS-17_cover.jpg"
+needs_ns17_cover = pytest.mark.skipif(
+    not NS17_COVER.is_file(), reason="NS-17 cover art not present"
+)
+
+
+@needs_ns17_cover
+def test_ns17_cover_art_clears_the_300_ppi_floor_at_its_printed_size():
+    """The cover embeds at 88 x 137 mm; anything under 300 ppi is refused."""
+    from corrections.build_pattern_pdf import COVER_MIN_PPI, cover_ppi
+
+    assert cover_ppi(NS17_COVER) >= COVER_MIN_PPI
+
+
+@needs_ns17_pdf
+def test_built_ns17_pdf_carries_cover_art_on_page_one():
+    pymupdf = pytest.importorskip("pymupdf")
+
+    doc = pymupdf.open(str(NS17_PDF))
+    first = doc[0].get_images(full=True)
+    assert first, "cover art missing from page 1"
+    assert all(not page.get_images(full=True) for page in doc[1:]), (
+        "only the cover page carries raster art"
+    )
+    assert "AI-generated cover illustration" in doc[0].get_text()
+
+
+@needs_ns17_pdf
+@needs_ns17_cover
+def test_built_ns17_pdf_cover_carries_its_own_alt_text():
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(NS17_PDF))
+    root = reader.trailer["/Root"]["/StructTreeRoot"]
+    alts: list[str] = []
+
+    def walk(node):
+        try:
+            node = node.get_object()
+        except Exception:  # noqa: BLE001 - indirect reference
+            return
+        if hasattr(node, "get"):
+            if str(node.get("/S")) == "/Figure":
+                alts.append(str(node.get("/Alt", "")))
+            if "/K" in node:
+                kids = node["/K"]
+                if isinstance(kids, list):
+                    for kid in kids:
+                        walk(kid)
+                else:
+                    walk(kids)
+
+    walk(root)
+    assert alts, "no /Figure elements were written"
+    assert alts[0].startswith("AI-generated cover illustration of two crocheted")
+    assert "not a photograph of a made sample" in alts[0]
+    assert all(alt.strip() for alt in alts)
