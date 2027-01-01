@@ -746,7 +746,14 @@ def edge_lineage(text: str) -> list[str]:
 
 
 def open_boundary(text: str) -> list[str]:
-    """Flag a seam aimed at a closed magic ring or a cinched point."""
+    """Flag a seam aimed at a closed magic ring or a cinched point.
+
+    The closed target must be the seam's target ("sew the ears to the
+    magic ring") or the cinched cap itself being sewn flat ("cinch ...
+    and sew it flat"). A line that merely mentions a cinch and a sew in
+    passing ("FO, cinch closed; sew each seam twice") is assembly prose
+    about a different seam, not a seam into the closed point.
+    """
     errors = []
     verb = re.compile(
         r"\b(?:sew|sewn|seam|graft)\b|\battach(?:ed)?\b(?!\s+yarn)",
@@ -755,6 +762,16 @@ def open_boundary(text: str) -> list[str]:
     closed = re.compile(r"\bmagic\s+ring\b|\bcinch(?:ed)?(?:\s+shut)?\b", re.IGNORECASE)
     if not _search(verb, text) or not _search(closed, text):
         return []
+    aimed = re.compile(
+        r"\b(?:sew|sewn|seam|graft|attach(?:ed)?)\b(?!\s+yarn).{0,48}?"
+        r"\b(?:to|into|onto|at)\b.{0,32}?"
+        r"(?:\bmagic\s+ring\b|\bcinch(?:ed)?(?:\s+shut)?\b)",
+        re.IGNORECASE | re.DOTALL,
+    )
+    cinched_flat = re.compile(
+        r"\bcinch(?:ed)?\b.{0,48}?\b(?:sew|sewn|attach(?:ed)?)\b.{0,32}?\bflat\b",
+        re.IGNORECASE | re.DOTALL,
+    )
     for raw in text.splitlines():
         line = raw.strip()
         if (
@@ -763,7 +780,7 @@ def open_boundary(text: str) -> list[str]:
             or _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             continue
-        if _search(verb, line) and _search(closed, line):
+        if _search(aimed, line) or _search(cinched_flat, line):
             errors.append(
                 "A seam cannot target a closed magic ring or a cinched point. "
                 "Leave an open edge and state its stitch count. The join was not invented."
@@ -851,7 +868,12 @@ def ended_yarn(text: str) -> list[str]:
             and not _search(r"\bdefect\b", line, re.IGNORECASE)
         ):
             round_label = _numbered_part(line)
-            if closed_label and round_label and closed_label != round_label:
+            if _restart_number(line) == 1:
+                # Numbering restarted at 1: the next piece begins here,
+                # even when extraction dropped its heading.
+                closed = False
+                closed_label = ""
+            elif closed_label and round_label and closed_label != round_label:
                 closed = False
                 closed_label = ""
             else:
@@ -907,6 +929,13 @@ def _section_break(line: str) -> bool:
     return False
 
 
+def _restart_number(line: str) -> int | None:
+    """Round/row number of a header line, tolerating list packaging."""
+    plain = re.sub(r"^[*_\s]*(?:[•\-*]\s*|\d{1,3}[.)]\s*)", "", line.strip())
+    match = re.match(r"(?:rounds?|rows?|rnds?)\.?\s*(\d+)\b", plain, re.IGNORECASE)
+    return int(match.group(1)) if match else None
+
+
 def _numbered_part(line: str) -> str:
     match = _search(
         r"\b(leg|arm|ear|head|body|tentacle|wing|fin)\s*(\d+)\b",
@@ -938,6 +967,10 @@ def closed_piece(text: str) -> list[str]:
         plain = re.sub(r"^[*_]+", "", line)
         is_round = bool(re.match(r"^(?:round|row|rnd)s?\b", plain, re.IGNORECASE))
         close_at = _close_at(line)
+        if closed and _restart_number(line) == 1 and not _quoted_or_explained(line):
+            # A Round 1 restart is the next piece, not more work on the
+            # cinched one.
+            closed = False
         if closed and not _quoted_or_explained(line):
             if is_round or _search(r"\bstuff(?:ing|ed)?\b", line, re.IGNORECASE) or _search(
                 r"\bsafety\s+eyes\b", line, re.IGNORECASE
@@ -1695,13 +1728,19 @@ def missing_star(text: str) -> list[str]:
     if not _search(r"\brep(?:eat)?\s+from\s+\*", text, re.IGNORECASE):
         return []
     errors = []
+    previous = ""
     for line in text.splitlines():
         if line.lstrip().startswith(">") or _prohibition(line):
+            previous = line
             continue
         if not _search(r"\brep(?:eat)?\s+from\s+\*", line, re.IGNORECASE):
+            previous = line
             continue
-        if line.count("*") < 2:
+        # Wrapped extraction can leave the opening star at the end of
+        # the previous line; count both lines before calling it missing.
+        if line.count("*") + previous.count("*") < 2:
             errors.append("Rep from * has no opening star. Mark the start of the repeat with *.")
+        previous = line
     return _unique(errors)
 
 

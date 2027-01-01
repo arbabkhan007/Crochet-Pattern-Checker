@@ -144,3 +144,11 @@ def test_parse_figure_hook_can_emit_flowables() -> None:
     assert any(item is sentinel for item in flow)
     alpha_index = next(i for i, item in enumerate(flow) if getattr(item, "text", "") == "Alpha")
     assert alpha_index < flow.index(sentinel)
+
+
+def test_repeat_marker_stars_survive_inline_markup() -> None:
+    text = inline("*Work 5 dc in the next marked anchor. Repeat from * 4 more times.")
+    assert text.count("*") == 2
+    assert "<i>" not in text
+    plain = inline("Work *loosely* here.")
+    assert "<i>loosely</i>" in plain

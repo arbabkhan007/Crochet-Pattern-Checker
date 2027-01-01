@@ -19,7 +19,7 @@ The test runner does not copy or symlink images, release PDFs, or ZIPs into the 
 Default external cache:
 
 ```text
-~/.cache/crochet-pattern-checker/release-test-inputs/9dbdfab5cf05e68a2136897f9739a0d81cc54114
+~/.cache/crochet-pattern-checker/release-test-inputs/c8712f9194cc5525d17e2e10092ecaf0ea0da610
 ```
 
 Override it with `CROCHET_RELEASE_INPUT_CACHE`:
@@ -42,7 +42,7 @@ python3 tools/fetch_release_test_inputs.py --group ns01-images
 python3 tools/fetch_release_test_inputs.py --group release-pdfs
 ```
 
-The groups are two NS01 concept images (4,755,596 bytes), 34 release PDFs (14,318,869 bytes), and 19 pattern masters — the 17 canonical Markdown patterns plus the 2 abyssal-leviathan review fixtures (257,983 bytes). The files are pinned by SHA-256 to repository commit `9dbdfab5cf05e68a2136897f9739a0d81cc54114` and published as the `release-inputs-v1` GitHub Release archive, which survives history rewrites.
+The groups are two NS01 concept images (4,755,596 bytes), 34 release PDFs (14,318,869 bytes), and 19 pattern masters — the 17 canonical Markdown patterns plus the 2 abyssal-leviathan review fixtures (257,983 bytes). The files are pinned by SHA-256 to repository commit `c8712f9194cc5525d17e2e10092ecaf0ea0da610` and published as the `release-inputs-v1` GitHub Release archive, which survives history rewrites.
 
 ## Prepare only
 
@@ -65,7 +65,7 @@ When the pinned inputs change, publish a new archive instead of editing history-
    ```python
    import json, zipfile
    from pathlib import Path
-   cache = Path("~/.cache/crochet-pattern-checker/release-test-inputs/9dbdfab5cf05e68a2136897f9739a0d81cc54114").expanduser()
+   cache = Path("~/.cache/crochet-pattern-checker/release-test-inputs/c8712f9194cc5525d17e2e10092ecaf0ea0da610").expanduser()
    manifest = json.load(open("tools/release-test-inputs-manifest.json"))
    with zipfile.ZipFile("release-inputs-v2.zip", "w", zipfile.ZIP_DEFLATED) as zf:
        for item in manifest["files"]:

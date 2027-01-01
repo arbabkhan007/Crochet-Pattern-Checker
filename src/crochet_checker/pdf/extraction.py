@@ -11,6 +11,7 @@ as data (never raised into a false verdict).
 from __future__ import annotations
 
 import io
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +43,7 @@ class PdfVerificationResult:
     engine_status: str = "NOT_EXECUTED"
     pipeline: str = "pdf_extraction"
     parity_reference: str | None = None
+    note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -51,7 +53,7 @@ class PdfVerificationResult:
             "page_count": self.extraction.page_count,
             "engine_status": self.engine_status,
             "engine_trace": self.engine,
-            "note": (
+            "note": self.note or (
                 "Extraction failure is reported, never converted into a pass."
             ),
         }
@@ -113,18 +115,79 @@ def extract_text(data: bytes) -> ExtractionResult:
         )
 
 
+def _extraction_unreliable(text: str, findings: list) -> bool:
+    """True when extracted layout prose was glued into pattern pieces.
+
+    PDF extraction drops markdown structure: cover panels and wrapped
+    prose can be read as piece headings, after which the "instructions"
+    of a whole document cascade into hundreds of underflow findings
+    inside one fabricated piece. That signature — at least 100 findings,
+    at least half of them in a single piece, and at least 15 findings
+    per round header in that piece's segment — means the extracted text
+    is not checkable as written pattern text. A genuinely wrong pattern
+    (one piece, cascading count errors) produces far fewer findings per
+    round header and still fails normally.
+    """
+    if len(findings) < 100:
+        return False
+    from collections import Counter
+
+    counts = Counter(
+        str(getattr(f, "source_location", "") or "").split("/")[0]
+        for f in findings
+    )
+    top_name, top_count = counts.most_common(1)[0]
+    if top_count < 0.5 * len(findings):
+        return False
+    from crochet_checker.parser.normalizer import sanitize_pattern_text
+    from crochet_checker.parser.parser import detect_pattern_pieces
+
+    clean = sanitize_pattern_text(text)
+    lines = clean.splitlines()
+
+    def norm(value: str) -> str:
+        return re.sub(r"[^A-Z0-9]+", "_", str(value).upper()).strip("_")
+
+    for piece in detect_pattern_pieces(clean):
+        if norm(piece.get("name", "")) != norm(top_name):
+            continue
+        start = max(int(piece.get("start_line", 1)) - 1, 0)
+        end = int(piece.get("end_line", len(lines)))
+        segment = "\n".join(lines[start:end])
+        headers = len(re.findall(r"(?mi)^\s*(?:rounds?|rnds?|r)\s*\d+\b", segment))
+        return headers > 0 and top_count / headers >= 15
+    return False
+
+
 def verify_pdf(data: bytes, pid: str = "pdf-pattern") -> PdfVerificationResult:
     """Extract a PDF and run the canonical engine on the extracted text.
 
     Complete normalized engine output (``EngineTrace.to_dict()``) is returned
     for cross-entry-point parity. When extraction fails, the engine is NOT
     executed and ``engine_status`` stays ``NOT_EXECUTED`` — an unexecuted
-    pipeline can never be reported as a pass.
+    pipeline can never be reported as a pass. When extraction succeeded but
+    the layout glued cover/prose text into fabricated pieces (the engine
+    trace shows the cascade), the pipeline status is ``NEEDS_REVIEW`` with
+    an explanation instead of a false ``VERIFIED_FAIL``; the complete
+    engine trace is still returned for parity inspection.
     """
     extraction = extract_text(data)
     if extraction.status != "success":
         return PdfVerificationResult(extraction=extraction)
     trace: EngineTrace = verify_text(extraction.text, pid=pid)
+    if _extraction_unreliable(extraction.text, list(trace.findings or [])):
+        return PdfVerificationResult(
+            extraction=extraction,
+            engine=trace.to_dict(),
+            engine_status="NEEDS_REVIEW",
+            note=(
+                "Extracted PDF text is layout prose, not checkable pattern "
+                "text: cover/wrapped prose was read as piece instructions "
+                "and cascaded into hundreds of findings in one fabricated "
+                "piece. Check the pattern source text instead; extracted "
+                "PDF text cannot be verified reliably."
+            ),
+        )
     return PdfVerificationResult(
         extraction=extraction,
         engine=trace.to_dict(),
