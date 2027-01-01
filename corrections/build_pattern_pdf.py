@@ -74,6 +74,12 @@ def main() -> int:
     ap.add_argument("code", help="design code, e.g. NS-06")
     ap.add_argument("--cover-image", type=Path, default=None, help="cover illustration (PNG/JPG)")
     ap.add_argument("--out", type=Path, default=None, help="output PDF path")
+    ap.add_argument("--figures-dir", type=Path, default=None,
+                    help="folder of repository SVG figures (kept for export)")
+    ap.add_argument("--making-dir", type=Path, default=None,
+                    help="folder of making-step illustrations for this code")
+    ap.add_argument("--no-figures", action="store_true",
+                    help="render the written pattern only, with no in-body figures")
     ap.add_argument("--header", default="Novality Store  |  US Terms Edition")
     ap.add_argument("--footer", default="Written-pattern static checks only; no physical sample testing is claimed.")
     args = ap.parse_args()
@@ -84,6 +90,24 @@ def main() -> int:
 
     out = args.out or (ROOT / "corrections" / "pdf" / f"{slug}.pdf")
     out.parent.mkdir(parents=True, exist_ok=True)
+
+    # In-body figures: the repository visualisers plus the making illustrations.
+    figure_hook = None
+    if not args.no_figures:
+        sys.path.insert(0, str(ROOT / "corrections"))
+        import pattern_figures as pfig
+
+        tables = pfig.read_tables(part)
+        pattern = pfig.build_pattern(tables)
+        making_dir = args.making_dir or (ROOT / "corrections" / "making")
+        plan = pfig.figure_flowables(
+            tables, pattern, md_to_pdf.A4[0] - 32 * md_to_pdf.mm,
+            making_dir=making_dir, code=code,
+        )
+        figure_hook = pfig.make_hook(plan)
+        print(f"figures: {sum(len(v) for v in plan.values())} blocks at "
+              f"{len(plan)} anchors")
+
     # md_to_pdf.render needs a markdown file on disk
     tmp = out.with_suffix(".customer.md")
     tmp.write_text(clean)
@@ -94,6 +118,7 @@ def main() -> int:
             cover_image=args.cover_image,
             cover_page=True,
             design_code=code,
+            figure_hook=figure_hook,
         )
     finally:
         tmp.unlink(missing_ok=True)

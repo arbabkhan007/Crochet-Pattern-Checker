@@ -224,11 +224,17 @@ def build_table(rows: list[list[str]], width: float) -> Table:
     return t
 
 
-def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
+def parse(
+    md: str,
+    width: float,
+    keep_paragraphs: bool = True,
+    figure_hook=None,
+) -> list:
     lines = md.split("\n")
     flow: list = []
     i = 0
     first_h1 = True
+    pending_heading: tuple[str, int, object] | None = None
 
     while i < len(lines):
         ln = lines[i]
@@ -334,18 +340,37 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
         m = re.match(r"^(#{1,6})\s+(.*)$", st)
         if m:
             lvl, txt = len(m.group(1)), m.group(2)
+            if figure_hook is not None and pending_heading is not None:
+                figs = figure_hook(pending_heading[0], pending_heading[1])
+                if figs:
+                    # if the heading is still the last thing emitted, keep it
+                    # with its figures rather than stranding it at a page foot
+                    if flow and flow[-1] is pending_heading[2]:
+                        flow.pop()
+                        flow.append(KeepTogether([pending_heading[2], *figs]))
+                    else:
+                        flow.extend(figs)
+            pending_heading = None
             if lvl == 1 and first_h1:
                 flow.append(Paragraph(inline(txt), S["title"]))
                 first_h1 = False
+                if figure_hook is not None:
+                    pending_heading = (txt, lvl, flow[-1])
             elif lvl == 1:
                 flow += [CondPageBreak(42 * mm), Paragraph(inline(txt), S["h1"])]
+                if figure_hook is not None:
+                    pending_heading = (txt, lvl, flow[-1])
             elif lvl == 2:
                 if txt.strip().casefold() == "finishing & assembly":
                     flow.append(PageBreak())
                 min_keep = 55 * mm if txt.strip().casefold() == "three sizes, one pattern" else 34 * mm
                 flow += [CondPageBreak(min_keep), Paragraph(inline(txt), S["h2"])]
+                if figure_hook is not None:
+                    pending_heading = (txt, lvl, flow[-1])
             else:
                 flow += [CondPageBreak(26 * mm), Paragraph(inline(txt), S["h3"])]
+                if figure_hook is not None:
+                    pending_heading = (txt, lvl, flow[-1])
             i += 1
             continue
 
@@ -392,6 +417,13 @@ def parse(md: str, width: float, keep_paragraphs: bool = True) -> list:
         paragraph = Paragraph(inline(para), sty)
         flow.append(KeepTogether([paragraph]) if keep_paragraphs else paragraph)
 
+    if figure_hook is not None and pending_heading is not None:
+        figs = figure_hook(pending_heading[0], pending_heading[1])
+        if figs and flow and flow[-1] is pending_heading[2]:
+            flow.pop()
+            flow.append(KeepTogether([pending_heading[2], *figs]))
+        else:
+            flow.extend(figs)
     return flow
 
 
@@ -405,6 +437,7 @@ def render(
     print_saver: bool = False,
     cover_page: bool = True,
     design_code: str = "",
+    figure_hook=None,
 ) -> None:
     global S, PRINT_SAVER
     PRINT_SAVER = print_saver
@@ -654,7 +687,7 @@ def render(
             story.append(badge)
         story.append(PageBreak())
         md = re.sub(r"(?m)^#\s+.+$\n?", "", md, count=1)
-    story.extend(parse(md, fw))
+    story.extend(parse(md, fw, figure_hook=figure_hook))
     doc.build(story)
 
 

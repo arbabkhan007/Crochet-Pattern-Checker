@@ -81,6 +81,9 @@ experimental/not_the_product/
 
 # Shop pattern PDFs. Other PDF output stays ignored.
 !shop/*.pdf
+# The two rendered customer-facing pattern PDFs in corrections/pdf/
+# are deliverables (force-added once); keep them visible to git status.
+!corrections/pdf/*.pdf
 
 # Web companion build output and dependencies
 web/studio/node_modules/

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from reportlab.platypus import Paragraph, Table
+from reportlab.platypus import Paragraph, Spacer, Table
 
 from scripts.md_to_pdf import S, build_colorway_swatches, inline, parse
 
@@ -114,3 +114,33 @@ def test_long_table_repeats_header_on_continuation_pages() -> None:
         and len(item._cellvalues) == 17
     )
     assert head.repeatRows == 1
+
+
+def test_parse_figure_hook_fires_after_a_sections_content() -> None:
+    """A figure hook is flushed after the heading's own content, not under it."""
+    md = "\n".join([
+        "# Title", "", "## First", "", "First paragraph.", "",
+        "### Sub", "", "Sub paragraph.", "", "## Empty", "", "## Last", "", "Tail.",
+    ])
+    calls: list[tuple[str, int]] = []
+
+    def hook(text: str, level: int):
+        calls.append((text, level))
+        return []
+
+    parse(md, 400, figure_hook=hook)
+    assert [name for name, _level in calls] == ["Title", "First", "Sub", "Empty", "Last"]
+
+
+def test_parse_figure_hook_can_emit_flowables() -> None:
+    """Whatever the hook returns lands in the story, after its section."""
+    md = "\n".join(["## Alpha", "", "Alpha text.", "", "## Beta", "", "Beta text."])
+    sentinel = Spacer(1, 7)
+
+    def hook(text: str, level: int):
+        return [sentinel] if text == "Alpha" else []
+
+    flow = parse(md, 400, figure_hook=hook)
+    assert any(item is sentinel for item in flow)
+    alpha_index = next(i for i, item in enumerate(flow) if getattr(item, "text", "") == "Alpha")
+    assert alpha_index < flow.index(sentinel)
