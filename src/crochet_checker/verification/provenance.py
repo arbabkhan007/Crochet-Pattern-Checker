@@ -367,6 +367,31 @@ def fetch_run_metadata(env, *, fetcher=None) -> tuple[dict[str, Any] | None,
             "run_id": run_id, "run_attempt": run_attempt}, None
 
 
+def _pull_request_head_sha(env) -> str:
+    """PR head SHA from the trusted Actions event payload, or "".
+
+    On pull_request runs GITHUB_SHA is GitHub's temporary merge commit,
+    while the artifacts API records workflow_run.head_sha as the PR head.
+    The event payload (written by the runner and pointed to by
+    GITHUB_EVENT_PATH) is the trusted source proving that relationship;
+    anything missing or unparseable fails closed to "" (no extra accepted
+    SHA).
+    """
+    event_path = str((env or {}).get("GITHUB_EVENT_PATH") or "")
+    if not event_path:
+        return ""
+    try:
+        payload = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - a malformed payload accepts nothing
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    pull_request = payload.get("pull_request")
+    head = pull_request.get("head") if isinstance(pull_request, dict) else None
+    sha = head.get("sha") if isinstance(head, dict) else None
+    return str(sha) if sha else ""
+
+
 def verify_trusted_run_metadata(label: str, env, metadata: dict[str, Any],
                                 ) -> list[str]:
     """Bind the platform evidence to its ACTUAL matrix job via server-side
@@ -382,6 +407,11 @@ def verify_trusted_run_metadata(label: str, env, metadata: dict[str, Any],
     sha = str(env.get("GITHUB_SHA") or "")
     run_id = str(env.get("GITHUB_RUN_ID") or "")
     run_attempt = str(env.get("GITHUB_RUN_ATTEMPT") or "")
+    # On pull_request runs the artifacts API reports the PR head SHA while
+    # GITHUB_SHA is the merge commit; accept either, and only either, when
+    # the trusted event payload proves the PR relationship.
+    pr_head_sha = _pull_request_head_sha(env)
+    accepted_shas = {s for s in (sha, pr_head_sha) if s}
 
     want_job = expected_job_name(label)
     want_label = PLATFORM_RUNNER_LABELS[label]
@@ -458,9 +488,12 @@ def verify_trusted_run_metadata(label: str, env, metadata: dict[str, Any],
                 f"{run_attempt!r}")
 
     # 2. Exactly one server-recorded artifact of the platform upload must
-    #    exist in this run; its workflow_run.id and workflow_run.head_sha
-    #    must be PRESENT (never empty) and must exactly match the current
-    #    run id and commit SHA.
+    #    exist in this run; its workflow_run.id must match the current run
+    #    id, and workflow_run.head_sha must be PRESENT (never empty) and
+    #    match an expected source commit: GITHUB_SHA, or - on pull_request
+    #    runs, where the artifacts API reports the PR head SHA while
+    #    GITHUB_SHA is the merge commit - the head SHA proven by the
+    #    trusted event payload.
     want_artifact = f"platform-{want_label}"
     arts = [a for a in metadata.get("artifacts", [])
             if str(a.get("name") or "") == want_artifact]
@@ -499,11 +532,13 @@ def verify_trusted_run_metadata(label: str, env, metadata: dict[str, Any],
                     f"trusted run metadata: artifact {want_artifact!r} has "
                     "a missing or empty workflow_run.head_sha — its source "
                     "commit cannot be established (fail closed)")
-            elif sha and head_sha != sha:
+            elif sha and head_sha not in accepted_shas:
+                extra = (f" or the pull-request head {pr_head_sha!r}"
+                         if pr_head_sha and pr_head_sha != sha else "")
                 problems.append(
                     f"trusted run metadata: artifact {want_artifact!r} was "
                     f"built for commit {head_sha!r}, not the current commit "
-                    f"{sha!r}")
+                    f"{sha!r}{extra}")
     return problems
 
 

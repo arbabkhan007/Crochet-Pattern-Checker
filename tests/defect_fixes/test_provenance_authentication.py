@@ -575,3 +575,73 @@ def test_duplicate_artifact_record_rejects_authentication_end_to_end(tmp_path):
                for p in probs), probs
     run = _aggregate_verdict(tmp_path, art, runner, dup_fetcher, env)
     assert run.verdict == FinalVerdict.MACHINE_VERIFIED_FAIL.value
+
+
+# ---- pull-request merge-ref head SHA (PR #11 CI failure, Round 27 fix) -----
+#
+# On pull_request runs GITHUB_SHA is GitHub's temporary merge commit, but
+# the artifacts API records workflow_run.head_sha as the PR HEAD sha. The
+# trusted event payload (GITHUB_EVENT_PATH) proves that relationship; only
+# then may the head sha be accepted in place of the merge sha.
+
+_PR_MERGE_SHA = "5" * 40
+_PR_HEAD_SHA = "6" * 40
+
+
+def _pr_env(tmp_path, *, payload="valid", with_event=True):
+    env = pf.trusted_env()
+    env["GITHUB_SHA"] = _PR_MERGE_SHA
+    if with_event:
+        event_path = tmp_path / "event.json"
+        if payload == "valid":
+            event_path.write_text(json.dumps({
+                "pull_request": {"head": {"sha": _PR_HEAD_SHA},
+                                 "base": {"sha": "7" * 40}}}),
+                encoding="utf-8")
+        else:
+            event_path.write_text("{not json", encoding="utf-8")
+        env["GITHUB_EVENT_PATH"] = str(event_path)
+    else:
+        env.pop("GITHUB_EVENT_PATH", None)
+    return env
+
+
+def _pr_artifacts(env, head_sha):
+    arts = pf.genuine_artifacts(env)
+    arts[_artifact_index(arts)]["workflow_run"]["head_sha"] = head_sha
+    return arts
+
+
+def test_metadata_pr_head_sha_accepted_with_trusted_event_payload(tmp_path):
+    env = _pr_env(tmp_path)
+    arts = _pr_artifacts(env, _PR_HEAD_SHA)
+    probs = verify_trusted_run_metadata("linux", env, _metadata(env, artifacts=arts))
+    assert probs == [], probs
+
+
+def test_metadata_unrelated_head_sha_still_rejected_with_pr_payload(tmp_path):
+    env = _pr_env(tmp_path)
+    arts = _pr_artifacts(env, "d" * 40)
+    probs = verify_trusted_run_metadata("linux", env, _metadata(env, artifacts=arts))
+    assert any("was built for commit" in p and "not the current commit" in p
+               for p in probs), probs
+
+
+def test_metadata_pr_head_sha_rejected_without_event_payload(tmp_path):
+    env = _pr_env(tmp_path, with_event=False)
+    arts = _pr_artifacts(env, _PR_HEAD_SHA)
+    probs = verify_trusted_run_metadata("linux", env, _metadata(env, artifacts=arts))
+    assert any("was built for commit" in p and "not the current commit" in p
+               for p in probs), probs
+
+
+def test_metadata_malformed_event_payload_fails_closed(tmp_path):
+    env = _pr_env(tmp_path, payload="malformed")
+    # PR head is NOT accepted on an unparseable payload ...
+    arts = _pr_artifacts(env, _PR_HEAD_SHA)
+    probs = verify_trusted_run_metadata("linux", env, _metadata(env, artifacts=arts))
+    assert any("was built for commit" in p for p in probs), probs
+    # ... while the genuine merge-commit head still passes untouched.
+    arts = _pr_artifacts(env, _PR_MERGE_SHA)
+    probs = verify_trusted_run_metadata("linux", env, _metadata(env, artifacts=arts))
+    assert probs == [], probs
