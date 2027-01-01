@@ -762,7 +762,7 @@ Tag your makes with **#NovalityStore** and **#KawaiiHalloweenSet** - We love see
 
 ## Axel the Axolotl
 
-> **US terms  ·  Advanced beginner  ·  2.5 - 3 hours**  —  Design Code NS 03
+> **US terms  ·  Advanced beginner  ·  2.5 - 3 hours**  —  Design Code NS-03
 
 A soft pink axolotl with six fluffy gills, a round head and a shell-edged paddle tail. Head, neck, body and tail are one continuous spiral - no neck seam to sew.
 
@@ -782,7 +782,7 @@ No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 7
 
 - Gill yarn: fuzzy / eyelash / fur yarn, dark pink, about 8 g. Essential: smooth worsted will not give fluffy gills, and the gills are the whole look.
 
-- Fin yarn: worsted #4, dark pink, about 3 g, smooth - so the shell edging stays crisp.
+- Fin yarn: worsted #4, dark pink, about 2 g - an estimate, about 4.5 yd (4 m) for both 5-scallop rows worked loosely; smooth, so the shell edging stays crisp.
 
 - Hook: 3.5 mm (US E/4) for a tight gauge so stuffing cannot show through.
 
@@ -792,7 +792,7 @@ No finished Axel has been shown by Novality Store to comply with ASTM F963, EN 7
 
 ## Gauge & size
 
-Gauge: 36 sc around measures about 52 mm across when stuffed (4.5 mm per stitch, 4.3 mm per round). Wider than 55 mm across? Drop to a 3.0 mm hook. Under 48 mm across? Go up to a 4.0 mm hook.
+Gauge: 36 sc around measures about 52 mm across when stuffed (4.5 mm per stitch, 4.3 mm per round) - this gauge is stated, not tested. Wider than 55 mm across? Drop to a 3.0 mm hook. Under 48 mm across? Go up to a 4.0 mm hook.
 
 ## Abbreviations (US terms)
 
@@ -920,17 +920,19 @@ If you prefer a rounded lobe, cinch the front loops of the opening first with a 
 
 ### 4. Tail fin - smooth dark pink
 
-With smooth dark pink yarn, join with a sl st at the tip end-closure corner. Working from the tip toward the body along the TEN marked surface anchors from Rnds 36 back to 27:
+The fin is two scalloped rows - a dorsal row along the marked top line and an underside row along a second marked line. Both rows are required: together they are the two halves of the paddle.
 
-- *Work 5 dc in the next marked anchor, then sl st in the next marked anchor. Repeat from * 4 more times - 5 scallops in total, using all 10 anchors. Remove each marker as you use it.
+**Dorsal row.** With smooth dark pink yarn, join with a sl st at the tip end-closure corner. Working from the tip toward the body along the TEN marked dorsal surface anchors from Rnds 36 back to 27:
+
+- *5 dc in next marked anchor, sl st in next marked anchor; repeat from * 4 more times. (5 scallops, using all 10 dorsal anchors. Remove each marker as you use it.)
 
 FO after the fifth anchoring sl st and weave in.
 
-Each scallop uses exactly 2 marked surface anchors, so five scallops use all 10 anchors. Do not hunt for an imaginary ridge or work into random side bars: the marked dorsal stitches are the path. Keep the final anchoring sl st close to the body junction; it lands on the R27 anchor.
+**Underside row (required).** Mark a second straight line of ten underside surface stitches (one per tail round), then work a second identical 5-scallop row there the same way; do not stretch the dorsal row around the tip. FO and weave in.
 
-Work the dc groups loosely so each scallop cups outward. For a fuller paddle, first mark a second straight line of ten underside surface stitches (one per tail round), then work a second identical 5-scallop row there; do not stretch the dorsal row around the tip.
+Each scallop uses exactly 2 marked surface anchors, so five scallops use all 10 anchors on that line. Do not hunt for an imaginary ridge or work into random side bars: the marked stitches are the path. Keep the final anchoring sl st close to the body junction; it lands on the R27 anchor.
 
-A note on fullness: five shells over ten rounds is meant to ruffle - the cupped, frilly edge is the look, not a mistake. If the scallops seem crowded, work the dc even more loosely, use half a hook size larger for the fin yarn only, or work 4 scallops on a shorter marked path.
+Work the dc groups loosely so each scallop cups outward. Five shells over ten rounds is meant to ruffle - the cupped, frilly edge is the look, not a mistake. If the scallops seem crowded, work the dc even more loosely or use half a hook size larger for the fin yarn only.
 
 ## Finishing & assembly
 
@@ -946,7 +948,9 @@ Arms: sew one arm to each side at R17-R18, about 6 stitches out from the centre 
 
 Feet: sew one foot to each side of the centre front at R24-R25, about 4 stitches out from centre, so Axel sits flat and upright.
 
-Before you sew - lay every component out and check: 1 body, 2 arms, 2 feet, 6 gills, 1 fin. Check each against the pattern before attaching anything.
+Fin: the tail fin is worked directly onto the tail at R27-R36 - dorsal row first, then the underside row - so it is not sewn on. Check both scallop rows lie along their marked lines before you weave in.
+
+Before you sew - lay every component out and check the 12 pieces: 1 body (head, body and tail in one), 2 arms, 2 feet, 6 gills, 1 fin. Check each against the pattern before attaching anything.
 
 ## Troubleshooting
 
@@ -972,7 +976,7 @@ Follow the labels for every yarn and component used, especially the fuzzy gill y
 
 ### Copyright & ownership
 
-This crochet pattern - including all instructions, stitch counts, photography and design elements - is the original work and intellectual property of Novality Store, designed by Novality Crochet Studio. Design Code NS 03.
+This crochet pattern - including all instructions, stitch counts, illustrations and design elements - is the original work and intellectual property of Novality Store, designed by Novality Crochet Studio. Design Code NS-03.
 
 © 2026 Novality Store. All rights reserved.
 
@@ -980,7 +984,7 @@ This pattern is licensed to the purchaser for personal use and for the small-bat
 
 ### You may
 
-Make as many finished axolotl plushies as you like for yourself, gifts, or charity. Sell physical finished items made from this pattern in small batches, in shops, markets and online, provided credit is given to “Novality Store”.
+Print one copy of this pattern for your own personal use. Make as many finished axolotl plushies as you like for yourself, gifts, or charity. Sell physical finished items made from this pattern in small batches, in shops, markets and online, provided credit is given to “Novality Store”.
 
 ### You may not
 
