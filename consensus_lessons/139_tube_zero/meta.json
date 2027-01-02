@@ -1,0 +1,30 @@
+{
+  "id": "139_tube_zero",
+  "date": "legacy",
+  "kind": "phrase",
+  "input": "wrong.txt",
+  "expected_result_file": "corrected.txt",
+  "root_cause": "lesson.txt (How block)",
+  "rule": "legacy-consensus (see How)",
+  "test": "tests/test_lessons_replay.py::test_lesson_replay",
+  "status": "legacy",
+  "approved_by": "pending human review (backfilled from measured behavior, 2026-12-11)",
+  "expected": {
+    "wrong": {
+      "legacy": "FAIL",
+      "canonical": "NEEDS_REVIEW",
+      "axioms": "NEEDS_REVIEW",
+      "web": "FAIL",
+      "cli": "FAIL",
+      "legacy_clean": false
+    },
+    "corrected": {
+      "legacy": "PASS",
+      "canonical": "NEEDS_REVIEW",
+      "axioms": "NEEDS_REVIEW",
+      "web": "NEEDS_REVIEW",
+      "cli": "NEEDS_REVIEW",
+      "legacy_clean": true
+    }
+  }
+}

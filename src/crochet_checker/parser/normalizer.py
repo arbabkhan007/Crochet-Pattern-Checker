@@ -241,11 +241,11 @@ def _normalize_round_table_lines(text: str) -> str:
     out_lines = []
     for line in text.split("\n"):
         stripped = line.strip()
-        # Bullet/enumeration packaging on the row ("• R1 | ...",
-        # "3) R3 ...") is stripped for matching; untouched lines below
-        # stillwritten verbatim.
+        # Bullet/enumeration/checkbox packaging on the row ("• R1 | ...",
+        # "3) R3 ...", "[ ] R1 ...") is stripped for matching; untouched
+        # lines below still written verbatim.
         stripped = re.sub(
-            r"^(?:[•\-*]\s*|\d{1,3}[.)]\s*)"
+            r"^(?:[•\-*]\s*|\d{1,3}[.)]\s*|\[[ xX]?\]\s*)"
             r"(?=(?:rnd|round|rounds|row|rows|r)\.?\s*\d+\b)",
             "",
             stripped,

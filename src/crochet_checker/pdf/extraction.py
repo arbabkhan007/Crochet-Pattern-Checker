@@ -159,6 +159,49 @@ def _extraction_unreliable(text: str, findings: list) -> bool:
     return False
 
 
+def _dropped_round_pieces(text: str) -> list[str]:
+    """Names of parsed pieces whose rounds the canonical translator drops.
+
+    The translator only executes segments that look like real pattern
+    pieces (``_segment_is_executable``); prose-only pieces synthesized
+    from wrapped text are rightly skipped. But a piece carrying real
+    round content — at least two numbered round/row items, at least one
+    with a written stitch total — that the translator refuses means the
+    extraction could not be segmented into checkable pieces: the PDF
+    must be reported NEEDS_REVIEW rather than passing on the remaining
+    pieces or failing on glued prose.
+    """
+    try:
+        from crochet_checker.parser.parser import CrochetParser
+        from crochet_checker.verification.engine import _segment_is_executable
+
+        parsed = CrochetParser().parse(text)
+    except Exception:
+        return []
+    dropped: list[str] = []
+    for piece in getattr(parsed, "pieces", None) or []:
+        rounds = list(getattr(piece, "rounds", []) or [])
+        rows = list(getattr(piece, "rows", []) or [])
+        items = rounds + rows
+        if not items or _segment_is_executable(rounds, rows):
+            continue
+        numbered = [
+            it
+            for it in items
+            if isinstance(
+                getattr(it, "round_number", getattr(it, "row_number", None)), int
+            )
+        ]
+        has_stated = any(
+            getattr(inst, "stated_stitch_count", None) is not None
+            for it in numbered
+            for inst in (getattr(it, "instructions", []) or [])
+        )
+        if len(numbered) >= 2 and has_stated:
+            dropped.append(str(getattr(piece, "name", "") or "piece"))
+    return dropped
+
+
 def verify_pdf(data: bytes, pid: str = "pdf-pattern") -> PdfVerificationResult:
     """Extract a PDF and run the canonical engine on the extracted text.
 
@@ -175,6 +218,39 @@ def verify_pdf(data: bytes, pid: str = "pdf-pattern") -> PdfVerificationResult:
     if extraction.status != "success":
         return PdfVerificationResult(extraction=extraction)
     trace: EngineTrace = verify_text(extraction.text, pid=pid)
+    dropped_pieces = _dropped_round_pieces(extraction.text)
+    if dropped_pieces:
+        return PdfVerificationResult(
+            extraction=extraction,
+            engine=trace.to_dict(),
+            engine_status="NEEDS_REVIEW",
+            note=(
+                "Extracted PDF text could not be segmented into checkable "
+                f"pieces: {', '.join(dropped_pieces)} carries numbered "
+                "rounds the verifier did not execute (page furniture or "
+                "wrapped prose was read as piece structure). Check the "
+                "pattern source text instead; extracted PDF text cannot "
+                "be verified reliably."
+            ),
+        )
+    if trace.status == "EXECUTION_ERROR":
+        # The canonical parser could not read the extracted text at all.
+        # For the PDF entry point that is an unreadable extraction, never
+        # a pattern error: report NEEDS_REVIEW with the trace attached.
+        # (verify_text itself still returns EXECUTION_ERROR for direct
+        # callers, where a malformed pattern must not pass silently.)
+        return PdfVerificationResult(
+            extraction=extraction,
+            engine=trace.to_dict(),
+            engine_status="NEEDS_REVIEW",
+            note=(
+                "Extracted PDF text could not be parsed into a checkable "
+                "pattern (the canonical engine reported EXECUTION_ERROR). "
+                "Check the pattern source text instead; extracted PDF "
+                "text the parser cannot read is never reported as a "
+                "pattern error."
+            ),
+        )
     if _extraction_unreliable(extraction.text, list(trace.findings or [])):
         return PdfVerificationResult(
             extraction=extraction,

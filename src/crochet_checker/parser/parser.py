@@ -1195,6 +1195,18 @@ class CrochetParser:
                 ParsedOperation(stitch_type=stitch, count=max(chain_n - 1, 0)),
             ]
             return
+        if any(op.into_stitch == "each_chain" for op in instruction.operations):
+            # "ch 36, sc in each ch across": the chain is the foundation the
+            # following stitches work into, exactly as in the ordinal form
+            # above. Without the marker every consumer counts the chain as
+            # producing 0 and the each-chain stitches as one.
+            instruction.operations = [
+                op.model_copy(update={"into_stitch": "foundation_chain"})
+                if op is chains[0]
+                else op
+                for op in instruction.operations
+            ]
+            return
         joined = any(
             op.into_stitch == "join" for op in instruction.operations
         ) or bool(re.search(r"\bjoin\b[^.;]*\bring\b", text, re.IGNORECASE))
@@ -2021,7 +2033,12 @@ def _is_title_piece_heading(bare: str, lines: list[str], index: int) -> bool:
     """
     if not bare or len(bare) > 64 or bare.endswith("."):
         return False
-    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9'&() /-]*:?$", bare):
+    # Numbered shop headings ("3. Gills - fuzzy dark pink") lose their
+    # markdown markers in PDF extraction; judge the name without the
+    # enumeration (the caller strips it from the piece name too).
+    enumerated = bool(re.match(r"^\d+\s*[.)]\s*", bare.strip()))
+    bare = re.sub(r"^\d+\s*[.)]\s*", "", bare.strip())
+    if not bare or not re.match(r"^[A-Za-z0-9][A-Za-z0-9'&(), /-]*:?$", bare):
         return False
     words = {word.lower() for word in re.findall(r"[A-Za-z]+", bare)}
     if words & _TITLE_HEADING_STITCH_WORDS:
@@ -2030,7 +2047,19 @@ def _is_title_piece_heading(bare: str, lines: list[str], index: int) -> bool:
         following = following.strip()
         if not following:
             continue
-        return bool(_ROUND_HEADER_START_RE.match(following))
+        if _ROUND_HEADER_START_RE.match(following):
+            return True
+        # A numbered title with a colour descriptor or a make note is a
+        # piece heading even when the piece is prose-only surface work
+        # ("4. Tail fin - smooth dark pink" followed by instructions in
+        # sentences, not rounds); without the split its prose glues
+        # onto the previous piece's last round. Numbered prose list
+        # items carry none of these markers and are already excluded
+        # by the stitch-vocabulary / sentence-ending checks above.
+        return bool(
+            enumerated
+            and (" - " in bare or re.search(r"\(make\s+\d+", bare, re.IGNORECASE))
+        )
     return False
 
 
@@ -2082,7 +2111,7 @@ def detect_pattern_pieces(text: str) -> list[dict]:
             core,
         )
         made = re.match(
-            '^([A-Z][A-Za-z][A-Za-z\\s,/&]*?)\\s*\\(make\\s+(\\d+)\\)\\s*:?\\s*$',
+            '^(?:\\d+\\s*[.)]\\s*)?([A-Z][A-Za-z][A-Za-z\\s,/&-]*?)\\s*\\(make\\s+(\\d+)[^)]*\\)\\s*:?\\s*$',
             line_stripped,
         )
 
@@ -2109,19 +2138,35 @@ def detect_pattern_pieces(text: str) -> list[dict]:
                     name = f"Piece {name}"
                 make_count = int(make_hint.group(1)) if make_hint else 1
             else:
-                match = caps if caps is not None else made
-                if match is None:
-                    bare = line_stripped.strip("*_").strip()
-                    if not _is_title_piece_heading(bare, lines, i):
-                        continue
-                    name = _piece_heading_core(bare)
-                    make_count = 1
+                instr = re.match(
+                    r"^instructions?\s+\d+\s*[-\u2013\u2014:]\s*(.+?)\s*(?:\([^)]*\))?\s*:?\s*$",
+                    line_stripped,
+                    re.IGNORECASE,
+                )
+                if instr:
+                    # Numbered shop heading ("Instructions 3 - Gills
+                    # (Fuzzy Dark Pink, Make 6)"): PDF extraction drops the
+                    # markdown heading markers these patterns use, so
+                    # without this rule the piece's rounds (and the prose
+                    # after them) glue onto the previous piece.
+                    name = instr.group(1).strip(" :")
+                    make_count = int(make_hint.group(1)) if make_hint else 1
                 else:
-                    name = match.group(1).strip()
-                    if match is caps and make_hint:
-                        make_count = int(make_hint.group(1))
+                    match = caps if caps is not None else made
+                    if match is None:
+                        bare = line_stripped.strip("*_").strip()
+                        if not _is_title_piece_heading(bare, lines, i):
+                            continue
+                        name = _piece_heading_core(
+                            re.sub(r"^\d+\s*[.)]\s*", "", bare)
+                        ).strip(" :")
+                        make_count = int(make_hint.group(1)) if make_hint else 1
                     else:
-                        make_count = int(match.group(2)) if match.group(2) else 1
+                        name = match.group(1).strip()
+                        if match is caps and make_hint:
+                            make_count = int(make_hint.group(1))
+                        else:
+                            make_count = int(match.group(2)) if match.group(2) else 1
 
         if (
             name.upper() in non_piece_words

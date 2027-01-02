@@ -567,12 +567,33 @@ def _round_counts(text: str):
                     total += _produced_with_context(instruction, available)
                     if any(
                         getattr(op, "into_stitch", None)
-                        in ("each_stitch_around", "each_stitch_across", "remaining")
+                        in (
+                            "each_stitch_around",
+                            "each_stitch_across",
+                            "each_chain",
+                            "remaining",
+                        )
                         for op in getattr(instruction, "operations", []) or []
                     ):
                         available = 0
                     elif available is not None:
                         available -= instruction.total_stitches_consumed
+                if previous is None and total == 0:
+                    # Standalone foundation chain ("Foundation: ch 36"):
+                    # it seeds the count the next round works into.
+                    _ops = [
+                        op
+                        for instruction in getattr(item, "instructions", []) or []
+                        for op in (getattr(instruction, "operations", []) or [])
+                    ]
+                    if _ops and all(
+                        getattr(getattr(op, "stitch_type", None), "value", "")
+                        == "chain"
+                        for op in _ops
+                    ):
+                        total = sum(
+                            int(getattr(op, "count", 0) or 0) for op in _ops
+                        )
                 last_count_key, last_count_total = count_key, total
             kind = "Round" if hasattr(item, "round_number") else "Row"
             source = getattr(item, "source_text", "") or ""
@@ -616,12 +637,26 @@ def _round_bodies(text: str):
             for instruction in item.instructions:
                 total += _produced_with_context(instruction, available)
                 if any(
-                    getattr(op, "into_stitch", None) in ("each_stitch_around", "each_stitch_across", "remaining")
+                    getattr(op, "into_stitch", None) in ("each_stitch_around", "each_stitch_across", "each_chain", "remaining")
                     for op in instruction.operations
                 ):
                     available = 0
                 elif available is not None:
                     available -= instruction.total_stitches_consumed
+            if previous is None and total == 0:
+                # Standalone foundation chain ("Foundation: ch 36"): it
+                # seeds the count the next round works into.
+                _ops = [
+                    op
+                    for instruction in item.instructions
+                    for op in (instruction.operations or [])
+                ]
+                if _ops and all(
+                    getattr(getattr(op, "stitch_type", None), "value", "")
+                    == "chain"
+                    for op in _ops
+                ):
+                    total = sum(int(getattr(op, "count", 0) or 0) for op in _ops)
             last_body_key, last_body_total = body_key, total
             previous = total
 

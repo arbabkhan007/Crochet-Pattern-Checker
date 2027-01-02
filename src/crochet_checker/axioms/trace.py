@@ -17,7 +17,47 @@ from ..model.stitch import STITCH_CONSUMPTION, STITCH_PRODUCTION
 from .types import PatternTrace, PieceTrace, TraceStep
 
 # Operations whose target resolves to "all remaining base loops".
-_CONTEXT_TARGETS = ("each_stitch_around", "each_stitch_across", "remaining")
+_CONTEXT_TARGETS = (
+    "each_stitch_around",
+    "each_stitch_across",
+    "each_chain",
+    "remaining",
+)
+
+_HOOK_ORDINAL_WORDS = {
+    "first": 1,
+    "second": 2,
+    "third": 3,
+    "fourth": 4,
+    "fifth": 5,
+    "sixth": 6,
+    "seventh": 7,
+    "eighth": 8,
+    "ninth": 9,
+    "tenth": 10,
+    "eleventh": 11,
+    "twelfth": 12,
+}
+
+
+def _hook_skip(source: str) -> int:
+    """Chains skipped to reach an ordinal target ("in 4th ch from hook" -> 3)."""
+    match = re.search(
+        r"\b(\d+)(?:st|nd|rd|th)\s+(?:ch|chain)\s+from\s+hook\b",
+        source,
+        re.IGNORECASE,
+    )
+    if match:
+        return max(int(match.group(1)) - 1, 0)
+    match = re.search(
+        r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+        r"eleventh|twelfth)\s+(?:ch|chain)\s+from\s+hook\b",
+        source,
+        re.IGNORECASE,
+    )
+    if match:
+        return _HOOK_ORDINAL_WORDS[match.group(1).lower()] - 1
+    return 0
 
 _MAGIC = {"magic_ring"}
 _FOUNDATION_TARGETS = {"foundation", "foundation_chain", "join"}
@@ -173,6 +213,13 @@ def _expand(instructions: Iterable, prev: int | None, foundation_context: bool =
                 # made here are the new count; they consume no previous base loop.
                 produced += count
                 remaining = count
+                continue
+            if target == "foundation_chain":
+                # The chain establishes the working sites for following
+                # each-chain stitches ("ch 36, sc in each ch across"),
+                # minus any chains skipped to an ordinal starting point
+                # ("sc in 2nd ch from hook" leaves 19 of 20 chains).
+                remaining = max(count - _hook_skip(_src), 0)
                 continue
             if target in _FOUNDATION_TARGETS:
                 continue

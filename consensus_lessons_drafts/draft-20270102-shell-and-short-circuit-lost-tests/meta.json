@@ -1,0 +1,16 @@
+{
+  "id": "draft-20270102-shell-and-short-circuit-lost-tests",
+  "date": "2027-01-02",
+  "kind": "unclassified",
+  "input": "wrong.txt",
+  "expected_result_file": "corrected.txt",
+  "root_cause": "lesson.txt (How block)",
+  "rule": "",
+  "test": "tests/test_lessons_replay.py::test_lesson_replay",
+  "status": "draft",
+  "approved_by": null,
+  "expected": {
+    "wrong": {},
+    "corrected": {}
+  }
+}

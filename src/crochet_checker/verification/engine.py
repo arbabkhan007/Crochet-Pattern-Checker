@@ -477,6 +477,42 @@ def _evaluate_axioms(trace: EngineTrace, summaries: list[dict], pattern: Pattern
     return results
 
 
+def _has_round_structure(text: str) -> bool:
+    """True when the text carries round/piece structure the translator can
+    engage with: natural Round/Row headers, table rows, a Foundation line,
+    DSL headers or PIECE lines. Empty, gibberish and prose-only text has
+    none of these, so it is unreadable input rather than a malformed
+    pattern."""
+    from ..parser.grammar import is_row_header
+    from .parser import _HEADER_RE, _PIECE_RE
+
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        if _HEADER_RE.match(ln) or _PIECE_RE.match(ln):
+            return True
+        if is_row_header(ln)[0]:
+            return True
+        if re.match(r"^\|\s*(?:R\d+|Round|Row|Rnd|Found\.?)\b", ln, re.IGNORECASE):
+            return True
+        if re.match(r"^Foundation\b", ln, re.IGNORECASE):
+            return True
+    return False
+
+
+def _needs_review_trace(pid: str) -> EngineTrace:
+    """Trace for unreadable input: nothing countable was read, so nothing
+    was verified. NEEDS_REVIEW, never a false pass or a pattern error."""
+    return EngineTrace(
+        pattern_id=pid, status=Status.NEEDS_REVIEW.value, starting_count=0, ending_count=0,
+        findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
+                          severity="warning",
+                          message="No countable rounds could be read from the input; nothing was verified.",
+                          root_cause_ids=[pid])],
+    )
+
+
 def _looks_like_dsl(text: str) -> bool:
     """True when most content lines are canonical DSL headers. Such text is
     held to the strict DSL parser (a malformed DSL pattern is an error, never
@@ -622,6 +658,14 @@ def _inst_is_prose(inst, foundation_context: bool = False) -> bool:
         return True
     if getattr(inst, "stated_stitch_count", None) is not None:
         return False
+    if re.match(r"\s*repeat\b", src, re.IGNORECASE) and not re.search(
+        r"\baround\b", src, re.IGNORECASE
+    ):
+        # A wrapped-prose fragment ("repeat from * 4 more times (5
+        # scallops in total, using all") is not a round repeat: genuine
+        # repeat-from instructions tile around the round or carry a
+        # stated total (handled above).
+        return True
     if _INST_START_RE.match(src) or _EACH_RE.search(src):
         return False
     if _STATED_AT_END_RE.search(src):
@@ -643,7 +687,22 @@ def _segment_is_executable(rounds, rows) -> bool:
     items = list(rounds or []) + list(rows or [])
     if not items:
         return False
+    # PDF glue can head a real piece with a non-round line (abbreviations
+    # row, page header) synthesized as a numbered item before the real
+    # Round 1. Judge the piece by its first genuine round/row item (or
+    # foundation item) instead of the glue; pieces with no genuine item
+    # keep the first-item checks below (prose pieces stay excluded).
     first = items[0]
+    for _candidate in items:
+        _src_c = str(getattr(_candidate, "source_text", "") or "")
+        if _is_foundation_item(_candidate) or re.match(
+            r"\s*(?:[•\-*]\s*|\d{1,3}[.)]\s*|\[[ xX]?\]\s*)?"
+            r"(?:round|rnd|row|rows|r)\.?\s*\d+\b",
+            _src_c,
+            re.IGNORECASE,
+        ):
+            first = _candidate
+            break
     num = getattr(first, "round_number", None)
     if num is None:
         num = getattr(first, "row_number", None)
@@ -742,6 +801,7 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
     """
     try:
         from crochet_checker.parser import CrochetParser
+        from crochet_checker.parser.grammar import is_row_header
 
         parsed = CrochetParser().parse(text)
     except Exception as exc:
@@ -806,6 +866,38 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
             [(r, True) for r in rounds] + [(r, False) for r in rows])
         if not items:
             continue
+        # PDF glue can head a piece with a non-round line (an abbreviations
+        # row, a page header) synthesized as a numbered item before the
+        # real Round 1. It carries no stated count and no foundation
+        # anchor, so executing it only underflows the empty working set.
+        # Skip leading items until the first genuine round/row header or
+        # foundation item; an unnumbered genuine opener (stated count or
+        # magic ring) is never skipped.
+        while len(items) > 1:
+            _first = items[0][0]
+            if _is_foundation_item(_first):
+                break
+            _hdr0, *_ = is_row_header(str(getattr(_first, "source_text", "") or ""))
+            if _hdr0:
+                break
+            if any(
+                getattr(_i0, "stated_stitch_count", None) is not None
+                or any(
+                    _stitch_value(_o0) == "magic_ring"
+                    or (
+                        _stitch_value(_o0) == "chain"
+                        and int(getattr(_o0, "count", 0) or 0) >= 2
+                    )
+                    for _o0 in (getattr(_i0, "operations", []) or [])
+                )
+                for _i0 in (getattr(_first, "instructions", []) or [])
+            ):
+                break
+            _nxt = items[1][0]
+            _nhdr, *_ = is_row_header(str(getattr(_nxt, "source_text", "") or ""))
+            if not _nhdr and not _is_foundation_item(_nxt):
+                break
+            items = items[1:]
         pkey = seg_key(name)
         preamble_n = 0
         if preamble is not None and not emitted_any:
@@ -901,6 +993,23 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                 for _ in range(count):
                     emit(cname, {}, cons=cons, prod=prod)
 
+            def _produced_of(op_list):
+                """Stitches a plain operation list produces (no consumption)."""
+                total = 0
+                for _o in op_list:
+                    _st = str(getattr(getattr(_o, "stitch_type", None), "value", ""))
+                    _cnt = max(0, int(getattr(_o, "count", 1) or 0))
+                    if _st == "skip":
+                        continue
+                    if str(getattr(_o, "into_stitch", "") or "") == "next_multi":
+                        total += _cnt
+                        continue
+                    _cname = _CANON_OP.get(_st)
+                    if _cname is None:
+                        continue
+                    total += _cnt * _CANON_CP.get(_cname, (0, 0))[1]
+                return total
+
             def emit_foundation_chain(n, _rid=rid, _is_round=is_round, _piece=pkey):
                 # Emit a foundation chain as its own foundation round (the
                 # executor's piece-start round establishes the working set;
@@ -953,8 +1062,32 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     continue
                 ops = list(getattr(inst, "operations", []) or [])
                 repeat_unit = getattr(inst, "repeat_unit", None)
+                # A piece whose first round carries no foundation anchor at
+                # all ("Round 1: 36 sc (36)") declares its own base: the
+                # legacy validator and the axiom engine both accept the
+                # round as foundation-establishing, so the engine must not
+                # report a stitch underflow against an empty working set.
+                # The instruction's production becomes one foundation step
+                # (as in the magic-ring branch below); the declared-total
+                # check still compares it against the written count, and
+                # later rounds consume from it normally.
+                _declared_base = (
+                    piece_start
+                    and seg_first
+                    and foundation_round is None
+                    and sim_available == 0
+                    and produced == 0
+                )
                 if (getattr(inst, "is_repeat_block", False) and repeat_unit
                         and getattr(inst, "repeat_count", None)):
+                    if _declared_base and all(
+                        _stitch_value(o) not in ("chain", "turning_chain", "magic_ring")
+                        for o in repeat_unit
+                    ):
+                        _rep_n = int(inst.repeat_count) * _produced_of(repeat_unit)
+                        if _rep_n >= 1:
+                            emit("mr", {"n": _rep_n}, cons=0, prod=_rep_n)
+                            continue
                     for _ in range(int(inst.repeat_count)):
                         for op in repeat_unit:
                             emit_op(op)
@@ -1075,6 +1208,21 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                                     for _ in range(op_count):
                                         emit(cname, {}, cons=cons, prod=prod)
                     continue
+                if _declared_base and ops and all(
+                    _stitch_value(o) not in ("chain", "turning_chain", "magic_ring")
+                    and not (
+                        _stitch_value(o) == "slip_stitch"
+                        and str(getattr(o, "into_stitch", "") or "") == "join"
+                    )
+                    for o in ops
+                ):
+                    # Plain worked stitches only: instructions carrying a
+                    # chain, magic ring or joining slip stitch keep their
+                    # existing foundation handling in the generic loop.
+                    _base_n = _produced_of(ops)
+                    if _base_n >= 1:
+                        emit("mr", {"n": _base_n}, cons=0, prod=_base_n)
+                        continue
                 turning = bool(_TURN_RE.search(src)) or bool(
                     re.search(r",\s*ch\s+\d+\s*,\s*turn\b", src, re.IGNORECASE))
                 for op_idx, op in enumerate(ops):
@@ -1146,6 +1294,13 @@ def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
             try:
                 translated = _translate_natural_pattern(text, pid)
             except ParseError as limit_exc:
+                if not _has_round_structure(text):
+                    # Unreadable input (empty / gibberish / prose-only): there
+                    # is nothing to verify, so the honest status is
+                    # NEEDS_REVIEW, never a parse-error masquerading as a
+                    # pattern failure. Pattern-shaped text keeps the
+                    # EXECUTION_ERROR contract above.
+                    return _needs_review_trace(pid)
                 return EngineTrace(
                     pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
                     findings=[Finding(finding_id="F000", source_location=pid, rule_id="parse",
@@ -1153,6 +1308,10 @@ def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
                                       root_cause_ids=[pid])],
                 )
         if translated is None:
+            if not _has_round_structure(text):
+                # Neither DSL nor natural pattern structure: unreadable
+                # input is NEEDS_REVIEW, not a pattern failure.
+                return _needs_review_trace(pid)
             # Axiom A11: parser failure must not become a false success.
             return EngineTrace(
                 pattern_id=pid, status=Status.EXECUTION_ERROR.value, starting_count=0, ending_count=0,
@@ -1160,5 +1319,10 @@ def verify_text(text: str, pid: str = "pattern") -> EngineTrace:
                                   severity="error", message=f"Parse failure: {exc}",
                                   root_cause_ids=[pid])],
             )
-        return execute_pattern(translated)
+        trace = execute_pattern(translated)
+        if trace.status == Status.EXECUTION_ERROR.value and not _has_round_structure(text):
+            # The translator engaged but read nothing countable (empty /
+            # gibberish / prose-only input): NEEDS_REVIEW, not an error.
+            return _needs_review_trace(pid)
+        return trace
     return execute_pattern(pattern)

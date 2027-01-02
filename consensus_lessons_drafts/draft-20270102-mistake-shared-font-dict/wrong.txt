@@ -1,0 +1,13 @@
+Builder mistake found while adding the NS-17 CJK glyph fix (Part 3):
+a pattern containing a character from a fallback font used only
+mid-document (羊 on page 3) built a PDF where the glyph extracted
+as \x01 / dropped. Root cause: ReportLab shares one /Resources
+(/Font) dictionary across pages, and _strip_unused_fonts deleted
+"unused" fonts page by page — processing page 1 removed the CJK
+font everywhere. My replacement of that function also dropped its
+local ContentStream import (NameError, caught by the builder tests).
+Secondary slips: main_counts lowercased the piece heading used as
+the chart title, and a test asserted extracted text on one line
+when extraction wraps. Fixed by unioning used-font names over all
+pages sharing a font dictionary before deleting anything, plus a
+postflight missing-glyph check. Full record in the draft lesson.

@@ -110,17 +110,23 @@ def check(pattern_file, strict, output_json, verbose):
             )
             prev = dc
         console.print()
-    report = validate_pattern(pattern, strict=strict)
+    from crochet_checker.validation.validator import apply_empty_pattern_verdict
+    report = apply_empty_pattern_verdict(validate_pattern(pattern, strict=strict))
     from .verification.limits import purchase_blockers, skipped_line, unread_notes
 
     notes = list(dict.fromkeys([*report.not_checked, *unread_notes(text)]))
     # One reconciled headline status (see _combined_status): the canonical
     # line above stays visible, but the report status must not contradict it.
     combined_status = _combined_status(str(report.overall_status), str(canonical.status))
+    from crochet_checker.verification.verdict import shared_verdict
+    shared = shared_verdict(text, report=report, canonical=canonical)
     if output_json:
         payload = report.to_dict()
         payload["legacy_status"] = str(report.overall_status)
         payload["combined_status"] = combined_status
+        payload["verdict"] = shared["verdict"]
+        payload["engines"] = shared["engines"]
+        payload["engines_agree"] = shared["engines_agree"]
         payload["not_checked"] = notes
         payload["not_a_purchase"] = purchase_blockers()
         payload["not_run"] = skipped_line()
@@ -139,6 +145,7 @@ def check(pattern_file, strict, output_json, verbose):
             # No numeric score beside a needs-review headline (the legacy
             # score was computed for a pass the canonical engine disputes).
             display_report.score = None
+    console.print(f"[bold]Verdict (all engines):[/bold] {shared['verdict']}")
     _display(display_report, verbose)
     if notes:
         console.print("\n[bold]Not checked[/bold]")
@@ -150,6 +157,91 @@ def check(pattern_file, strict, output_json, verbose):
     console.print(f"\n[dim]{skipped_line()}[/dim]")
     if not report.valid or report.errors:
         sys.exit(1)
+
+
+def _find_lessons_root() -> Path:
+    """Nearest ancestor (including cwd) holding consensus_lessons/, else cwd."""
+    here = Path.cwd().resolve()
+    for parent in (here, *here.parents):
+        if (parent / "consensus_lessons").is_dir():
+            return parent
+    return here
+
+
+@cli.command("report-mistake")
+@click.argument("pattern_file", type=click.Path(exists=True))
+@click.option(
+    "--root",
+    type=click.Path(file_okay=False),
+    default=None,
+    help="Repository root holding consensus_lessons/ (default: search upward from cwd).",
+)
+@click.option("--slug", default=None, help="Draft id slug (default: from the file name).")
+def report_mistake(pattern_file, root, slug):
+    """Draft a lesson record from a mistake example file.
+
+    Writes ONLY a new unapproved draft under consensus_lessons_drafts/.
+    A draft never changes checker behavior: a person must supply the
+    corrected text, root cause and rule, set status/approved_by, and
+    move the folder into consensus_lessons/ before CI replays it. This
+    command never edits checker rules, expected answers or tests.
+    """
+    import datetime as _dt
+    import json as _json
+    import re as _re
+
+    try:
+        source_text = Path(pattern_file).read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise click.ClickException("could not read the file as UTF-8 text") from exc
+
+    base = Path(root) if root else _find_lessons_root()
+    drafts = base / "consensus_lessons_drafts"
+    drafts.mkdir(parents=True, exist_ok=True)
+
+    raw_slug = slug or Path(pattern_file).stem
+    clean_slug = _re.sub(r"[^a-z0-9]+", "-", raw_slug.lower()).strip("-") or "mistake"
+    today = _dt.date.today().isoformat()
+    stamp = today.replace("-", "")
+    record_id = f"draft-{stamp}-{clean_slug}"
+    folder = drafts / record_id
+    suffix = 2
+    while folder.exists():
+        record_id = f"draft-{stamp}-{clean_slug}-{suffix}"
+        folder = drafts / record_id
+        suffix += 1
+    folder.mkdir(parents=True)
+
+    (folder / "wrong.txt").write_text(source_text, encoding="utf-8")
+    (folder / "corrected.txt").write_text(
+        "# TODO (human): write the corrected counterpart here.\n", encoding="utf-8"
+    )
+    (folder / "lesson.txt").write_text(
+        "TODO: lesson title\n\n"
+        "How: TODO root cause — why the wrong result happened.\n\n"
+        "What: TODO wrong result vs expected result.\n",
+        encoding="utf-8",
+    )
+    meta = {
+        "id": record_id,
+        "date": today,
+        "kind": "unclassified",
+        "input": "wrong.txt",
+        "expected_result_file": "corrected.txt",
+        "root_cause": "lesson.txt (How block)",
+        "rule": "",
+        "test": "tests/test_lessons_replay.py::test_lesson_replay",
+        "status": "draft",
+        "approved_by": None,
+        "expected": {"wrong": {}, "corrected": {}},
+    }
+    (folder / "meta.json").write_text(
+        _json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+    )
+    click.echo(f"Draft lesson recorded at {folder}")
+    click.echo("Next steps (human): fill corrected.txt, lesson.txt How/What and meta rule;")
+    click.echo('set status to "approved" with your name in approved_by, then move the folder')
+    click.echo("into consensus_lessons/ so CI replays it.")
 
 
 @cli.command("render")
@@ -1107,10 +1199,12 @@ def main():
 
     try:
         cli()
-    except ParseError as exc:
-        # Resource-limit and malformed-pattern errors are user input
-        # problems, not crashes: one line, nonzero exit, no traceback.
-        message = str(exc).splitlines()[0] if str(exc) else "could not parse pattern"
+    except (ParseError, UnicodeDecodeError, OSError) as exc:
+        # Resource-limit, malformed-pattern and unreadable-input errors
+        # are user input problems, not crashes: one line, nonzero exit,
+        # no traceback. (A binary file used to dump a full traceback
+        # from the UTF-8 decoder.)
+        message = str(exc).splitlines()[0] if str(exc) else "could not read pattern"
         click.echo(f"Error: {message}", err=True)
         sys.exit(1)
 

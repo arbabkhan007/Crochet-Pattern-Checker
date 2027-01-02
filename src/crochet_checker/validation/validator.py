@@ -252,8 +252,8 @@ class PatternValidator:
                         foundation_chain = None
                     previous_loops = counted
                     stitch_counts[(piece_name, round_idx)] = counted
-                    total_stitches += counted
-                    prev_count = counted
+                    total_stitches += counted or 0
+                    prev_count = counted or 0
                     continue
                 # Initialize state machine for this round
                 if round_idx == 1:
@@ -395,8 +395,14 @@ class PatternValidator:
             )
         return None
 
-    def _loops_after_round(self, raw_text: str, previous) -> int:
-        """Stitches the next round can work into."""
+    def _loops_after_round(self, raw_text: str, previous) -> int | None:
+        """Stitches the next round can work into.
+
+        Returns None when the base this round works into is not visible to
+        this pass (a context instruction such as "sc in each ch across"
+        whose foundation line the AST does not carry as a round): the
+        produced count is then unknown, not the raw operation count.
+        """
         instructions = self._parsed_round_instructions(raw_text) or []
         ops = [op for instruction in instructions for op in instruction.operations]
         if ops and all(
@@ -406,6 +412,8 @@ class PatternValidator:
         total = 0
         available = previous
         for instruction in instructions:
+            if available is None and _needs_previous_round(instruction):
+                return None
             total += _produced_with_context(instruction, available)
             if _needs_previous_round(instruction):
                 available = 0
@@ -1329,6 +1337,30 @@ def validate_pattern(pattern_input: Any, strict: bool = False) -> ValidationRepo
                     if message not in warnings:
                         warnings.append(message)
                         warning_locations[message] = f"Row {number}"
+                if (
+                    not round_unverified
+                    and previous is None
+                    and produced_this_round == 0
+                ):
+                    # A standalone foundation chain ("Foundation: ch 36")
+                    # works no stitches into the round; it seeds the count
+                    # the next round works into. Chain operations produce
+                    # 0 in the per-instruction accounting, so without this
+                    # the following round is judged against 0 stitches.
+                    # Mirrors the execution trace's bare-chain convention.
+                    _item_ops = [
+                        op
+                        for instruction in item.instructions
+                        for op in (instruction.operations or [])
+                    ]
+                    if _item_ops and all(
+                        getattr(getattr(op, "stitch_type", None), "value", "")
+                        == "chain"
+                        for op in _item_ops
+                    ):
+                        produced_this_round = sum(
+                            int(getattr(op, "count", 0) or 0) for op in _item_ops
+                        )
                 previous = None if round_unverified else produced_this_round
                 previous_number = number
                 previous_kind = item_kind

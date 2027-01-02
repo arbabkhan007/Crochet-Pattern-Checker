@@ -1,0 +1,14 @@
+Shell && short-circuit silently dropped a test append
+
+How: A chained command `python edit.py && cat >> tests.py <<EOF ... pytest`
+stopped at the first step when the edit anchor assert failed (exit 1), so
+the heredoc append of the F3 parity tests never ran. The follow-up pytest
+run still passed because it executed the previously committed tests, and
+the commit message claimed parity coverage that did not exist. Caught only
+by counting collected tests (9 collected vs 13 expected).
+
+What: Wrong result — shared-verdict web/CLI parity was reported verified
+while test_web_cli_and_shared_verdict_agree was absent from the suite.
+Expected result — after any multi-step shell sequence, verify each step's
+effect independently (test counts, file greps) instead of trusting a green
+tail line; never chain a test-file append behind an unrelated edit with &&.

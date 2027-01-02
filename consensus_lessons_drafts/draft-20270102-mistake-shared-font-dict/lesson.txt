@@ -1,0 +1,23 @@
+Shared font resources must be stripped by union, not per page
+
+How: While adding a CJK fallback font for NS-17's 羊 (Part 3, 2026-12-11
+task), the built PDF dropped the glyph (extracted as \x01). Root cause:
+ReportLab shares one /Resources (/Font) dictionary across all pages, and
+the builder's _strip_unused_fonts deleted "unused" font resources page
+by page — processing page 1 deleted the CJK font that is first used on
+page 3, everywhere. Coverage checks (charToGlyph) said the glyph was
+covered, but the font resource did not survive finalization. Two smaller
+slips rode along: the replacement function dropped the old local
+ContentStream import (NameError; caught by running the builder tests
+before committing), and main_counts had lowercased the piece heading
+later reused as the chart title, so the title rendered lowercase.
+
+What: Wrong result — a mid-document-only fallback font vanishes from the
+finished PDF and its glyphs extract as control characters. Expected —
+every font used on any page survives; unused-font stripping unions the
+used resource names over all pages sharing a font dictionary before
+deleting, and postflight fails the build if extracted text contains
+missing-glyph characters. Rule for a human approver to ratify: after
+replacing a function, re-check its local imports and run the full
+builder test file before committing; verify glyphs in the finished PDF
+extraction, not just in font coverage tables.

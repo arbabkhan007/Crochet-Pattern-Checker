@@ -202,6 +202,8 @@ async def check_pattern(request: CheckRequest):
         pattern = parse_pattern(request.pattern_text)
         report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
+        from ..verification.verdict import shared_verdict
+        shared = shared_verdict(request.pattern_text, report=report)
         return {
             "status": report.overall_status,
             "score": report.score,
@@ -216,6 +218,9 @@ async def check_pattern(request: CheckRequest):
             "max_stitches": m.max_stitch_count,
             "max_diameter_inches": round(m.max_diameter_inches, 2),
             "total_height_inches": round(m.total_height_inches, 2),
+            "verdict": shared["verdict"],
+            "engines": shared["engines"],
+            "engines_agree": shared["engines_agree"],
         }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -248,7 +253,9 @@ async def import_url(request: ImportUrlRequest):
 @app.post("/api/upload")
 async def upload_pattern(file: UploadFile = File(...)):
     try:
-        content = await file.read()
+        # Bounded read: never pull an unbounded upload into memory just to
+        # reject it. One byte past the ceiling is enough to decide.
+        content = await file.read(200_001)
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read file") from None
     # Same ceiling as /api/check's pattern_text limit: huge uploads are
@@ -263,6 +270,8 @@ async def upload_pattern(file: UploadFile = File(...)):
         pattern = parse_pattern(text)
         report = apply_empty_pattern_verdict(validate_pattern(pattern))
         m = measure_pattern(pattern)
+        from ..verification.verdict import shared_verdict
+        shared = shared_verdict(text, report=report)
         return {
             "status": report.overall_status,
             "score": report.score,
@@ -277,6 +286,9 @@ async def upload_pattern(file: UploadFile = File(...)):
             "max_stitches": m.max_stitch_count,
             "max_diameter_inches": round(m.max_diameter_inches, 2),
             "total_height_inches": round(m.total_height_inches, 2),
+            "verdict": shared["verdict"],
+            "engines": shared["engines"],
+            "engines_agree": shared["engines_agree"],
         }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -435,7 +447,10 @@ async def verify_pattern_axioms_endpoint(request: VerifyRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-    return proof.to_dict()
+    from ..verification.verdict import axiom_verdict
+    body = proof.to_dict()
+    body["verdict"] = axiom_verdict(proof.status)
+    return body
 
 
 class BatchPatternItem(BaseModel):
@@ -456,6 +471,7 @@ async def verify_batch(request: BatchVerifyRequest):
     against the in-process API and every other entry point.
     """
     from ..verification.engine import verify_text
+    from ..verification.verdict import canonical_verdict
 
     results = []
     for item in request.patterns:
@@ -464,6 +480,7 @@ async def verify_batch(request: BatchVerifyRequest):
             results.append({
                 "id": item.id,
                 "engine_status": trace.status,
+                "verdict": canonical_verdict(trace.status),
                 "engine_trace": trace.to_dict(),
                 "error": None,
             })
@@ -471,6 +488,7 @@ async def verify_batch(request: BatchVerifyRequest):
             results.append({
                 "id": item.id,
                 "engine_status": "EXECUTION_ERROR",
+                "verdict": "NEEDS_REVIEW",
                 "engine_trace": None,
                 "error": f"{type(exc).__name__}: {exc}",
             })

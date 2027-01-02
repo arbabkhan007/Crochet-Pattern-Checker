@@ -240,9 +240,20 @@ def test_execute_skip_consumes_without_producing():
     assert trace.ending_count == 4
 
 
-def test_verify_text_unparseable_text_is_execution_error():
+def test_verify_text_unparseable_text_is_needs_review():
+    # Work-order item 9: unreadable input returns NEEDS_REVIEW, never a
+    # false ERROR.  This replaces the pre-F2 EXECUTION_ERROR expectation
+    # (the 'parse' finding is unchanged); pattern-shaped failures still
+    # return EXECUTION_ERROR — see the companion test below.
     from crochet_checker.verification.engine import verify_text
 
     trace = verify_text("just some prose\nwith no instructions at all\n")
-    assert trace.status == "EXECUTION_ERROR"
+    assert trace.status == "NEEDS_REVIEW"
     assert trace.findings[0].rule_id == "parse"
+
+
+def test_verify_text_pattern_shaped_failure_is_execution_error():
+    from crochet_checker.verification.engine import verify_text
+
+    trace = verify_text("Round 1: (sc) x 999999999 (6)\n")
+    assert trace.status == "EXECUTION_ERROR"

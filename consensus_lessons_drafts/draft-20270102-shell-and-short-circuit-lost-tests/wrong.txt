@@ -1,0 +1,3 @@
+python /tmp/apply_f3.py && cat >> tests/test_part2_entrypoint_verdicts.py <<EOF
+[F3 shared-verdict parity tests]
+EOF

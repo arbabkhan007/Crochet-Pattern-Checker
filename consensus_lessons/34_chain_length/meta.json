@@ -1,0 +1,30 @@
+{
+  "id": "34_chain_length",
+  "date": "legacy",
+  "kind": "pattern",
+  "input": "wrong.txt",
+  "expected_result_file": "corrected.txt",
+  "root_cause": "lesson.txt (How block)",
+  "rule": "legacy-consensus (see How)",
+  "test": "tests/test_lessons_replay.py::test_lesson_replay",
+  "status": "legacy",
+  "approved_by": "pending human review (backfilled from measured behavior, 2026-12-11)",
+  "expected": {
+    "wrong": {
+      "legacy": "FAIL",
+      "canonical": "FAIL",
+      "axioms": "FAIL",
+      "web": "FAIL",
+      "cli": "FAIL",
+      "legacy_clean": false
+    },
+    "corrected": {
+      "legacy": "PASS",
+      "canonical": "PASS",
+      "axioms": "PASS",
+      "web": "PASS",
+      "cli": "PASS",
+      "legacy_clean": true
+    }
+  }
+}
