@@ -555,6 +555,177 @@ def _foundation_preamble(text: str) -> tuple | None:
     return None
 
 
+_ORDINAL_RANGE_RE = re.compile(
+    r"\b(sc|hdc|dc|tr|dtr|inc|dec|invdec)\s+in\s+"
+    r"(?:(\d+)\s*(?:st|nd|rd|th)|"
+    r"(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth))"
+    r"\s+(?:ch|chain)\s+and\s+next\s+(\d+)\s+(?:ch|chain)\b",
+    re.IGNORECASE)
+_ORDINAL_TOKEN_CANON = {
+    "sc": "sc", "hdc": "hdc", "dc": "dc", "tr": "tr", "dtr": "tr",
+    "inc": "inc", "dec": "dec", "invdec": "invdec",
+}
+_FOUNDATION_TABLE_RE = re.compile(r"foundation\s*(?:\||:|-)\s*ch\s+(\d+)", re.IGNORECASE)
+_INST_START_RE = re.compile(
+    r"^(?:\[|\(|\*|\||\d+\s*(?:sc|hdc|dc|tr|dtr|inc|dec|invdec|ch|sl|cc)\b"
+    r"|(?:sc|hdc|dc|tr|dtr|inc|dec|invdec|sl|ch|cc|mr|fpdc|bpdc|skip|repeat|rep|work|turn|change)\b)",
+    re.IGNORECASE)
+_STATED_AT_END_RE = re.compile(r"\(\s*\d+\s*(?:sts?|stitches?)?\s*\)\s*\.?$")
+
+
+def _stitch_value(op) -> str:
+    return str(getattr(getattr(op, "stitch_type", None), "value", "") or "")
+
+
+def _ordinal_range(src: str):
+    """("sc in 2nd ch and next 5 ch") -> (canon_op, skipped_chains, stitches_worked)."""
+    match = _ORDINAL_RANGE_RE.search(src or "")
+    if not match:
+        return None
+    canon = _ORDINAL_TOKEN_CANON.get(match.group(1).lower())
+    if canon is None:
+        return None
+    if match.group(2):
+        skip = max(0, int(match.group(2)) - 1)
+    else:
+        skip = max(0, _ORDINAL_WORDS[match.group(3).lower()] - 1)
+    return (canon, skip, 1 + int(match.group(4)))
+
+
+_SENTENCE_BOUNDARY_RE = re.compile(r"\.\s+[A-Z]")
+
+
+def _inst_is_prose(inst, foundation_context: bool = False) -> bool:
+    """True for prose lines the legacy parser absorbed into a round item
+    (finishing notes, fit checks, edge-numbering reminders). Genuine stitch
+    instructions, stated-count lines, and foundation-establishing
+    instructions are never prose. The magic-ring / foundation-chain
+    exception only applies in foundation context (piece start): a stray
+    "chain 3" harvested from mid-round prose is not a foundation."""
+    src = str(getattr(inst, "source_text", "") or "").strip()
+    if not src:
+        return True
+    ops = list(getattr(inst, "operations", []) or [])
+    if foundation_context and any(
+            _stitch_value(o) == "magic_ring"
+            or (_stitch_value(o) == "chain" and int(getattr(o, "count", 0) or 0) >= 2)
+            for o in ops):
+        return False
+    if not foundation_context and _SENTENCE_BOUNDARY_RE.search(src):
+        # Two-sentence absorbed prose ("... and FO. This anchors peaks ...")
+        # is finishing direction, not round stitches, even when its first
+        # clause happens to start with a stitch token.
+        return True
+    if getattr(inst, "stated_stitch_count", None) is not None:
+        return False
+    if _INST_START_RE.match(src) or _EACH_RE.search(src):
+        return False
+    if _STATED_AT_END_RE.search(src):
+        return False
+    return True
+
+
+def _segment_is_executable(rounds, rows) -> bool:
+    """True when a parser piece is a real executable pattern piece.
+
+    Front-matter sections (techniques lists, gauge prose, troubleshooting)
+    and prose-only attachment pieces (worked onto another piece's anchors)
+    synthesize a single unnumbered "round" of prose instructions; executing
+    them from an empty working set can only underflow. A real piece either
+    continues previous numbering, starts from a foundation (magic ring /
+    foundation chain / foundation table), or opens with a numbered round
+    carrying a stated count.
+    """
+    items = list(rounds or []) + list(rows or [])
+    if not items:
+        return False
+    first = items[0]
+    num = getattr(first, "round_number", None)
+    if num is None:
+        num = getattr(first, "row_number", None)
+    if isinstance(num, int) and num != 1 and len(items) >= 2:
+        # A multi-item piece continuing previous numbering (LEG after
+        # CUFF). A lone high-numbered prose line (e.g. a troubleshooting
+        # note referencing "R15 onward") is not a piece.
+        return True
+    src0 = str(getattr(first, "source_text", "") or "")
+    if re.match(r"^\s*\d+\.\s+[A-Z]", src0):
+        return False
+    if "foundation" in src0.lower():
+        return True
+    has_mr = has_chain2 = has_stated = False
+    for inst in getattr(first, "instructions", []) or []:
+        if getattr(inst, "stated_stitch_count", None) is not None:
+            has_stated = True
+        for op in getattr(inst, "operations", []) or []:
+            value = _stitch_value(op)
+            if value == "magic_ring":
+                has_mr = True
+            elif value == "chain" and int(getattr(op, "count", 0) or 0) >= 2:
+                has_chain2 = True
+    if has_chain2:
+        return True
+    has_marker = bool(re.match(r"^\s*#*\s*(?:round|row|rnd)\s*1\b", src0, re.IGNORECASE))
+    return bool((has_marker and has_stated) or (has_mr and (has_marker or has_stated)))
+
+
+
+def _is_foundation_item(item) -> bool:
+    """True when this parsed item *is* a foundation item (its primary
+    content), as opposed to a genuine round that merely absorbed a
+    following foundation table line as a trailing instruction."""
+    src0 = str(getattr(item, "source_text", "") or "").lstrip(" #|*`")
+    if src0.lower().startswith("foundation"):
+        return True
+    insts = list(getattr(item, "instructions", []) or [])
+    if not insts:
+        return False
+    first_src = str(getattr(insts[0], "source_text", "") or "")
+    if _FOUNDATION_TABLE_RE.search(first_src):
+        return True
+    return any(_stitch_value(o) == "magic_ring"
+               for o in (getattr(insts[0], "operations", []) or []))
+
+
+def _split_absorbed_foundation(items):
+    """Split items at foundation-table instructions absorbed into the
+    previous round (a second sub-piece's "| Foundation | ch N |" line
+    trailing the last round of the first). Returns a new (item, is_round)
+    list where the absorbed foundation becomes its own item, truncated
+    items keep only their genuine instructions."""
+    from types import SimpleNamespace
+
+    out = []
+    for item, is_round in items:
+        insts = list(getattr(item, "instructions", []) or [])
+        cut = None
+        for k, inst in enumerate(insts):
+            if k > 0 and _FOUNDATION_TABLE_RE.search(
+                    str(getattr(inst, "source_text", "") or "")):
+                cut = k
+                break
+        if cut is None:
+            out.append((item, is_round))
+            continue
+        head = SimpleNamespace(
+            round_number=getattr(item, "round_number", None),
+            row_number=getattr(item, "row_number", None),
+            instructions=insts[:cut],
+            expected_ending_stitch_count=getattr(item, "expected_ending_stitch_count", None),
+            source_text=getattr(item, "source_text", ""))
+        finst = insts[cut]
+        found = SimpleNamespace(
+            round_number=1,
+            row_number=1,
+            instructions=[finst],
+            expected_ending_stitch_count=None,
+            source_text=str(getattr(finst, "source_text", "") or ""))
+        out.append((head, is_round))
+        out.append((found, is_round))
+        out.extend((inst, is_round) for inst in insts[cut + 1:])
+    return out
+
+
 def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
     """Translate a natural-language pattern (parsed by the legacy CrochetParser)
     into a piece-aware canonical Pattern for this engine.
@@ -624,6 +795,10 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         )
         segments = [("", kept_rounds, kept_rows)]
         single_top = True
+    if not single_top:
+        segments = [seg for seg in segments if _segment_is_executable(seg[1], seg[2])]
+        if not segments:
+            return None
     # A standalone foundation line the legacy parser dropped (no piece
     # heading before it) still establishes the first piece's working set.
     # If the parser kept it as an instruction (headed pieces), that item
@@ -661,7 +836,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         return base if n == 1 else f"{base}#{n}"
 
     for seg_i, (name, rounds, rows) in enumerate(segments):
-        items = [(r, True) for r in rounds] + [(r, False) for r in rows]
+        items = _split_absorbed_foundation(
+            [(r, True) for r in rounds] + [(r, False) for r in rows])
         if not items:
             continue
         pkey = seg_key(name)
@@ -685,7 +861,9 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
         for idx, (item, is_round) in enumerate(items):
             num = (getattr(item, "round_number", None) if is_round
                    else getattr(item, "row_number", None))
-            restarted = idx > 0 and num == 1 and prev_num is not None and prev_num > 1
+            _found_item = _is_foundation_item(item)
+            restarted = idx > 0 and prev_num is not None and (
+                _found_item or (num == 1 and prev_num > 1))
             if restarted:
                 # Numbering restarted at 1 with no heading between: a new
                 # piece begins here (the validator's restart convention),
@@ -804,6 +982,12 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                     # count trace classifies the same lines as non-count
                     # prose (count_assessment._is_non_count_instruction).
                     continue
+                if _inst_is_prose(inst, foundation_context=piece_start):
+                    # Prose absorbed into this round (fit checks, edge
+                    # numbering, finishing reminders) carries no stitches
+                    # to work; its incidental stitch words ("sc" in a
+                    # sentence) must not be executed.
+                    continue
                 ops = list(getattr(inst, "operations", []) or [])
                 repeat_unit = getattr(inst, "repeat_unit", None)
                 if (getattr(inst, "is_repeat_block", False) and repeat_unit
@@ -839,6 +1023,25 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                         continue
                 stypes = {str(getattr(getattr(o, "stitch_type", None), "value", ""))
                           for o in ops}
+                _ftable = _FOUNDATION_TABLE_RE.search(src)
+                if _ftable and piece_start and ops and stypes <= {"chain", "turning_chain"}:
+                    emit_foundation_chain(int(_ftable.group(1)))
+                    continue
+                _ord_range = _ordinal_range(src)
+                if _ord_range is not None:
+                    _canon_op, _skip_n, _work_n = _ord_range
+                    _already = any(_CANON_OP.get(_stitch_value(o)) == _canon_op for o in ops)
+                    if not _already:
+                        # "sc in 2nd ch and next 5 ch, ch 1, turn": the parser
+                        # keeps only the turning chain, so synthesise the
+                        # worked stitches (and the chains skipped to reach
+                        # the ordinal target) from the written range.
+                        _cons, _prod = _CANON_CP.get(_canon_op, (1, 1))
+                        if _skip_n:
+                            emit("skip", {"n": _skip_n}, cons=_skip_n, prod=0)
+                        for _ in range(_work_n):
+                            emit(_canon_op, {}, cons=_cons, prod=_prod)
+                        continue
                 if piece_start and seg_first and "magic_ring" in stypes:
                     # Produce what the written stitches make, not the
                     # stated count: "6 sc into magic ring (999999999999)"
@@ -909,7 +1112,8 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
                                     for _ in range(op_count):
                                         emit(cname, {}, cons=cons, prod=prod)
                     continue
-                turning = bool(_TURN_RE.search(src))
+                turning = bool(_TURN_RE.search(src)) or bool(
+                    re.search(r",\s*ch\s+\d+\s*,\s*turn\b", src, re.IGNORECASE))
                 for op_idx, op in enumerate(ops):
                     st = str(getattr(getattr(op, "stitch_type", None), "value", ""))
                     if turning and st in ("chain", "turning_chain"):

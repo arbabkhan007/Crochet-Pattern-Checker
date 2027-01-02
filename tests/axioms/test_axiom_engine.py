@@ -109,7 +109,11 @@ def test_restarted_row_numbering_is_traced_as_a_new_piece():
         "| Row 1 | ch 8, sc 7 starting in 2nd ch from hook | (7) |\n"
         "| Row 2 | ch 1, turn, dec, 3 sc, dec | (5) |\n"
         "| Row 3 | ch 1, turn, sc in each of the 5 sts | (5) |\n"
-        "| Row 4 | ch 1, turn, dec, sc, dec | (3) |\n"
+        "| Row 4 | ch 1, turn, dec, sc, dec | (3) |\n\n"
+        "#### 2. Body\n\n"
+        "| Rnd | Instruction | Sts |\n|---|---|---|\n"
+        "| R1 | 6 sc in MR | (6) |\n"
+        "| R2 | inc in each st around | (12) |\n"
     )
     proof = verify_pattern_axioms(text)
     assert proof.status != "FAILED"
@@ -121,12 +125,14 @@ def test_restarted_row_numbering_is_traced_as_a_new_piece():
 
 def test_restart_split_keeps_a_continuous_table_whole():
     """A table whose numbering simply continues is not split."""
-    from crochet_checker.axioms.trace import _split_on_restart
+    from crochet_checker.axioms.trace import _segment_items
     from types import SimpleNamespace
 
-    items = [SimpleNamespace(row_number=n) for n in (1, 2, 3, 4)]
-    assert len(_split_on_restart(items, is_round=False)) == 1
-    restarted = items + [SimpleNamespace(row_number=n) for n in (1, 2)]
-    groups = _split_on_restart(restarted, is_round=False)
+    items = [SimpleNamespace(row_number=n, instructions=[], source_text=f"Row {n}")
+             for n in (1, 2, 3, 4)]
+    assert len(_segment_items(items, is_round=False)) == 1
+    restarted = items + [SimpleNamespace(row_number=n, instructions=[], source_text=f"Row {n}")
+                         for n in (1, 2)]
+    groups = _segment_items(restarted, is_round=False)
     assert len(groups) == 2
     assert [i.row_number for i in groups[1]] == [1, 2]
