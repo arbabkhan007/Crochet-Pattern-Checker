@@ -54,6 +54,24 @@ def _chain_heuristic(source: str) -> int | None:
         return None
 
 
+def _op_cons(op) -> int:
+    """Stitches one operation consumes; a next_multi group consumes 1."""
+    if getattr(op, "into_stitch", None) == "next_multi":
+        return 1 if (getattr(op, "count", 1) or 0) > 0 else 0
+    return (getattr(op, "count", 1) or 1) * STITCH_CONSUMPTION.get(
+        getattr(op, "stitch_type", None), 1
+    )
+
+
+def _op_prod(op) -> int:
+    """Stitches one operation produces; a next_multi group produces count."""
+    if getattr(op, "into_stitch", None) == "next_multi":
+        return max(getattr(op, "count", 0) or 0, 0)
+    return (getattr(op, "count", 1) or 1) * STITCH_PRODUCTION.get(
+        getattr(op, "stitch_type", None), 1
+    )
+
+
 def _count_ops(
     instructions: Iterable, prev: int | None = None, foundation_context: bool = False
 ) -> tuple[int, int]:
@@ -68,23 +86,14 @@ def _count_ops(
             rep = getattr(inst, "repeat_count", None)
             if rep is None:
                 # Around-repeat: reps tile the stitches still available.
-                unit_cons = sum(
-                    (getattr(op, "count", 1) or 1)
-                    * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
-                    for op in ops
-                )
+                unit_cons = sum(_op_cons(op) for op in ops)
                 rep = (remaining // unit_cons) if unit_cons and remaining else 0
-            remaining -= rep * sum(
-                (getattr(op, "count", 1) or 1)
-                * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
-                for op in ops
-            )
+            remaining -= rep * sum(_op_cons(op) for op in ops)
         else:
             ops = getattr(inst, "operations", []) or []
             rep = 1
             remaining -= sum(
-                (getattr(op, "count", 1) or 1)
-                * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
+                _op_cons(op)
                 for op in ops
                 if getattr(op, "into_stitch", None) not in _CONTEXT_TARGETS
                 and getattr(op, "into_stitch", None) not in _FOUNDATION_TARGETS
@@ -140,23 +149,16 @@ def _expand(instructions: Iterable, prev: int | None, foundation_context: bool =
             rep = getattr(inst, "repeat_count", None)
             if rep is None:
                 # '(unit) around': tile the stitches still available here.
-                unit_cons = sum(
-                    (op.count or 1)
-                    * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
-                    for op in inst.repeat_unit
-                )
+                unit_cons = sum(_op_cons(op) for op in inst.repeat_unit)
                 rep = (remaining // unit_cons) if unit_cons and remaining else 0
                 for op in inst.repeat_unit:
-                    per = STITCH_PRODUCTION.get(getattr(op, "stitch_type", None), 1)
-                    produced += (op.count or 1) * per * rep
+                    produced += _op_prod(op) * rep
                 consumed += rep * unit_cons
                 remaining -= rep * unit_cons
                 continue
             for op in inst.repeat_unit:
-                per = STITCH_PRODUCTION.get(getattr(op, "stitch_type", None), 1)
-                cons = STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
-                produced += (op.count or 1) * per * rep
-                consumed += (op.count or 1) * cons * rep
+                produced += _op_prod(op) * rep
+                consumed += _op_cons(op) * rep
                 if getattr(op, "into_stitch", None) in _CONTEXT_TARGETS:
                     remaining = 0
             continue
@@ -180,11 +182,10 @@ def _expand(instructions: Iterable, prev: int | None, foundation_context: bool =
                 consumed += remaining or 0
                 remaining = 0
                 continue
-            per = STITCH_PRODUCTION.get(st, 1)
-            cons = STITCH_CONSUMPTION.get(st, 1)
-            produced += count * per
-            consumed += count * cons
-            remaining -= count * cons
+            produced += _op_prod(op)
+            _c = _op_cons(op)
+            consumed += _c
+            remaining -= _c
     return produced, consumed
 
 

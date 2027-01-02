@@ -922,7 +922,7 @@ class CrochetParser:
         ).strip(" ,.")
         if not text or re.fullmatch(r"turn|to join|join|do\s+not\s+turn", text, flags=re.IGNORECASE):
             return []
-        text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", text, flags=re.IGNORECASE)
         if re.match(r"join\b", text, flags=re.IGNORECASE):
             # "Join with sl st to first sc" closes the round; it neither
             # consumes nor produces a countable stitch here.
@@ -987,6 +987,10 @@ class CrochetParser:
                 )
             ]
 
+        group_ops = self._group_in_next_ops(text)
+        if group_ops:
+            return group_ops
+
         if re.match(
             r"sl\s*st\s+(?:to\s+join|in\s+(?:the\s+)?first|"
             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
@@ -1036,7 +1040,7 @@ class CrochetParser:
             return []
 
         times = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1049,7 +1053,7 @@ class CrochetParser:
             ]
 
         times_phrase = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text,
             re.IGNORECASE,
         )
@@ -1065,7 +1069,7 @@ class CrochetParser:
         # patterns. Preserve the explicit count and classify only sites which
         # are demonstrably external to the current round.
         counted_before = re.match(
-            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\b",
+            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\b",
             text,
             re.IGNORECASE,
         )
@@ -1079,7 +1083,7 @@ class CrochetParser:
             ]
 
         counted_after = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(\d+)\b",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(\d+)\b",
             text,
             re.IGNORECASE,
         )
@@ -1093,7 +1097,7 @@ class CrochetParser:
             ]
 
         counted_in = re.match(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+in\s+"
+            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+in\s+"
             r"(?:(?:all|each)(?:\s+of)?\s+)?(?:the\s+)?(\d+)\s+"
             r"(?:(?:skipped|held|unworked)\s+)?(?:st|sts|stitch|stitches|base\s+sts?)\b",
             text,
@@ -1246,7 +1250,7 @@ class CrochetParser:
     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
         """Parse repeated units and the compact "stitch N times" form."""
         single_times = re.fullmatch(
-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
             text.strip().rstrip("."),
             re.IGNORECASE,
         )
@@ -1632,7 +1636,7 @@ class CrochetParser:
     ) -> bool:
         """Try to parse 'stitch x N' style instructions like 'dec x 6'."""
         match = re.match(
-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
             text,
             re.IGNORECASE,
         )
@@ -1654,6 +1658,7 @@ class CrochetParser:
         loops, so the one-per-stitch marker would invent the wrong count.
         """
         cleaned = text.strip().rstrip(".")
+        cleaned = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", cleaned, flags=re.IGNORECASE)
         match = re.match(
             r"((?:hdc|dc|tr|sc)\s+dec|sc2tog|dc2tog|hdc2tog|sc|hdc|dc|tr|sl\s*st|inc|invdec|dec)"
             r"(?:\s+in\s+each\s+(?:stitch(?:es)?|sts?))?"
@@ -1736,6 +1741,40 @@ class CrochetParser:
 
         return False
 
+    def _group_in_next_ops(self, text: str) -> list[ParsedOperation] | None:
+        """Parenthesised group worked into one stitch: "(sc, hdc, sc) in
+        next st" / "(5 dc) in next st". Both interpreters treat a
+        next_multi op as consume-1/produce-count, so emit one op whose
+        count is the group's total production."""
+        match = re.match(
+            r"\(\s*(.+?)\s*\)\s+in\s+(?:the\s+)?next\s+(?:st|stitch)\b",
+            text.strip(),
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return None
+        inner = self._parse_operation_sequence(match.group(1))
+        if not inner:
+            return None
+        produced = sum(
+            op.count * STITCH_PRODUCTION.get(op.stitch_type, 1) for op in inner
+        )
+        if produced <= 0:
+            return None
+        first_type = inner[0].stitch_type
+        if first_type not in (
+            StitchType.SINGLE_CROCHET,
+            StitchType.HALF_DOUBLE_CROCHET,
+            StitchType.DOUBLE_CROCHET,
+            StitchType.TREBLE_CROCHET,
+        ):
+            first_type = StitchType.SINGLE_CROCHET
+        return [
+            ParsedOperation(
+                stitch_type=first_type, count=produced, into_stitch="next_multi"
+            )
+        ]
+
     def _parse_operation_sequence(self, text: str) -> list[ParsedOperation]:
         """Parse a sequence of operations inside a repeat unit."""
         ops: list[ParsedOperation] = []
@@ -1743,7 +1782,7 @@ class CrochetParser:
             part = part.strip().rstrip(".")
             if not part or re.search(r"2nd\s+ch\s+from\s+hook", part, re.IGNORECASE):
                 continue
-            part = re.sub(r"^(?:BLO|FLO)\s+", "", part, flags=re.IGNORECASE)
+            part = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", part, flags=re.IGNORECASE)
 
             # "2 sc in next st": N stitches worked into the single next
             # stitch (consume 1, produce N), unlike "sc in next 3 sts".
@@ -1762,11 +1801,16 @@ class CrochetParser:
                 )
                 continue
 
+            group_ops = self._group_in_next_ops(part)
+            if group_ops:
+                ops.extend(group_ops)
+                continue
+
             # Preserve explicitly counted groups in either common word order.
             patterns = (
-                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
+                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
+                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
             )
             parsed = False
             for pattern, stitch_group, count_group in patterns:
@@ -1795,7 +1839,7 @@ class CrochetParser:
                 continue
 
             bare = re.fullmatch(
-                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)",
+                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)",
                 part,
                 flags=re.IGNORECASE,
             )
@@ -1831,6 +1875,10 @@ class CrochetParser:
             "hdc": StitchType.HALF_DOUBLE_CROCHET,
             "dc": StitchType.DOUBLE_CROCHET,
             "tr": StitchType.TREBLE_CROCHET,
+            "bo": StitchType.BOBBLE,
+            "bobble": StitchType.BOBBLE,
+            "popcorn": StitchType.POPCORN,
+            "cluster": StitchType.CLUSTER,
             "inc": StitchType.INCREASE,
             "2sc": StitchType.INCREASE,
             "dec": StitchType.DECREASE,
@@ -1866,6 +1914,9 @@ class CrochetParser:
             "hdc": StitchType.HALF_DOUBLE_CROCHET,
             "dc": StitchType.DOUBLE_CROCHET,
             "tr": StitchType.TREBLE_CROCHET,
+            "bobble": StitchType.BOBBLE,
+            "popcorn": StitchType.POPCORN,
+            "cluster": StitchType.CLUSTER,
             "inc": StitchType.INCREASE,
             "dec": StitchType.DECREASE,
         }

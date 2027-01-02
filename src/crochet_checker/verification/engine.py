@@ -497,11 +497,15 @@ _CANON_OP = {
     "increase": "inc", "decrease": "dec", "chain": "ch",
     "slip_stitch": "sl", "magic_ring": "mr", "skip": "skip",
     "color_change": "cc", "front_post": "fpdc", "back_post": "bpdc",
+    "bobble": "bobble", "popcorn": "popcorn", "cluster": "cluster",
+    "shell": "shell",
 }
 _CANON_CP = {
     "sc": (1, 1), "hdc": (1, 1), "dc": (1, 1), "tr": (1, 1),
     "inc": (1, 2), "dec": (2, 1), "invdec": (2, 1), "sl": (1, 1),
     "cc": (1, 1), "ch": (1, 1),
+    "bobble": (1, 1), "popcorn": (1, 1),
+    "cluster": (1, 1), "shell": (1, 1),
 }
 _TURN_RE = re.compile(r"^\s*ch\s+\d+\s*,?\s*turn\b", re.IGNORECASE)
 _EACH_RE = re.compile(
