@@ -1,32 +1,32 @@
 # Part 17 of 17 — NS-17 · Year of the Fire Goat 2027 Plushie Set
 
-*Corrected master · engine 0 errors / 0 warnings · independent audit 0 problems / 0 unparsed · colour edition 14 pp · print edition 14 pp · reports: `docs/ns17/NS17_validation_report.md`*
+*Corrected master · engine 0 errors / 0 warnings · independent audit 0 problems / 0 unparsed · color edition 14 pp · print edition 14 pp · reports: `docs/ns17/NS17_validation_report.md`*
 
 ## Year of the Fire Goat 2027 Plushie Set
 
-> Design Code NS 17 · Novality Crochet Studio · US crochet terms
+> Design Code NS-17 · Novality Crochet Studio · US crochet terms
 
-A seated Fire Goat and companion lamb with matched 12-to-12 neck seams, layered ears, embroidered faces and securely sewn festive accessories.
+A seated Fire Goat and companion lamb with matched 18-to-18 neck seams, layered ears, embroidered faces and securely sewn festive accessories.
 
 ## Safety — read this first
 
-These instructions do not establish that either finished plush is suitable for a child or complies with a toy standard. Embroidered eyes remove plastic eye components but do not prove overall safety. Safety eyes, bells, beads, wire, pipe cleaners, ribbon loops, glue-only details and other hard, long or detachable additions introduce separate hazards. The original NS 17 route uses embroidered eyes, unstuffed yarn-only horns and sewn crochet accessories; it contains no internal wire and no loose tie-on collar.
+These instructions do not establish that either finished plush is suitable for a child or complies with a toy standard. Embroidered eyes remove plastic eye components but do not prove overall safety. Safety eyes, bells, beads, wire, pipe cleaners, ribbon loops, glue-only details and other hard, long or detachable additions introduce separate hazards. The original NS-17 route uses embroidered eyes, unstuffed yarn-only horns and sewn crochet accessories; it contains no internal wire and no loose tie-on collar.
 
-Keep every finished item away from naked flames and heat despite the decorative “fire” theme. Do not use a finished plush as a cot item, baby mobile, keychain or hanging ornament without a qualified assessment for that exact use. Before sale or supply, the finished-item maker or seller must determine the applicable classification, mechanical, flammability, chemical, hygiene, documentation, warning, labelling and traceability duties in every destination market.
+Keep every finished item away from naked flames and heat despite the decorative “fire” theme. Do not use a finished plush as a crib item, baby mobile, keychain or hanging ornament without a qualified assessment for that exact use. Before sale or supply, the finished-item maker or seller must determine the applicable classification, mechanical, flammability, chemical, hygiene, documentation, warning, labeling and traceability duties in every destination market.
 
-All dimensions, yarn quantities and active times remain targets until confirmed on complete samples.
+Finished sizes, yarn quantities and active times are estimates. Your yarn, hook, stuffing and tension decide the finished measurements.
 
 ## Quick facts
 
 | Detail | Original version |
 |---|---|
 | Designs | Fire Goat and hornless companion lamb |
-| Skill level | Intermediate: spirals, shaping, colour changes, layered pieces, embroidery and reinforced structural assembly |
-| Finished size | Source target 17 cm / 6.75 in seated is unverified and conflicts with the row-depth estimate below; measure the complete animals, including ear or horn projection, before publishing a size |
-| Yarn | Smooth worsted (#4) for the original goat; worsted (#4) white texture yarn or smooth yarn for the original lamb |
+| Skill level | Intermediate: spirals, shaping, color changes, layered pieces, embroidery and reinforced structural assembly |
+| Finished size | About 17 cm / 6.75 in seated at the pattern gauge; ears and horns project above this. See Gauge & size. |
+| Yarn | Smooth worsted (#4) for the original goat; worsted (#4) white textured yarn or smooth yarn for the original lamb |
 | Hook | 3.5 mm (US E/4), or the size needed for a dense target gauge |
-| Construction | Separate head, muzzle, ears, body, limbs and tail; goat also has horns and a flame sash |
-| Active time | Planning estimate 5–7 hours per animal, excluding sample correction and care testing |
+| Construction | Separate head, muzzle, ears, body, limbs and tail; goat also has horns and a flame sash; lamb adds a fixed collar |
+| Active time | Planning estimate 5–7 hours per animal |
 | Terminology | US crochet terms |
 
 Chinese Lunar New Year begins on 6 February 2027; in the Chinese zodiac, 2027 is commonly described in English as the Year of the Fire Goat, Sheep or Ram. The source term 羊 (*yáng*) is broader than one English species label. This pattern uses “Goat” for the horned design and “lamb” for its companion; the names are design labels, not claims of cultural authenticity.
@@ -41,17 +41,17 @@ Calendar reference (accessed 18 September 2026): Smithsonian Institution, “202
 
 - Worsted (#4) light tan / beige, about 18 m / 20 yd for muzzle, inner ears and hooves.
 
-- Worsted (#4) espresso brown or dark grey, about 9 m / 10 yd for two yarn-only horns.
+- Worsted (#4) espresso brown or dark gray, about 9 m / 10 yd for two yarn-only horns.
 
-- Worsted (#4) scarlet red, about 14 m / 15 yd for the fixed flame sash.
+- Worsted (#4) scarlet red, about 17 m / 19 yd for the fixed flame sash.
 
 - Small amounts of burnt orange and golden yellow for flame edging and optional crochet flowers; green for optional leaves; pink and black embroidery thread for face details.
 
-- Polyester fibre fill. Record the mass used in the completed test sample.
+- Polyester fiberfill stuffing, a handful per animal.
 
 ### Companion lamb materials
 
-- Worsted (#4) white texture yarn or smooth washable worsted, about 73 m / 80 yd for head, body, outer ears, upper limbs and tail. “Wool white” is the original shade name used below, not a fibre requirement. Do not substitute blanket-weight chenille without making and measuring a separate sample.
+- Worsted (#4) white texture yarn or smooth washable worsted, about 73 m / 80 yd for head, body, outer ears, upper limbs and tail. “Wool white” is the shade name used below, not a fiber requirement. Do not substitute blanket-weight chenille; it works up much larger than the stated size.
 
 - Worsted (#4) light tan / beige, about 27 m / 30 yd for the muzzle and hooves.
 
@@ -59,7 +59,7 @@ Calendar reference (accessed 18 September 2026): Smithsonian Institution, “202
 
 - Small amounts of pale-pink worsted yarn for the original inner ears, plus black embroidery thread and optional pink embroidery thread for blush.
 
-- Polyester fibre fill. Record the mass used in the completed test sample.
+- Polyester fiberfill stuffing, a handful per animal.
 
 ### Tools for either animal
 
@@ -67,17 +67,17 @@ Calendar reference (accessed 18 September 2026): Smithsonian Institution, “202
 
 - Blunt tapestry needle, stitch markers, scissors and rust-resistant pins.
 
-- Optional 10 mm safety eyes for a separately assessed display version only. The original colourway and illustrated route use black embroidered eyes.
+- Optional 10 mm safety eyes for a display-only version assessed for that exact use. The original colorway and the illustrated route use black embroidered eyes.
 
-The quoted yarn is a planning allowance, not a measured guarantee. Fibre, twist, texture, gauge, tails and stuffing change use. Swatch, make one complete animal and weigh every colour before publishing supply claims or buying for production.
+The quoted yarn is a planning allowance, not a measured guarantee: fiber, twist, texture, gauge, tails and stuffing all change how far each ball goes. Swatch, make one complete animal and weigh every color before buying yarn for a larger batch.
 
 ## Gauge & size
 
 Target gauge: about 20 sc and 22 rounds = 10 cm / 4 in in unstuffed spiral single crochet with smooth worsted yarn. More important than matching the number exactly, the fabric must be dense enough that stuffing does not show or migrate.
 
-At the target stitch gauge, a 42-stitch circumference is about 21 cm / 8.25 in before stuffing. At the target row gauge, the goat's 19 head rounds plus 23 body rounds represent about 19 cm / 7.5 in of unstuffed row depth before shaping and seaming; the lamb's 20 plus 24 rounds represent about 20 cm / 8 in. Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The source's 16–18 cm overall-height estimate is therefore not supported by gauge arithmetic and must not be advertised as measured size.
+At the target stitch gauge, a 42-stitch circumference is about 21 cm / 8.25 in before stuffing and an 18-stitch neck about 9 cm / 3.5 in. At the target row gauge, the goat's 18 head rounds plus 21 body rounds represent about 18 cm / 7 in of unstuffed row depth before shaping and seaming; the lamb's 19 plus 23 rounds represent about 19 cm / 7.5 in. Stuffing, three-dimensional shaping and the neck seam change those values, while ears and horns add projection. The finished size above is worked out from this gauge arithmetic; it is an estimate, not a measurement of a made sample.
 
-Make a head swatch or the first complete head, let it rest, then record gauge and dimensions. A fuzzy worsted yarn must meet the same dense gauge; blanket or super-bulky chenille requires a new hook, creates a materially larger object and is not a tested size option. Measure each fully assembled animal from its seated base to its highest attached feature before publishing any finished height.
+Make a head swatch or the first complete head, let it rest, then record your gauge and dimensions. A fuzzy worsted yarn must meet the same dense gauge; blanket-weight or super-bulky chenille needs a different hook, makes a much larger object and is not covered by the stated size. Measure each assembled animal from its seated base to its highest attached feature, including ears or horns.
 
 ## Abbreviations (US terms)
 
@@ -111,11 +111,11 @@ Work all amigurumi rounds in continuous spirals unless a flat row is explicitly 
 
 ## Techniques, used in the order you will meet them
 
-1. **Magic ring:** tighten the starting tail before Rnd 2 and weave it in securely. For the alternative start, ch 2 and work every R1 stitch into the second chain from the hook; use it only if the centre closes without a hole.
+1. **Magic ring:** tighten the starting tail before Rnd 2 and weave it in securely. For the alternative start, ch 2 and work every R1 stitch into the second chain from the hook; use it only if the center closes without a hole.
 
 2. **Invisible decrease:** use the front loops of the next two stitches; one decrease consumes two stitches and produces one.
 
-3. **Open matched seam:** the original head and body each stop at twelve stitches. Pair and sew every opening stitch for stitch.
+3. **Open matched seam:** each head and body stops with eighteen open stitches. Pair and sew every opening stitch for stitch.
 
 4. **Layered ear:** make one outer and one inner piece per ear, then sew the complete perimeter before attachment.
 
@@ -146,10 +146,9 @@ Work all amigurumi rounds in continuous spirals unless a flat row is explicitly 
 | R15 | [5 sc, dec] x 6 | (36) | begin stuffing |
 | R16 | [4 sc, dec] x 6 | (30) | - |
 | R17 | [3 sc, dec] x 6 | (24) | - |
-| R18 | [2 sc, dec] x 6 | (18) | finish firm, even stuffing |
-| R19 | [sc, dec] x 6 | (12) | FO; leave opening and 30 cm tail |
+| R18 | [2 sc, dec] x 6 | (18) | FO; finish firm, even stuffing; leave opening and 30 cm tail |
 
-Immediately after Rnd 14, embroider the two black eyes between Rnds 10 and 11 with their centres eight stitches apart; knot and bury the ends inside. If using the optional display-version safety eyes, install and lock both washers at this same pause. Do not work a six-stitch closing round: the 12-stitch Rnd-19 opening is the required half of the neck seam.
+Immediately after Rnd 14, embroider the two black eyes between Rnds 10 and 11 with their centers eight stitches apart; knot and bury the ends inside. If using the optional display-only safety eyes, install and lock both washers at this same pause. Do not work any further decrease round: the 18-stitch Rnd-18 opening is the required half of the neck seam.
 
 #### 2. Muzzle — light tan
 
@@ -161,7 +160,7 @@ Immediately after Rnd 14, embroider the two black eyes between Rnds 10 and 11 wi
 | R4 | sc in each st around | (18) | - |
 | R5 | sc in each st around | (18) | FO with sewing tail |
 
-Over Head Rnds 11–15, centre its open 18-stitch edge below the eyes. Lightly stuff the muzzle first. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
+Over Head Rnds 11–15, with its top edge just under the eyes, center its open 18-stitch edge. Lightly stuff the muzzle first. Sew every open-edge stitch to the head fabric, pausing before the final four stitches to adjust the stuffing. Through the still-open neck, knot and bury the sewing tail. Embroider two short nostrils and a small Y-shaped mouth using black; secure those ends through the neck opening.
 
 #### 3. Horns — espresso brown, make 2
 
@@ -209,7 +208,7 @@ For each longer-ear layer, number the seven foundation-edge stitches 1–7. Fold
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
-| R1 | 6 sc in MR | (6) | base centre |
+| R1 | 6 sc in MR | (6) | base center |
 | R2 | inc in each st around | (12) | - |
 | R3 | [sc, inc] x 6 | (18) | - |
 | R4 | [2 sc, inc] x 6 | (24) | - |
@@ -229,11 +228,9 @@ For each longer-ear layer, number the seven foundation-edge stitches 1–7. Fold
 | R18 | [3 sc, dec] x 6 | (24) | begin stuffing |
 | R19 | sc in each st around | (24) | - |
 | R20 | [2 sc, dec] x 6 | (18) | - |
-| R21 | sc in each st around | (18) | - |
-| R22 | [sc, dec] x 6 | (12) | - |
-| R23 | sc in each st around | (12) | FO with 45 cm neck-seam tail |
+| R21 | sc in each st around | (18) | FO with 45 cm neck-seam tail |
 
-Stuff the base flat and the upper body firmly without distorting the 12-stitch neck opening. The body tail is reserved for the neck seam; every limb supplies its own sewing tail.
+Stuff the base flat and the upper body firmly without distorting the 18-stitch neck opening. The body tail is reserved for the neck seam; every limb supplies its own sewing tail.
 
 #### 6. Arms / front legs — make 2
 
@@ -290,34 +287,34 @@ Stuff through Rnd 8. Leave Rnds 9–13 without fill for a flexible seated leg, o
 | R5 | sc in each st around | (6) | - |
 | R6 | sc in each st around | (6) | FO with sewing tail |
 
-Do not stuff. Sew all six open-edge stitches to the centre back around Body Rnds 19–20, with the tip angled upward.
+Do not stuff. Sew all six open-edge stitches to the center back around Body Rnds 9–10, with the tip angled upward.
 
 #### 9. Fixed flame sash
 
-With scarlet, ch 36.
+Work the sash in scarlet.
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Row 1 | ch 36, sc 35 starting in 2nd ch from hook | (35) | - |
-| Row 2 | ch 1, turn, sc in each of the 35 sts | (35) | FO and weave red ends |
+| Row 1 | ch 42, sc 41 starting in 2nd ch from hook | (41) | - |
+| Row 2 | ch 1, turn, sc in each of the 41 sts | (41) | FO and weave red ends |
 
 #### Flame edge — worked after Row 2 is fastened off
 
-Before adding the flame edge, pin the relaxed 35-stitch strip diagonally around the stuffed goat body in the stated assembly position. Its short ends must overlap by at least one stitch without stretching or compressing the body. If they do not, stop and correct the body or strip gauge; resizing the 35-stitch sash and its exact 12-peak edging is not included in this version.
+Before adding the flame edge, pin the relaxed 41-stitch strip diagonally around the stuffed goat body in the stated assembly position: about 20.5 cm / 8 in long, against an 18 cm / 7 in body at the pattern gauge. Its short ends must overlap by at least one stitch without stretching or compressing the body. If they do not, remeasure your gauge and adjust the row count in whole edging repeats below.
 
-Lay the strip flat with Row 2 uppermost and choose one 35-stitch long edge for the flames; do not work around either short end. Number the Row-2 edge stitches 1–35 in the direction you will crochet. For exactly 12 burnt-orange peaks, join orange in edge stitch 1, ch 3 and sl st in that same stitch. Then work `[sl st in next 2 edge sts, ch 3, sl st in next edge st] x 11`; sl st in edge stitch 35 and FO. This anchors peaks in edge stitches 1, 4, 7 through 34 and uses stitch 35 only as the finishing anchor.
+Lay the strip flat with Row 2 uppermost and choose one 41-stitch long edge for the flames; do not work around either short end. Number the Row-2 edge stitches 1–41 in the direction you will crochet. For exactly 14 burnt-orange peaks, join orange in edge stitch 1, ch 3 and sl st in that same stitch. Then work `[sl st in next 2 edge sts, ch 3, sl st in next edge st] x 13`; sl st in edge stitch 41 and FO. This anchors peaks in edge stitches 1, 4, 7 through 40 and uses stitch 41 only as the finishing anchor.
 
-With a needle and golden-yellow yarn, sew one short secure stitch through the top two chains of each of the 12 orange peaks. Knot and weave the yellow tail along the wrong side. In assembly, wrap the strip diagonally as a sash across the upper body, overlap the short ends at the back and sew the overlap plus the upper shoulder point to the body. Do not leave tie tails.
+With a needle and golden-yellow yarn, sew one short secure stitch through the top two chains of each of the 14 orange peaks. Knot and weave the yellow tail along the wrong side. In assembly, wrap the strip diagonally as a sash across the upper body, from one shoulder to the opposite hip. Overlap the short ends at the back and sew the overlap plus the upper end at the shoulder front onto Goat Body Rnd 20, between the neck and the arm seam. Do not leave tie tails.
 
 #### 10. Optional crochet flower crown
 
 For each of 3–4 flowers, ch 3 and sl st to the first chain to form a ring. Work `[ch 2, 2 dc in ring, ch 2, sl st in ring] x 5`, FO and retain the sewing tail. For each of two green leaves, ch 5; beginning in the second chain, work sc, hdc, sc, sl st; FO with a sewing tail.
 
-Arrange the crochet-only pieces between the horns without covering either horn base. Sew the centre and complete inner edge of every flower and leaf to the head; knot and bury all tails through the open neck. Do not substitute glued fabric flowers in a child-accessible item.
+Arrange the crochet-only pieces between and behind the horns without covering either horn base. Sew the center and complete inner edge of every flower and leaf to the head; knot and bury all tails through the open neck. Do not substitute glued fabric flowers in a child-accessible item.
 
 ### Companion lamb
 
-Make a separate muzzle, two complete layered ears, two arms and two legs from the Fire Goat tables using the lamb colours. Use wool white for each upper/main section, light tan for the muzzle and hooves, and pale pink for the original inner-ear layers. Do not make horns or the flame sash. Use the following head, body, tail and fixed collar.
+Make a separate muzzle, two complete layered ears, two arms and two legs from the Fire Goat tables using the lamb colors. Use wool white for each upper/main section, light tan for the muzzle and hooves, and pale pink for the inner-ear layers. Do not make horns or the flame sash. Use the following head, body, tail and fixed collar.
 
 #### 11. Rounder lamb head — wool white
 
@@ -341,18 +338,17 @@ Make a separate muzzle, two complete layered ears, two arms and two legs from th
 | R16 | [5 sc, dec] x 6 | (36) | begin stuffing |
 | R17 | [4 sc, dec] x 6 | (30) | - |
 | R18 | [3 sc, dec] x 6 | (24) | - |
-| R19 | [2 sc, dec] x 6 | (18) | finish stuffing |
-| R20 | [sc, dec] x 6 | (12) | FO; leave open with 30 cm tail |
+| R19 | [2 sc, dec] x 6 | (18) | FO; finish stuffing; leave open with 30 cm tail |
 
-Centre a separate light-tan muzzle from the five-round muzzle table below the eyes over approximately Lamb Head Rnds 12–16. Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches centre to centre, and secure the ends inside. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 12-stitch neck remains open. Do not work a six-stitch closing round.
+With its top edge just under the eyes, center a separate light-tan muzzle from the five-round muzzle table over approximately Lamb Head Rnds 12–16. Immediately after Rnd 15, embroider black eyes between Rnds 11 and 12, eight stitches center to center, and secure the ends inside. Lightly stuff it and sew all 18 open-edge stitches to the head, then embroider its nose and mouth while the 18-stitch neck remains open. Do not work any further decrease round.
 
-Make two layered ears with wool-white outer pieces and pale-pink inner pieces for the original colourway; light tan is an optional inner-ear substitution. Position their folded bases around Lamb Head Rnds 9–13 and angle them down. This design's companion lamb is intentionally hornless.
+Make two layered ears with wool-white outer pieces and pale-pink inner pieces for the original colorway; light tan is an optional inner-ear substitution. Position their folded bases around Lamb Head Rnds 9–13 and angle them down. This design's companion lamb is intentionally hornless.
 
 #### 12. Rounder lamb body — wool white
 
 | Rnd | Instruction | Sts | Note |
 |---|---|---|---|
-| R1 | 6 sc in MR | (6) | base centre |
+| R1 | 6 sc in MR | (6) | base center |
 | R2 | inc in each st around | (12) | - |
 | R3 | [sc, inc] x 6 | (18) | - |
 | R4 | [2 sc, inc] x 6 | (24) | - |
@@ -374,10 +370,9 @@ Make two layered ears with wool-white outer pieces and pale-pink inner pieces fo
 | R20 | sc in each st around | (30) | - |
 | R21 | [3 sc, dec] x 6 | (24) | - |
 | R22 | sc in each st around | (24) | - |
-| R23 | [2 sc, dec] x 6 | (18) | - |
-| R24 | [sc, dec] x 6 | (12) | FO with 45 cm seam tail |
+| R23 | [2 sc, dec] x 6 | (18) | FO with 45 cm seam tail |
 
-Stuff firmly while preserving the 12-stitch neck opening.
+Stuff firmly while preserving the 18-stitch neck opening.
 
 #### 13. Lamb tail — wool white
 
@@ -390,100 +385,102 @@ Stuff firmly while preserving the 12-stitch neck opening.
 | R5 | sc in each st around | (10) | lightly stuff |
 | R6 | dec x 5 | (5) | FO with sewing tail |
 
-Sew all five edge stitches to the centre back around Lamb Body Rnds 20–21, angled down.
+Sew all five edge stitches to the center back around Lamb Body Rnds 10–11, angled down.
 
 #### 14. Fixed red lamb collar
 
-Do not make the collar until the lamb's 12-to-12 neck seam is complete. With scarlet, ch 14 (about 6.5 cm relaxed at the pattern's worsted gauge, against an assembled neck of about 6 cm around). Before Row 1, check that the relaxed chain reaches around the assembled neck with one-stitch overlap and without tightening the neck; if your gauge differs, remake and record the adjusted foundation.
+Work the collar in scarlet.
 
 | Row | Instruction | Sts | Note |
 |---|---|---|---|
-| Row 1 | ch 14, sc 13 starting in 2nd ch from hook | (13) | - |
-| Row 2 | ch 1, turn, sc in each of the 13 sts | (13) | FO with sewing tail |
+| Row 1 | ch 20, sc 19 starting in 2nd ch from hook | (19) | - |
+| Row 2 | ch 1, turn, sc in each of the 19 sts | (19) | FO with sewing tail |
+
+Do not make the collar until the lamb's 18-to-18 neck seam is complete. The strip is 19 stitches long, about 9.5 cm / 3.75 in relaxed at the pattern's worsted gauge, against the assembled neck of about 9 cm / 3.5 in around. Before Row 1, check that the relaxed foundation reaches around the assembled neck with a one-stitch overlap and without tightening the neck; if your gauge differs, work the fit adjustment below and record the adjusted count on both rows.
 
 #### Fit adjustment and finishing the collar
 
 If the fit check required an adjusted foundation of **N** chains, work one sc in the second chain and every remaining chain for **N − 1** stitches in Row 1, then work **N − 1** sc in Row 2. Record that count on both rows; do not increase or decrease within the strip.
 
-After the neck seam is complete, overlap the short ends by one stitch and sew them together. Tack the collar to the body at the centre back and centre front so it cannot tighten or pull over the head. Do not add a bell or long ribbon tie to the original route.
+After the neck seam is complete, overlap the short ends by one stitch and sew them together. Tack the collar to the body at the center back and center front so it cannot tighten or pull over the head. Do not add a bell or long ribbon tie to the original route.
 
 ## Finishing & assembly
 
-Complete faces and head accessories while each 12-stitch neck remains open. Pin every piece and check symmetry before sewing.
+Complete faces and head accessories while each 18-stitch neck remains open. Pin every piece and check symmetry before sewing.
 
-1. Pair the head's 12 open stitches with the body's 12 open stitches. With the head tail, whipstitch through both loops of each pair exactly once around; adjust neck stuffing before closing the final two pairs, then secure that tail inside. With the body tail, work one complete reinforcing pass through the same 12 pairs in the reverse direction, secure it inside and bury both tails. The neck therefore has 12 matched anchors and 24 seam passes.
+1. Pair the head's 18 open stitches with the body's 18 open stitches. With the head tail, whipstitch through both loops of each pair exactly once around; adjust neck stuffing before closing the final two pairs, then secure that tail inside. With the body tail, work one complete reinforcing pass through the same 18 pairs in the reverse direction, secure it inside and bury both tails. The neck therefore has 18 matched anchors and 36 seam passes.
 
-2. Flatten each eight-stitch arm opening into four pairs. Sew each pair through both arm layers and the body around Goat Body Rnds 19–21 or Lamb Body Rnds 20–22; repeat the four-pair seam once.
+2. Flatten each eight-stitch arm opening into four pairs. Sew each pair through both arm layers and the body around Goat Body Rnds 17–19 or Lamb Body Rnds 19–21; repeat the four-pair seam once.
 
-3. Flatten each eight-stitch leg opening into four pairs. Place the inner edges four body stitches apart at the lower front around Body Rnds 7–10. Sew each pair through both leg layers and body fabric, repeat once, then stand the plush on a flat surface before knotting.
+3. Flatten each eight-stitch leg opening into four pairs. Place the inner edges four body stitches apart at the lower front around Goat Body Rnds 8–11 or Lamb Body Rnds 9–12. Sew each pair through both leg layers and body fabric, repeat once, then stand the plush on a flat surface before knotting.
 
-4. Sew the tail with every open-edge stitch. Confirm it is centred on the back relative to the face.
+4. Sew the tail with every open-edge stitch. Confirm it is centered on the back relative to the face.
 
-5. Sew the goat's flame sash at its back overlap and upper shoulder point. Sew the lamb collar closed and tack front and back. Add only the fully sewn crochet flower crown if selected.
+5. Sew the goat's flame sash at its back overlap and at the shoulder front on Goat Body Rnd 20, between the neck and the arm seam. Sew the lamb collar closed and tack front and back. Add only the fully sewn crochet flower crown if selected.
 
-6. Inspect the magic-ring centres, every seam, embroidery end and accessory anchor. No wire, glue-only part, loose tie or hanging loop belongs in the original construction.
+6. Inspect the magic-ring centers, every seam, embroidery end and accessory anchor. No wire, glue-only part, loose tie or hanging loop belongs in the original construction.
 
 ## Troubleshooting
 
 - **Stuffing shows:** use a smaller hook or smoother yarn and remake the affected piece; do not rely on overstuffing.
 
-- **The neck does not match:** both original head and body must stop with 12 open stitches. Do not close the head to six.
+- **The neck does not match:** each head and body must stop with 18 open stitches. Do not work a further decrease round to close the opening.
 
-- **The head wobbles:** align all 12 pairs, work the required second seam pass and fill the neck before the last two pairs close.
+- **The head wobbles:** align all 18 pairs, work the required second seam pass and fill the neck before the last two pairs close.
 
 - **A leg has an unmatched top stitch:** Leg Rnd 13 ends at eight, not nine; flatten into four pairs.
 
-- **The base does not sit flat:** confirm the BLO crease is Goat Body Rnd 7 or Lamb Body Rnd 8 and distribute base stuffing away from the centre.
+- **The base does not sit flat:** confirm the BLO crease is Goat Body Rnd 7 or Lamb Body Rnd 8 and distribute base stuffing away from the center.
 
 - **Fluffy stitches are difficult to see:** count by touch after every stitch, use a contrasting marker and verify each round before moving it.
 
 - **The horns will not curve:** do not insert wire; use the hidden yarn tack across the Rnd-6 bend ridge.
 
-- **The flame edge has too many peaks:** follow the exact 35-edge-stitch route; it makes 12 orange peaks.
+- **The flame edge has too many peaks:** follow the exact 41-edge-stitch route; it makes 14 orange peaks.
 
 ## Colorways
 
-Original Fire Goat colourway: warm-cream body and ears, light-tan muzzle/inner ears/hooves, espresso-brown horns, scarlet-red sash, burnt-orange flames, golden-yellow flame tips and black embroidered eyes. Optional pink is limited to securely embroidered blush.
+Original Fire Goat colorway: warm-cream body and ears, light-tan muzzle/inner ears/hooves, espresso-brown horns, scarlet-red sash, burnt-orange flames, golden-yellow flame tips and black embroidered eyes. Optional pink is limited to securely embroidered blush.
 
-Original companion lamb colourway: wool white head/body/outer ears/tail, light-tan muzzle and hooves, pale-pink inner ears, scarlet-red fixed collar and black embroidered eyes.
+Original companion lamb colorway: wool white head/body/outer ears/tail, light-tan muzzle and hooves, pale-pink inner ears, scarlet-red fixed collar and black embroidered eyes.
 
-Alternative body neutrals may include soft beige or pale grey while preserving strong contrast among face, horns and fire accents. Use yarns of comparable weight and gauge within one animal. Cultural colour descriptions are palette notes only; they are not claims that the design or accessory is an authentic traditional object.
+Alternative body neutrals may include soft beige or pale gray while preserving strong contrast among face, horns and fire accents. Use yarns of comparable weight and gauge within one animal. Cultural color descriptions are palette notes only; they are not claims that the design or accessory is an authentic traditional object.
 
 ## Designer notes
 
-The lamb shares the muzzle, ear and arm tables and the same leg construction but requires a separate set of those pieces when both animals are made. The goat's sash and lamb's collar are sewn closed rather than tied. Thread- or DK-weight miniatures, mobiles, keychains and hanging ornaments are not included as tested scale options; make and assess a separate sample before advertising another size or use.
+The lamb shares the muzzle, ear and arm tables and the same leg construction but requires a separate set of those pieces when both animals are made. The goat's sash and lamb's collar are sewn closed rather than tied. Thread- or DK-weight miniatures, mobiles, keychains and hanging ornaments are outside this pattern's tested size range; if you scale the design, test it as a separate project first.
 
 ## Care
 
-Follow the most restrictive label among every yarn, thread, stuffing and optional eye component. Before publishing a care claim, clean and fully dry a complete assembled sample by the proposed method, then remeasure and inspect colour transfer, shrinkage, fibre shedding, stuffing migration, eye/embroidery security, the two-pass neck seam, limbs, horns, ears, tail, sash or collar and crochet flowers.
+Follow the most restrictive care label among every yarn, thread, stuffing and optional eye component. Before relying on any washing method, clean and fully dry one complete assembled sample that way, then remeasure it and inspect for color transfer, shrinkage, fiber shedding, stuffing migration and the security of the eyes, embroidery, two-pass neck seam, limbs, horns, ears, tail, sash or collar and crochet flowers.
 
-Until that complete-sample test passes, recommend gentle surface cleaning with a barely damp cloth and drying supported on a towel away from heat. Never iron acrylic or textured yarn. Inspect every seam and attachment again after cleaning.
+Until you have tested a full washing method, clean gently: surface-clean with a barely damp cloth and dry supported on a towel away from heat. Never iron acrylic or textured yarn. Inspect every seam and attachment again after cleaning.
 
 ## Terms of Use
 
 ### Copyright & ownership
 
-© 2026 Novality Crochet Studio. All rights reserved. This crochet pattern, its instructions, stitch counts, editorial layout and design elements are protected material. Design Code NS 17.
+© 2026 Novality Crochet Studio. All rights reserved. This crochet pattern, its instructions, stitch counts, editorial layout and design elements are protected material. Design Code NS-17.
 
-This pattern is licensed to the purchaser for personal use and for small-batch sale of finished physical items under the terms below. The purchaser may not copy, share, translate, upload, redistribute, resell or publish the pattern or any substantial part of it in digital or printed form.
+This pattern is licensed to the purchaser for personal use and for small-batch sale of finished physical items under the terms below. The purchaser may not copy, share, translate, upload, redistribute, resell or publish the pattern or any substantial part of it in digital or printed form, except as allowed below.
 
 ### You may
 
-Make finished goats or lambs for yourself, gifts or charity. Sell finished physical items made from this pattern in small quantities, provided the listing credits “Pattern by Novality Crochet Studio · Design Code NS 17” and does not claim unverified safety, testing, measurements, cultural authenticity or care results.
+Print one copy of this pattern for your own personal use. Make finished goats or lambs for yourself, gifts or charity. Sell finished physical items made from this pattern in small quantities, provided the listing credits “Pattern by Novality Crochet Studio · Design Code NS-17” and does not claim unverified safety, testing, measurements, cultural authenticity or care results.
 
 ### You may not
 
-Resell or distribute this PDF or Markdown source; convert it into another pattern product; use its text, tables or visuals as listing assets for a competing pattern; claim authorship; or mass-produce finished items without written permission. Credit does not grant use of the studio name as your own brand.
+Resell or distribute this PDF or Markdown source beyond the one personal printed copy allowed above; convert it into another pattern product; use its text, tables or visuals as listing assets for a competing pattern; claim authorship; or mass-produce finished items without written permission. Credit does not grant use of the studio name as your own brand.
 
 ### Safety reminder
 
-The finished-item maker or seller remains responsible for the actual materials, classification, assessment, testing, warnings, documentation, labelling and traceability required wherever a finished item is supplied.
+The finished-item maker or seller remains responsible for the actual materials, classification, assessment, testing, warnings, documentation, labeling and traceability required wherever a finished item is supplied.
 
 Tag finished projects with **#NovalityCrochetStudio** and **#NovalityFireGoat**.
 
 ## Happy crocheting!
 
-Keep both necks open at 12 stitches, flatten every limb opening into four pairs and secure each festive accessory without loose ties.
+Keep both necks open at 18 stitches, flatten every limb opening into four pairs and secure each festive accessory without loose ties.
 
 ---
 

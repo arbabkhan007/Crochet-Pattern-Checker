@@ -151,7 +151,7 @@ def test_ns17_source_passes_both_checkers():
     text = NS17.read_text(encoding="utf-8")
     report = validate_pattern(text)
     assert report.overall_status == "PASS"
-    assert report.verified_lines == report.total_lines == 152
+    assert report.verified_lines == report.total_lines == 147
     trace = verify_text(text, pid="ns17")
     assert trace.status == "VERIFIED_PASS"
     assert trace.findings == []
@@ -186,10 +186,10 @@ def test_ns17_row_counts_are_unchanged_by_the_row_rewording():
         "| Row 2 | ch 1, turn, dec, 3 sc, dec | (5) | - |",
         "| Row 3 | ch 1, turn, sc in each of the 5 sts | (5) | - |",
         "| Row 4 | ch 1, turn, dec, sc, dec | (3) | FO; point |",
-        "| Row 1 | ch 36, sc 35 starting in 2nd ch from hook | (35) | - |",
-        "| Row 2 | ch 1, turn, sc in each of the 35 sts | (35) | FO and weave red ends |",
-        "| Row 1 | ch 14, sc 13 starting in 2nd ch from hook | (13) | - |",
-        "| Row 2 | ch 1, turn, sc in each of the 13 sts | (13) | FO with sewing tail |",
+        "| Row 1 | ch 42, sc 41 starting in 2nd ch from hook | (41) | - |",
+        "| Row 2 | ch 1, turn, sc in each of the 41 sts | (41) | FO and weave red ends |",
+        "| Row 1 | ch 20, sc 19 starting in 2nd ch from hook | (19) | - |",
+        "| Row 2 | ch 1, turn, sc in each of the 19 sts | (19) | FO with sewing tail |",
     ):
         assert row in text, row
 
@@ -203,7 +203,7 @@ def test_ns17_verify_claims_prints_the_computed_counts_and_legend():
     assert title == "Year of the Fire Goat 2027 Plushie Set"
     claims, checks = verify_claims(clean)
     assert claims == (
-        "Stitch counts mathematically verified: 152 of 152 rounds (crochet-check)."
+        "Stitch counts mathematically verified: 147 of 147 rounds (crochet-check)."
     )
     assert checks.startswith("Five-axiom core:")
     assert checks.count("(PASS)") == 5
@@ -299,7 +299,7 @@ def test_built_ns17_pdf_never_prints_the_removed_disclaimers():
     assert "wash-tested" not in lowered
     assert "5 AXIOMS and Machine Engine verified pattern" in text
     assert "Five-axiom core:" in text
-    assert "Stitch counts mathematically verified: 152 of 152 rounds" in text
+    assert "Stitch counts mathematically verified: 147 of 147 rounds" in text
 
 
 # --- The NS-17 cover art ---------------------------------------------------

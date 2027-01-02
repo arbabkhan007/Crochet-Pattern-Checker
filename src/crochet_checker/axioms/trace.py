@@ -373,7 +373,12 @@ def _piece_is_executable(piece) -> bool:
     src0 = str(getattr(first, "source_text", "") or "")
     if re.match(r"^\s*\d+\.\s+[A-Z]", src0):
         return False
-    if "foundation" in src0.lower():
+    # A real foundation is either a "Foundation: ..." item, a foundation
+    # table row, or a magic ring -- not any prose sentence that happens to
+    # use the word "foundation" (a fit-adjustment note, a troubleshooting
+    # tip). Matching the bare word made prose-only sections execute as
+    # pieces and fail AX.CROCHET.FOUNDATION.ROOT with "produces 0".
+    if _is_foundation_item(first):
         return True
     has_mr = has_chain2 = has_stated = False
     for inst in getattr(first, "instructions", []) or []:

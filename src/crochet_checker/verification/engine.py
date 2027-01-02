@@ -651,7 +651,10 @@ def _segment_is_executable(rounds, rows) -> bool:
     src0 = str(getattr(first, "source_text", "") or "")
     if re.match(r"^\s*\d+\.\s+[A-Z]", src0):
         return False
-    if "foundation" in src0.lower():
+    # A real foundation is a "Foundation: ..." item, a foundation table row
+    # or a magic ring, not any prose sentence containing the word
+    # "foundation" (a fit adjustment or a troubleshooting tip).
+    if _is_foundation_item(first):
         return True
     has_mr = has_chain2 = has_stated = False
     for inst in getattr(first, "instructions", []) or []:
@@ -767,10 +770,29 @@ def _translate_natural_pattern(text: str, pid: str) -> Pattern | None:
             return True
         if _FOUNDATION_LINE_RE.match(cleaned.strip("#").strip(" *`").strip()):
             return True
+        # A foundation *table* row ("| Foundation | ch 7 | - | ... |") is a
+        # written foundation, not prose: keep it so the foundation handling
+        # can claim it. Only a bare "Foundation: ch N" line matched the
+        # regex above before this check existed.
+        if _is_foundation_item(item):
+            return True
         # A standalone chain line ("Ch 5.") before Row 1 seeds the working
         # set of the first explicit row; the legacy count trace treats it
         # as context, so the canonical translation keeps it as a round.
-        return bool(re.fullmatch(r"ch\s+\d+\s*\.?", cleaned, re.IGNORECASE))
+        if re.fullmatch(r"ch\s+\d+\s*\.?", cleaned, re.IGNORECASE):
+            return True
+        # The same seed line with a lead-in ("With contrast yarn, ch 12.")
+        # arrives as a row whose only operation is that chain. Keep it: it
+        # adds chains and nothing else, so it cannot raise a false count.
+        ops = [
+            op
+            for inst in (getattr(item, "instructions", []) or [])
+            for op in (getattr(inst, "operations", []) or [])
+        ]
+        return bool(ops) and all(
+            str(getattr(getattr(op, "stitch_type", None), "value", "")) == "chain"
+            for op in ops
+        )
 
     def _explicit(rounds, rows):
         return ([r for r in rounds if _explicit_item(r)],

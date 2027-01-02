@@ -260,6 +260,11 @@ def _take_table_lead(flow: list) -> list:
     Returns the popped flowables in order, or ``[]`` leaving ``flow`` alone.
     A heading stranded at a page foot while the table's first row starts the
     next page reads as if the table belonged to the previous section.
+
+    The intro paragraph is returned *unwrapped*: the caller puts the lead and
+    the table into one KeepTogether, and reportlab reports a ~16M pt height
+    for a KeepTogether nested inside another one -- a block that can never
+    fit, so it forces a fresh page and leaves the previous page most blank.
     """
     i = len(flow)
     while i > 0 and type(flow[i - 1]).__name__ == "Spacer":
@@ -274,7 +279,8 @@ def _take_table_lead(flow: list) -> list:
             and isinstance(body[0], Paragraph)
             and getattr(body[0].style, "name", "") == "p"
         ):
-            lead.insert(0, item)
+            inner = body[0] if type(item).__name__ == "KeepTogether" else item
+            lead.insert(0, inner)
             i -= 1
     if i > 0 and isinstance(flow[i - 1], Paragraph) and getattr(
         flow[i - 1].style, "name", ""
@@ -286,6 +292,33 @@ def _take_table_lead(flow: list) -> list:
         del flow[i:]
         return lead
     return []
+
+
+def _table_lead_heights(lead: list, table: Table, width: float) -> tuple[float, float]:
+    """(height to keep free before the heading, height of the whole block).
+
+    ``need`` is what must be free on the page for the heading, its intro and
+    the table's header row plus three data rows: enough that the heading is
+    never stranded at a page foot.  ``whole`` is the full block, used to
+    decide whether the table can travel unsplit.
+    """
+    import copy
+
+    need = whole = 3.0  # the Spacer between the lead and the table
+    for item in lead:
+        _w, h = item.wrap(width, 0xFFFFFF)
+        h += item.getSpaceBefore() + item.getSpaceAfter()
+        need += h
+        whole += h
+    # Measuring must not touch the real table: reportlab's wrap() rewrites
+    # ``_cellvalues`` in place (each cell becomes an _ExpandedCellTuple), so
+    # a parse-time measurement would mutate the flowables the caller renders.
+    probe = copy.deepcopy(table)
+    probe.wrap(width, 0xFFFFFF)
+    rows = list(getattr(probe, "_rowHeights", []) or [])
+    whole += sum(rows)
+    need += sum(rows[:4])
+    return need, whole
 
 
 def build_table(rows: list[list[str]], width: float) -> Table:
@@ -425,12 +458,22 @@ def parse(
                     else:
                         # A piece heading (or its one-line intro) must travel
                         # with the table it introduces, not sit at the page
-                        # foot while R1 starts alone below it.
+                        # foot while R1 starts alone below it. The lead is
+                        # already at the end of ``flow``, so nothing else is
+                        # removed here.
                         lead = _take_table_lead(flow)
                         if lead:
-                            flow.pop()
-                            flow.append(KeepTogether([*lead, Spacer(1, 3), table]))
-                            flow.append(Spacer(1, 8))
+                            # The heading, its intro and the table are never
+                            # glued into one KeepTogether: reportlab reports an
+                            # unbreakable height for that, so a table taller
+                            # than half a page jumps to a fresh page and leaves
+                            # the page before it most blank.  Instead ask for
+                            # room for the heading, the intro, the header row
+                            # and the first few rows; the table may then split
+                            # and its header row repeats on the next page.
+                            need, _whole = _table_lead_heights(lead, table, width)
+                            flow.append(CondPageBreak(need))
+                            flow += [*lead, Spacer(1, 3), table, Spacer(1, 8)]
                         else:
                             flow += [Spacer(1, 3), table, Spacer(1, 8)]
                 continue

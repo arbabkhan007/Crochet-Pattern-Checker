@@ -21,7 +21,9 @@ absent), so this folder carries the work product.
 | `covers/NS-06_cover.jpg`, `covers/NS-03_cover.jpg`, `covers/NS-17_cover.jpg` | Cover illustrations embedded on page 1 of the NS-06 / NS-03 / NS-17 PDFs. |
 | `pdf/NS-06_Momo_the_Loaf_Cat.pdf` | Rendered corrected NS-06 (6 pages, cover image on page 1). Git-ignored (`*.pdf`), lives in the working tree. |
 | `pdf/NS-03_Axel_the_Axolotl.pdf` | Rendered corrected NS-03 (7 pages, cover image on page 1). Git-ignored. |
-| `pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set.pdf` | Rendered corrected NS-17 (18 pages, cover image on page 1, footer `5 AXIOMS and Machine Engine verified pattern`). Tracked (`!corrections/pdf/*.pdf`). |
+| `pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set.pdf` | Rendered corrected NS-17 (15 pages, cover image on page 1, footer `5 AXIOMS and Machine Engine verified pattern`). Tracked (`!corrections/pdf/*.pdf`). |
+| `pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set_PRINTER_SAVER.pdf` | NS-17 printer-saver companion (A4, 17 pages, black + white, no raster art, `[ ]` progress box on every construction row). Built by `build_printer_saver_pdf.py`. Tracked (`!corrections/pdf/*.pdf`). |
+| `build_printer_saver_pdf.py` | Renders one corrected pattern as its A4 printer-saver companion PDF (framed cover, pattern profile + colorway swatches, measured contents, `[ ]` progress boxes, finish checklist + ruled notes). Refuses to build unless crochet-check, the machine engine and the axiom engine all pass. |
 
 ## Rebuild and re-verify
 
@@ -87,10 +89,15 @@ for i, m in enumerate(starts):
   --cover-image corrections/covers/NS-06_cover.jpg \
   --out corrections/pdf/NS-06_Momo_the_Loaf_Cat.pdf
 
-# NS-17 (18 pages; the build refuses unless both checkers pass)
+# NS-17 (15 pages; the build refuses unless both checkers pass)
 .venv/bin/python corrections/build_pattern_pdf.py NS-17 \
   --cover-image corrections/covers/NS-17_cover.jpg \
   --out corrections/pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set.pdf
+
+# NS-17 printer-saver companion (A4, 17 pages; refuses unless crochet-check,
+# the machine engine and the axiom engine all pass on the cleaned source)
+.venv/bin/python corrections/build_printer_saver_pdf.py NS-17 \
+  --out corrections/pdf/NS-17_Year_of_the_Fire_Goat_2027_Plushie_Set_PRINTER_SAVER.pdf
 ```
 
 `build_pattern_pdf.py` takes the corrected Markdown from `corrections/parts/`
