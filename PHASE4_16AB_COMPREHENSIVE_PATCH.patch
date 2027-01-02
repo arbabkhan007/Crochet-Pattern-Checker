@@ -1,0 +1,508 @@
+diff --git a/src/crochet_checker/axioms/trace.py b/src/crochet_checker/axioms/trace.py
+index 01ac3ac..a864ea8 100644
+--- a/src/crochet_checker/axioms/trace.py
++++ b/src/crochet_checker/axioms/trace.py
+@@ -94,6 +94,24 @@ def _chain_heuristic(source: str) -> int | None:
+         return None
+ 
+ 
++def _op_cons(op) -> int:
++    """Stitches one operation consumes; a next_multi group consumes 1."""
++    if getattr(op, "into_stitch", None) == "next_multi":
++        return 1 if (getattr(op, "count", 1) or 0) > 0 else 0
++    return (getattr(op, "count", 1) or 1) * STITCH_CONSUMPTION.get(
++        getattr(op, "stitch_type", None), 1
++    )
++
++
++def _op_prod(op) -> int:
++    """Stitches one operation produces; a next_multi group produces count."""
++    if getattr(op, "into_stitch", None) == "next_multi":
++        return max(getattr(op, "count", 0) or 0, 0)
++    return (getattr(op, "count", 1) or 1) * STITCH_PRODUCTION.get(
++        getattr(op, "stitch_type", None), 1
++    )
++
++
+ def _count_ops(
+     instructions: Iterable, prev: int | None = None, foundation_context: bool = False
+ ) -> tuple[int, int]:
+@@ -108,23 +126,14 @@ def _count_ops(
+             rep = getattr(inst, "repeat_count", None)
+             if rep is None:
+                 # Around-repeat: reps tile the stitches still available.
+-                unit_cons = sum(
+-                    (getattr(op, "count", 1) or 1)
+-                    * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
+-                    for op in ops
+-                )
++                unit_cons = sum(_op_cons(op) for op in ops)
+                 rep = (remaining // unit_cons) if unit_cons and remaining else 0
+-            remaining -= rep * sum(
+-                (getattr(op, "count", 1) or 1)
+-                * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
+-                for op in ops
+-            )
++            remaining -= rep * sum(_op_cons(op) for op in ops)
+         else:
+             ops = getattr(inst, "operations", []) or []
+             rep = 1
+             remaining -= sum(
+-                (getattr(op, "count", 1) or 1)
+-                * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
++                _op_cons(op)
+                 for op in ops
+                 if getattr(op, "into_stitch", None) not in _CONTEXT_TARGETS
+                 and getattr(op, "into_stitch", None) not in _FOUNDATION_TARGETS
+@@ -180,23 +189,16 @@ def _expand(instructions: Iterable, prev: int | None, foundation_context: bool =
+             rep = getattr(inst, "repeat_count", None)
+             if rep is None:
+                 # '(unit) around': tile the stitches still available here.
+-                unit_cons = sum(
+-                    (op.count or 1)
+-                    * STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
+-                    for op in inst.repeat_unit
+-                )
++                unit_cons = sum(_op_cons(op) for op in inst.repeat_unit)
+                 rep = (remaining // unit_cons) if unit_cons and remaining else 0
+                 for op in inst.repeat_unit:
+-                    per = STITCH_PRODUCTION.get(getattr(op, "stitch_type", None), 1)
+-                    produced += (op.count or 1) * per * rep
++                    produced += _op_prod(op) * rep
+                 consumed += rep * unit_cons
+                 remaining -= rep * unit_cons
+                 continue
+             for op in inst.repeat_unit:
+-                per = STITCH_PRODUCTION.get(getattr(op, "stitch_type", None), 1)
+-                cons = STITCH_CONSUMPTION.get(getattr(op, "stitch_type", None), 1)
+-                produced += (op.count or 1) * per * rep
+-                consumed += (op.count or 1) * cons * rep
++                produced += _op_prod(op) * rep
++                consumed += _op_cons(op) * rep
+                 if getattr(op, "into_stitch", None) in _CONTEXT_TARGETS:
+                     remaining = 0
+             continue
+@@ -227,11 +229,10 @@ def _expand(instructions: Iterable, prev: int | None, foundation_context: bool =
+                 consumed += remaining or 0
+                 remaining = 0
+                 continue
+-            per = STITCH_PRODUCTION.get(st, 1)
+-            cons = STITCH_CONSUMPTION.get(st, 1)
+-            produced += count * per
+-            consumed += count * cons
+-            remaining -= count * cons
++            produced += _op_prod(op)
++            _c = _op_cons(op)
++            consumed += _c
++            remaining -= _c
+     return produced, consumed
+ 
+ 
+diff --git a/src/crochet_checker/model/stitch.py b/src/crochet_checker/model/stitch.py
+index c4f1257..98efc0c 100644
+--- a/src/crochet_checker/model/stitch.py
++++ b/src/crochet_checker/model/stitch.py
+@@ -90,6 +90,11 @@ STITCH_CONSUMPTION: dict[StitchType, int] = {
+     StitchType.DECREASE: 2,
+     StitchType.SKIP: 1,
+     StitchType.MAGIC_RING: 0,
++    StitchType.CLUSTER: 1,
++    StitchType.SHELL: 1,
++    StitchType.BOBBLE: 1,
++    StitchType.POPCORN: 1,
++    StitchType.PICOT: 1,
+ }
+ 
+ # How many stitches a single instance of this stitch produces
+@@ -104,6 +109,11 @@ STITCH_PRODUCTION: dict[StitchType, int] = {
+     StitchType.DECREASE: 1,
+     StitchType.SKIP: 0,
+     StitchType.MAGIC_RING: 0,  # magic ring is a starting method, not a stitch
++    StitchType.CLUSTER: 1,
++    StitchType.SHELL: 1,
++    StitchType.BOBBLE: 1,
++    StitchType.POPCORN: 1,
++    StitchType.PICOT: 1,
+ }
+ 
+ 
+@@ -257,6 +267,11 @@ class StitchAbbreviationMap:
+             "blo": StitchType.BACK_LOOP_ONLY,
+             "fp": StitchType.FRONT_POST,
+             "bp": StitchType.BACK_POST,
++            "bo": StitchType.BOBBLE,
++            "bobble": StitchType.BOBBLE,
++            "popcorn": StitchType.POPCORN,
++            "cluster": StitchType.CLUSTER,
++            "shell": StitchType.SHELL,
+             "fod": StitchType.FASTEN_OFF,
+             "fasten off": StitchType.FASTEN_OFF,
+         }
+diff --git a/src/crochet_checker/parser/parser.py b/src/crochet_checker/parser/parser.py
+index d8d21c8..855f729 100644
+--- a/src/crochet_checker/parser/parser.py
++++ b/src/crochet_checker/parser/parser.py
+@@ -922,7 +922,7 @@ class CrochetParser:
+         ).strip(" ,.")
+         if not text or re.fullmatch(r"turn|to join|join|do\s+not\s+turn", text, flags=re.IGNORECASE):
+             return []
+-        text = re.sub(r"^(?:BLO|FLO)\s+", "", text, flags=re.IGNORECASE)
++        text = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", text, flags=re.IGNORECASE)
+         if re.match(r"join\b", text, flags=re.IGNORECASE):
+             # "Join with sl st to first sc" closes the round; it neither
+             # consumes nor produces a countable stitch here.
+@@ -987,6 +987,10 @@ class CrochetParser:
+                 )
+             ]
+ 
++        group_ops = self._group_in_next_ops(text)
++        if group_ops:
++            return group_ops
++
+         if re.match(
+             r"sl\s*st\s+(?:to\s+join|in\s+(?:the\s+)?first|"
+             r"(?:into|to)\s+(?:the\s+)?first(?:\s+(?:ch|chain))?\s+to\s+join)",
+@@ -1036,7 +1040,7 @@ class CrochetParser:
+             return []
+ 
+         times = re.match(
+-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
++            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+             text,
+             re.IGNORECASE,
+         )
+@@ -1049,7 +1053,7 @@ class CrochetParser:
+             ]
+ 
+         times_phrase = re.fullmatch(
+-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
++            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+             text,
+             re.IGNORECASE,
+         )
+@@ -1065,7 +1069,7 @@ class CrochetParser:
+         # patterns. Preserve the explicit count and classify only sites which
+         # are demonstrably external to the current round.
+         counted_before = re.match(
+-            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\b",
++            r"(\d+)\s+(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\b",
+             text,
+             re.IGNORECASE,
+         )
+@@ -1079,7 +1083,7 @@ class CrochetParser:
+             ]
+ 
+         counted_after = re.match(
+-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(\d+)\b",
++            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(\d+)\b",
+             text,
+             re.IGNORECASE,
+         )
+@@ -1093,7 +1097,7 @@ class CrochetParser:
+             ]
+ 
+         counted_in = re.match(
+-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+in\s+"
++            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+in\s+"
+             r"(?:(?:all|each)(?:\s+of)?\s+)?(?:the\s+)?(\d+)\s+"
+             r"(?:(?:skipped|held|unworked)\s+)?(?:st|sts|stitch|stitches|base\s+sts?)\b",
+             text,
+@@ -1258,7 +1262,7 @@ class CrochetParser:
+     def _try_parse_repeat_block(self, text: str, instruction: Instruction) -> bool:
+         """Parse repeated units and the compact "stitch N times" form."""
+         single_times = re.fullmatch(
+-            r"(ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
++            r"(ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog)\s+(" + COUNT_TOKEN + r")\s+times",
+             text.strip().rstrip("."),
+             re.IGNORECASE,
+         )
+@@ -1644,7 +1648,7 @@ class CrochetParser:
+     ) -> bool:
+         """Try to parse 'stitch x N' style instructions like 'dec x 6'."""
+         match = re.match(
+-            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
++            r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(" + COUNT_TOKEN + r")",
+             text,
+             re.IGNORECASE,
+         )
+@@ -1666,6 +1670,7 @@ class CrochetParser:
+         loops, so the one-per-stitch marker would invent the wrong count.
+         """
+         cleaned = text.strip().rstrip(".")
++        cleaned = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", cleaned, flags=re.IGNORECASE)
+         match = re.match(
+             r"((?:hdc|dc|tr|sc)\s+dec|sc2tog|dc2tog|hdc2tog|sc|hdc|dc|tr|sl\s*st|inc|invdec|dec)"
+             r"(?:\s+in\s+each\s+(?:stitch(?:es)?|sts?))?"
+@@ -1748,6 +1753,40 @@ class CrochetParser:
+ 
+         return False
+ 
++    def _group_in_next_ops(self, text: str) -> list[ParsedOperation] | None:
++        """Parenthesised group worked into one stitch: "(sc, hdc, sc) in
++        next st" / "(5 dc) in next st". Both interpreters treat a
++        next_multi op as consume-1/produce-count, so emit one op whose
++        count is the group's total production."""
++        match = re.match(
++            r"\(\s*(.+?)\s*\)\s+in\s+(?:the\s+)?next\s+(?:st|stitch)\b",
++            text.strip(),
++            flags=re.IGNORECASE,
++        )
++        if not match:
++            return None
++        inner = self._parse_operation_sequence(match.group(1))
++        if not inner:
++            return None
++        produced = sum(
++            op.count * STITCH_PRODUCTION.get(op.stitch_type, 1) for op in inner
++        )
++        if produced <= 0:
++            return None
++        first_type = inner[0].stitch_type
++        if first_type not in (
++            StitchType.SINGLE_CROCHET,
++            StitchType.HALF_DOUBLE_CROCHET,
++            StitchType.DOUBLE_CROCHET,
++            StitchType.TREBLE_CROCHET,
++        ):
++            first_type = StitchType.SINGLE_CROCHET
++        return [
++            ParsedOperation(
++                stitch_type=first_type, count=produced, into_stitch="next_multi"
++            )
++        ]
++
+     def _parse_operation_sequence(self, text: str) -> list[ParsedOperation]:
+         """Parse a sequence of operations inside a repeat unit."""
+         ops: list[ParsedOperation] = []
+@@ -1755,7 +1794,7 @@ class CrochetParser:
+             part = part.strip().rstrip(".")
+             if not part or re.search(r"2nd\s+ch\s+from\s+hook", part, re.IGNORECASE):
+                 continue
+-            part = re.sub(r"^(?:BLO|FLO)\s+", "", part, flags=re.IGNORECASE)
++            part = re.sub(r"^(?:BLO|FLO)\s*:?\s*", "", part, flags=re.IGNORECASE)
+ 
+             # "2 sc in next st": N stitches worked into the single next
+             # stitch (consume 1, produce N), unlike "sc in next 3 sts".
+@@ -1774,11 +1813,16 @@ class CrochetParser:
+                 )
+                 continue
+ 
++            group_ops = self._group_in_next_ops(part)
++            if group_ops:
++                ops.extend(group_ops)
++                continue
++
+             # Preserve explicitly counted groups in either common word order.
+             patterns = (
+-                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
+-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
+-                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
++                (r"(\d+)\s+((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\b", 2, 1),
++                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s+(\d+)\b", 1, 2),
++                (r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)\s*[x×]\s*(\d+)\b", 1, 2),
+             )
+             parsed = False
+             for pattern, stitch_group, count_group in patterns:
+@@ -1807,7 +1851,7 @@ class CrochetParser:
+                 continue
+ 
+             bare = re.fullmatch(
+-                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)",
++                r"((?:hdc|dc|tr|sc)\s+dec|ch|sl\s*st|sc|hdc|dc|tr|bobble|bo|popcorn|cluster|inc|invdec|dec|sc2tog|dc2tog|hdc2tog)",
+                 part,
+                 flags=re.IGNORECASE,
+             )
+@@ -1843,6 +1887,10 @@ class CrochetParser:
+             "hdc": StitchType.HALF_DOUBLE_CROCHET,
+             "dc": StitchType.DOUBLE_CROCHET,
+             "tr": StitchType.TREBLE_CROCHET,
++            "bo": StitchType.BOBBLE,
++            "bobble": StitchType.BOBBLE,
++            "popcorn": StitchType.POPCORN,
++            "cluster": StitchType.CLUSTER,
+             "inc": StitchType.INCREASE,
+             "2sc": StitchType.INCREASE,
+             "dec": StitchType.DECREASE,
+@@ -1878,6 +1926,9 @@ class CrochetParser:
+             "hdc": StitchType.HALF_DOUBLE_CROCHET,
+             "dc": StitchType.DOUBLE_CROCHET,
+             "tr": StitchType.TREBLE_CROCHET,
++            "bobble": StitchType.BOBBLE,
++            "popcorn": StitchType.POPCORN,
++            "cluster": StitchType.CLUSTER,
+             "inc": StitchType.INCREASE,
+             "dec": StitchType.DECREASE,
+         }
+diff --git a/src/crochet_checker/validation/audit_rules.py b/src/crochet_checker/validation/audit_rules.py
+index a79c82e..497de2f 100644
+--- a/src/crochet_checker/validation/audit_rules.py
++++ b/src/crochet_checker/validation/audit_rules.py
+@@ -14,6 +14,7 @@ _STANDARD = {
+     "mr", "blo", "flo", "fpdc", "bpdc", "fphdc", "bphdc", "fptr", "bptr",
+     "fpsc", "bpsc", "yo", "sk", "sp", "sts", "tog", "rep", "cl",
+     "picot", "bobble", "popcorn", "shell", "puff", "turn", "beg",
++    "bo", "cluster",
+ }
+ _STOP = {
+     "in", "each", "every", "around", "across", "next", "the", "and", "to", "of",
+diff --git a/src/crochet_checker/validation/validator.py b/src/crochet_checker/validation/validator.py
+index dff1326..a446688 100644
+--- a/src/crochet_checker/validation/validator.py
++++ b/src/crochet_checker/validation/validator.py
+@@ -352,6 +352,9 @@ class PatternValidator:
+                 if target in context:
+                     total += 0 if previous is None else previous
+                     continue
++                if target == "next_multi":
++                    total += 1 if int(op.count) > 0 else 0
++                    continue
+                 total += STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(op.count)
+         return total
+ 
+diff --git a/src/crochet_checker/verification/engine.py b/src/crochet_checker/verification/engine.py
+index de0d17c..c8dc776 100644
+--- a/src/crochet_checker/verification/engine.py
++++ b/src/crochet_checker/verification/engine.py
+@@ -497,11 +497,15 @@ _CANON_OP = {
+     "increase": "inc", "decrease": "dec", "chain": "ch",
+     "slip_stitch": "sl", "magic_ring": "mr", "skip": "skip",
+     "color_change": "cc", "front_post": "fpdc", "back_post": "bpdc",
++    "bobble": "bobble", "popcorn": "popcorn", "cluster": "cluster",
++    "shell": "shell",
+ }
+ _CANON_CP = {
+     "sc": (1, 1), "hdc": (1, 1), "dc": (1, 1), "tr": (1, 1),
+     "inc": (1, 2), "dec": (2, 1), "invdec": (2, 1), "sl": (1, 1),
+     "cc": (1, 1), "ch": (1, 1),
++    "bobble": (1, 1), "popcorn": (1, 1),
++    "cluster": (1, 1), "shell": (1, 1),
+ }
+ _TURN_RE = re.compile(r"^\s*ch\s+\d+\s*,?\s*turn\b", re.IGNORECASE)
+ _EACH_RE = re.compile(
+diff --git a/tests/golden_fixtures/manifest.json b/tests/golden_fixtures/manifest.json
+index 25fde3f..72783f5 100644
+--- a/tests/golden_fixtures/manifest.json
++++ b/tests/golden_fixtures/manifest.json
+@@ -7,7 +7,7 @@
+   "ruleset_sources": [
+     {
+       "path": "src/crochet_checker/validation/validator.py",
+-      "sha256": "507aa73fcf87c09a015474f28c179d414851dfef95f66eacee7b3bd12127e161"
++      "sha256": "c4e06e4c416bc8ba62a4c183b32dc554ac84b3c9a7e2cf818ec6714cad211e93"
+     },
+     {
+       "path": "src/crochet_checker/validation/count_assessment.py",
+@@ -15,7 +15,7 @@
+     },
+     {
+       "path": "src/crochet_checker/validation/audit_rules.py",
+-      "sha256": "8688164a7599ce3f8191df54741c648ae75d5210ebab63dccbad1f5f1f1ba701"
++      "sha256": "e63cb542337dcdd70e4c3cdf5f24780bd318127ce875b18f6f4ef24ae5bdf305"
+     },
+     {
+       "path": "src/crochet_checker/validation/commercial_linters.py",
+@@ -47,7 +47,7 @@
+     },
+     {
+       "path": "src/crochet_checker/parser/parser.py",
+-      "sha256": "6800aec03286e472291cab6c99b20ee2ca6f4138fb0d9c39ea53cc82616d8ac6"
++      "sha256": "b4be6aa6b702525d5235e23a58a4b600b615b527c0668e7ab630ff93a6e8a811"
+     },
+     {
+       "path": "src/crochet_checker/parser/grammar.py",
+@@ -63,7 +63,7 @@
+     },
+     {
+       "path": "src/crochet_checker/model/stitch.py",
+-      "sha256": "d88d5c583a2d009b3f288a2dfe28d3a3e47fa99290ddf5fe3034c8ad067f421f"
++      "sha256": "c9e64b4c39654a1acc6d8746f53d18e28a4827ff14b6017acd36a5942d4c32a6"
+     },
+     {
+       "path": "src/crochet_checker/model/row.py",
+diff --git a/tests/test_phase4_construct_coverage.py b/tests/test_phase4_construct_coverage.py
+new file mode 100644
+index 0000000..fd44f46
+--- /dev/null
++++ b/tests/test_phase4_construct_coverage.py
+@@ -0,0 +1,81 @@
++"""Phase 4 (proposal 16a/16b): canonical coverage for loop-qualified
++rounds, bobble stitches and multi-stitch groups in one stitch.
++
++Measured baseline: these constructs appear in nearly every corrected
++master the canonical engine still fails (NS-01/02/04/05/06/07/08/09/
++10/11/12/13/15/16), always as A1/A5/A6 cascades from one mis-executed
++round, while the independent audit re-derives every stated count.
++Each case below must pass in all three engines (legacy validator,
++canonical ``verify_text``, axiom engine); wrong-count controls must
++still fail everywhere.
++"""
++
++from crochet_checker.axioms.engine import verify_pattern_axioms
++from crochet_checker.validation.validator import validate_pattern
++from crochet_checker.verification.engine import verify_text
++
++BASE = "Round 1: 6 sc in MR (6)\nRound 2: inc in each st around (12)\n"
++
++
++def _assert_all_pass(text, label):
++    legacy = validate_pattern(text)
++    assert not legacy.errors, (label, [getattr(e, "message", e) for e in legacy.errors])
++    canon = verify_text(text, pid=label)
++    assert canon.status == "VERIFIED_PASS", (
++        label, [(f.rule_id, f.message) for f in canon.findings])
++    axioms = verify_pattern_axioms(text)
++    assert axioms.status == "PROVED", (label, axioms.status)
++
++
++def _assert_all_fail(text, label):
++    legacy = validate_pattern(text)
++    assert legacy.errors, label
++    canon = verify_text(text, pid=label)
++    assert canon.status == "VERIFIED_FAIL", (label, canon.status)
++    axioms = verify_pattern_axioms(text)
++    assert axioms.status == "FAILED", (label, axioms.status)
++
++
++def test_blo_around_round():
++    _assert_all_pass(BASE + "Round 3: BLO sc around (12)\n"
++                            "Round 4: sc in each st around (12)\n", "blo-around")
++
++
++def test_flo_colon_detail_round():
++    _assert_all_pass(BASE + "Round 3: FLO: 3 sc, inc, 3 sc, inc, 4 sc (14)\n",
++                     "flo-colon")
++
++
++def test_blo_sc_in_each_st_around():
++    _assert_all_pass(BASE + "Round 3: BLO sc in each st around (12)\n", "blo-each")
++
++
++def test_group_in_next_st():
++    _assert_all_pass(BASE + "Round 3: 4 sc, (sc, hdc, sc) in next st, 7 sc (14)\n",
++                     "group-next")
++
++
++def test_shell_group_in_next_st():
++    _assert_all_pass(BASE + "Round 3: 3 sc, (5 dc) in next st, 8 sc (16)\n",
++                     "shell-next")
++
++
++def test_bobble_repeat():
++    _assert_all_pass(BASE + "Round 3: [sc, bo] x 6 (12)\n", "bo-repeat")
++
++
++def test_bobble_word_repeat():
++    _assert_all_pass(BASE + "Round 3: [sc, bobble] x 6 (12)\n", "bobble-repeat")
++
++
++def test_bobble_times():
++    _assert_all_pass(BASE + "Round 3: 6 sc, bo x 6 (12)\n", "bo-times")
++
++
++def test_blo_round_with_wrong_count_fails_everywhere():
++    _assert_all_fail(BASE + "Round 3: BLO sc around (13)\n", "blo-wrong")
++
++
++def test_group_with_wrong_count_fails_everywhere():
++    _assert_all_fail(BASE + "Round 3: 4 sc, (sc, hdc, sc) in next st, 7 sc (15)\n",
++                     "group-wrong")
