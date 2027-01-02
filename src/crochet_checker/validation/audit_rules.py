@@ -14,6 +14,7 @@ _STANDARD = {
     "mr", "blo", "flo", "fpdc", "bpdc", "fphdc", "bphdc", "fptr", "bptr",
     "fpsc", "bpsc", "yo", "sk", "sp", "sts", "tog", "rep", "cl",
     "picot", "bobble", "popcorn", "shell", "puff", "turn", "beg",
+    "bo", "cluster",
 }
 _STOP = {
     "in", "each", "every", "around", "across", "next", "the", "and", "to", "of",

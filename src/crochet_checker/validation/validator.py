@@ -352,6 +352,9 @@ class PatternValidator:
                 if target in context:
                     total += 0 if previous is None else previous
                     continue
+                if target == "next_multi":
+                    total += 1 if int(op.count) > 0 else 0
+                    continue
                 total += STITCH_CONSUMPTION.get(op.stitch_type, 1) * int(op.count)
         return total
 

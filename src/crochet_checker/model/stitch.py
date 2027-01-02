@@ -90,6 +90,11 @@ STITCH_CONSUMPTION: dict[StitchType, int] = {
     StitchType.DECREASE: 2,
     StitchType.SKIP: 1,
     StitchType.MAGIC_RING: 0,
+    StitchType.CLUSTER: 1,
+    StitchType.SHELL: 1,
+    StitchType.BOBBLE: 1,
+    StitchType.POPCORN: 1,
+    StitchType.PICOT: 1,
 }
 
 # How many stitches a single instance of this stitch produces
@@ -104,6 +109,11 @@ STITCH_PRODUCTION: dict[StitchType, int] = {
     StitchType.DECREASE: 1,
     StitchType.SKIP: 0,
     StitchType.MAGIC_RING: 0,  # magic ring is a starting method, not a stitch
+    StitchType.CLUSTER: 1,
+    StitchType.SHELL: 1,
+    StitchType.BOBBLE: 1,
+    StitchType.POPCORN: 1,
+    StitchType.PICOT: 1,
 }
 
 
@@ -257,6 +267,11 @@ class StitchAbbreviationMap:
             "blo": StitchType.BACK_LOOP_ONLY,
             "fp": StitchType.FRONT_POST,
             "bp": StitchType.BACK_POST,
+            "bo": StitchType.BOBBLE,
+            "bobble": StitchType.BOBBLE,
+            "popcorn": StitchType.POPCORN,
+            "cluster": StitchType.CLUSTER,
+            "shell": StitchType.SHELL,
             "fod": StitchType.FASTEN_OFF,
             "fasten off": StitchType.FASTEN_OFF,
         }
